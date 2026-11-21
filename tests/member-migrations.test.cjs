@@ -8,7 +8,7 @@ const a='00000000-0000-0000-0000-000000000001',b='00000000-0000-0000-0000-000000
 function reportingHarness({permission=true,error=false}={}){
  const calls=[],permissions=[],rows=[{id:'event',member_id:'member',member_name:'Ana Cruz',kind:'transfer',recorded_at:'2026-11-16T00:00:00Z',from_branch_id:a,to_branch_id:b,from_branch_name:'North',to_branch_name:'Private branch'}];
  const admin={rpc:async(name,args)=>{calls.push({name,args});return{data:error?null:{trackingStartedAt:'2026-11-16T00:00:00Z',totals:{transfers:1}},error:error?{message:'PRIVATE SQL'}:null};},from:table=>{
-   calls.push({table});const query={select(){return this;},eq(key,value){calls.push(['eq',key,value]);return this;},or(value){calls.push(['or',value]);return this;},ilike(key,value){calls.push(['ilike',key,value]);return this;},gte(key,value){calls.push(['gte',key,value]);return this;},lte(key,value){calls.push(['lte',key,value]);return this;},order(){return this;},range(first,last){calls.push(['range',first,last]);return Promise.resolve({data:rows,count:11,error:null});}};return query;
+   calls.push({table});const query={select(){return this;},eq(key,value){calls.push(['eq',key,value]);return this;},or(value){calls.push(['or',value]);return this;},ilike(key,value){calls.push(['ilike',key,value]);return this;},gte(key,value){calls.push(['gte',key,value]);return this;},lte(key,value){calls.push(['lte',key,value]);return this;},order(key,options){calls.push(["order",key,options]);return this;},range(first,last){calls.push(['range',first,last]);return Promise.resolve({data:rows,count:11,error:null});}};return query;
  }};
  const api=loadTypeScript('lib/member-migrations/server.ts',{
    '@/lib/permissions-server':{requirePermission:async key=>{permissions.push(key);if(!permission)throw Error('denied');return{user:{id:'actor'},permissions:[key]};}},
@@ -102,4 +102,13 @@ test('chart branch action delegates scope checks and returns only aggregate tren
  const denied=await secure({branchId:b});assert.equal(denied.ok,false);assert.equal(h.calls.length,0);
  const revoked=loadTypeScript('app/portal/reports/migration-trend-actions.ts',{'@/lib/member-migrations/server':reportingHarness({permission:false}).api}).loadMigrationTrend;
  assert.equal((await revoked({branchId:a})).ok,false);
+});
+
+
+test('migration column sorting is validated and applied before database pagination',async()=>{
+ const h=reportingHarness();await h.api.getMigrationEvents({page:2,sort:'member_asc'});
+ const order=h.calls.findIndex(call=>call[0]==='order'&&call[1]==='member_name');
+ const range=h.calls.findIndex(call=>call[0]==='range');
+ assert.ok(order>=0&&order<range);assert.equal(h.calls[order][2].ascending,true);
+ await assert.rejects(h.api.getMigrationEvents({sort:'private_column_desc'}),/valid movement sort/);
 });

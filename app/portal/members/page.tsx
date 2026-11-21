@@ -84,6 +84,7 @@ async function CachedMembersPageContent({searchParams}: {searchParams?: MemberLi
     for (const [column,value] of [["member_status",filters.status],["account_status",filters.account],["profile_status",filters.profile]]) if (value !== "all") query = query.eq(column,value);
     for (const word of memberSearchWords(filters.search)) query = query.or(["first_name","middle_name","last_name","member_status","account_status","profile_status"].map(column => `${column}.ilike.%${word}%`).join(","));
     if (filters.sort.startsWith("name_")) query = query.order("first_name",{ascending:filters.sort === "name_asc"}).order("middle_name",{ascending:filters.sort === "name_asc",nullsFirst:true}).order("last_name",{ascending:filters.sort === "name_asc"});
+    else if (filters.sort.startsWith("account_") || filters.sort.startsWith("profile_")) query = query.order(filters.sort.startsWith("account_") ? "account_status" : "profile_status",{ascending:filters.sort.endsWith("_asc")});
     else if (filters.sort === "active_first" || filters.sort === "inactive_first") query = query.order("member_status",{ascending:filters.sort === "active_first"});
     else query = query.order("created_at",{ascending:filters.sort === "oldest"});
     return query.order("id");

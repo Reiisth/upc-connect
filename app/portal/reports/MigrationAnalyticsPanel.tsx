@@ -24,7 +24,7 @@ export default function MigrationAnalyticsPanel({ data, range, grouping = "week"
     <MigrationFlow data={data} range={range} compact />
     <div className="grid min-w-0 gap-4">
     <section className="min-w-0 space-y-3 rounded-2xl border border-slate-200 bg-white p-4"><Heading className="text-lg font-semibold text-[#203264]">Movement by Branch</Heading>
-      <div className="max-h-80 overflow-auto">
+      <div className="[&>.portal-table-shell]:max-h-80">
       <Table mobileCards><TableHeader><TableRow>{["Branch","Transfers In","Transfers Out","Departures","Returns","Net"].map(label => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>
         <TableBody>{data.branches.length ? data.branches.map(branch => <TableRow key={branch.id}><TableCell data-label="Branch">{branch.name}</TableCell>{([['Transfers In',branch.incoming],['Transfers Out',branch.outgoing],['Departures',branch.departures],['Returns',branch.returns],['Net',branch.net]] as const).map(([label,value]) => <TableCell key={label} data-label={label} className="text-right">{value.toLocaleString("en-PH")}</TableCell>)}</TableRow>) : <TableRow><TableCell colSpan={6}>No branch movements in this selection.</TableCell></TableRow>}</TableBody>
       </Table>

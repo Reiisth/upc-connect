@@ -17,8 +17,8 @@ function render(overrides={}){
 test('member accounts default to active email order and combine status with email',()=>{
  const html=render();assert.ok(html.indexOf('a@example.test')<html.indexOf('z@example.test'));
  assert.doesNotMatch(html,/old@example.test/);assert.match(html,/>Active<\/span>/);
- assert.match(html,/Email<button>Filter Account Status/);assert.doesNotMatch(html,/>Status<\/th>/);
- assert.match(html,/a@example.test<svg/);assert.match(html,/Sort member accounts/);
+ assert.match(html,/Sort by Email/);assert.match(html,/Filter Account Status/);assert.doesNotMatch(html,/>Status<\/th>/);
+ assert.match(html,/a@example.test<\/span><svg/);assert.match(html,/Sort by Count/);
 });
 test('member account sorting applies after search and status filtering',()=>{
  const descending=render({2:'email-desc'});assert.ok(descending.indexOf('z@example.test')<descending.indexOf('a@example.test'));
@@ -29,8 +29,8 @@ test('member account sorting applies after search and status filtering',()=>{
 
 
 test('account status remains visible without hover and filters expose the clear action',()=>{
- const normal=render();assert.match(normal,/>Active<\/span>/);assert.doesNotMatch(normal,/max-w-0|group-hover:max-w|tabindex="0"/);
- assert.match(normal,/Email: A to Z/);assert.match(normal,/Email: Z to A/);assert.doesNotMatch(normal,/A\?Z|Z\?A/);
+ const normal=render();assert.match(normal,/>Active<\/span>/);assert.doesNotMatch(normal,/max-w-0|group-hover:max-w/);
+ assert.match(normal,/Sort by Email/);assert.doesNotMatch(normal,/A\?Z|Z\?A/);
  assert.doesNotMatch(normal,/>Clear filters</);
  for(const filters of [{0:'Three'},{1:'multiple'},{3:'archived'},{2:'email-desc'}])assert.match(render(filters),/Clear filters/);
 });

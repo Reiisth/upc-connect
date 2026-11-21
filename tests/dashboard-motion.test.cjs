@@ -216,3 +216,19 @@ test('scoped analytics charts switch authorized branch aggregates and independen
   await act(async()=>{select.value='b';select.dispatchEvent(new win.Event('change',{bubbles:true}));});assert.match(chart.emptyMessage,/unavailable for this branch/);
  }finally{await money.close();}
 });
+
+
+test('saved reports open from title links, omit actions and downloads, and paginate at five rows',async()=>{
+ const pages=[];
+ const ReportList=loadTypeScript('app/portal/reports/SavedReportDocuments.tsx',{
+  './actions':{getSavedReportDocuments:async page=>{pages.push(page);return {ok:true,total:7,rows:Array.from({length:page===1?5:2},(_,i)=>({id:`report-${page}-${i}`,created_at:'2026-10-29T09:00:00Z',title:`North ${page}-${i} - Oct 1, 2026 to Oct 29, 2026`}))};}},
+ },{window:win,document:win.document,Event:win.Event}).default;
+ const ui=await mount(React.createElement(ReportList,{refreshKey:'first'}));
+ try{
+  let rows=[...ui.host.querySelectorAll('tbody tr')];assert.equal(rows.length,5);assert.equal(ui.host.querySelectorAll('thead th').length,2);
+  const link=rows[0].querySelector('a');assert.equal(link.getAttribute('href'),'/api/reports/documents/report-1-0');assert.equal(link.getAttribute('target'),'_blank');assert.match(link.textContent,/North/);
+  assert.doesNotMatch(ui.host.textContent,/Download|Open \/ Print|Actions|newest first/);
+  const next=[...ui.host.querySelectorAll('button')].find(button=>button.textContent==='Next');await act(async()=>next.click());
+  rows=[...ui.host.querySelectorAll('tbody tr')];assert.equal(rows.length,2);assert.deepEqual(pages,[1,2]);assert.match(ui.host.textContent,/Showing 6-7 of 7/);
+ }finally{await ui.close();}
+});

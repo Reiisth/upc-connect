@@ -1,4 +1,6 @@
 "use client";
+import { TableFilters } from "@/components/ui/table-filters";
+
 import { useListState } from "@/lib/use-list-state";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -6,7 +8,6 @@ import { SearchInput, TableToolbar } from "@/components/ui/table-toolbar";
 
 
 import Link from "@/components/ui/intent-link";
-import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useState } from "react";
 import { UserRoundCog, UsersRound, Archive, ExternalLink, RotateCcw, SearchX, UserPlus } from "lucide-react";
 
@@ -202,14 +203,12 @@ export default function MemberAccountsTable({
             placeholder="Search by email or member name..."
           />
 
-        <Select aria-label="Sort member accounts" value={sortBy} onChange={event => setSortBy(event.target.value)} className="sm:w-52">
-          <option value="email-asc">Email: A to Z</option>
-          <option value="email-desc">Email: Z to A</option>
-          <option value="members-desc">Most linked members</option>
-          <option value="members-asc">Fewest linked members</option>
-        </Select>
-        {hasClearableFilters && <ClearFiltersButton onClick={clearFilters} />}
-      </TableToolbar>
+
+
+      <TableFilters><TableColumnFilter label="Account Status" value={statusFilter} onChange={setStatusFilter} options={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }, { value: "all", label: "All statuses" }]} />
+<TableColumnFilter label="Linked Member Count" value={memberCountFilter} onChange={setMemberCountFilter} options={[{ value: "all", label: "All accounts" }, { value: "single", label: "1 linked member" }, { value: "multiple", label: "Multiple linked members" }]} /></TableFilters>
+{hasClearableFilters && <ClearFiltersButton onClick={clearFilters} />}
+</TableToolbar>
 
       {displayedAccounts.length === 0 ? (
         <EmptyState
@@ -226,12 +225,12 @@ export default function MemberAccountsTable({
           }
         />
       ) : (
-        <Table mobileCards className="min-w-[760px]">
+        <Table stateKey="columnSort" mobileCards className="min-w-[760px]">
           <TableHeader>
             <TableRow>
-              <TableHead><div className="flex items-center gap-1">Email<TableColumnFilter label="Account Status" value={statusFilter} onChange={setStatusFilter} options={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }, { value: "all", label: "All statuses" }]} /></div></TableHead>
+              <TableHead>Email</TableHead>
               <TableHead>Linked Members</TableHead>
-              <TableHead><div className="flex items-center gap-1">Count<TableColumnFilter label="Linked Member Count" value={memberCountFilter} onChange={setMemberCountFilter} options={[{ value: "all", label: "All accounts" }, { value: "single", label: "1 linked member" }, { value: "multiple", label: "Multiple linked members" }]} /></div></TableHead>
+              <TableHead>Count</TableHead>
               <TableHead>Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -241,7 +240,7 @@ export default function MemberAccountsTable({
               <TableRow><TableCell colSpan={4}><p role="status" className="py-3 text-center text-sm text-slate-500">No accounts match the current filters.</p></TableCell></TableRow>
             ) : filteredAccounts.map((account) => (
               <TableRow key={account.userId}>
-                <TableCell data-label="Account">
+                <TableCell data-label="Account" data-sort-value={account.email}>
                   <div className="flex items-center gap-2">
                     <StatusBadge variant={account.archivedAt ? "muted" : "success"}>{account.archivedAt ? "Archived" : "Active"}</StatusBadge>
                     <Link preserveContext href={`/portal/accounts/${account.userId}`} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:underline focus-visible:underline">

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { TableFilters } from "@/components/ui/table-filters";
 import { TableToolbar, SearchInput } from "@/components/ui/table-toolbar";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -26,18 +27,21 @@ async function CachedContent({ searchParams }: { searchParams: Search }) {
   const access = await requireMembersPermission("members.view");
 
   const text = (key: string) => typeof searchParams[key] === "string" ? searchParams[key] as string : "";
-  const filters = { search: text("search").slice(0,100), branch: (await getPortalBranchId()) ?? "", kind: text("kind"), from: text("from"), to: text("to"), page: Number(text("page")) || 1 };
+  const filters = { search: text("search").slice(0,100), branch: (await getPortalBranchId()) ?? "", kind: text("kind"), sort:text("sort")||"date_desc", from: text("from"), to: text("to"), page: Number(text("page")) || 1 };
   let result: Awaited<ReturnType<typeof getMigrationEvents>> | null = null, error = "";
   try { result = await getMigrationEvents(filters); } catch (failure) { error = failure instanceof Error ? failure.message : "Movement records could not be loaded."; }
   function href(page: number) { const query = new URLSearchParams();for (const [key,value] of Object.entries(filters)) if (value && key !== "page") query.set(key,String(value));query.set("page",String(page));return `/portal/members/migrations?${query}`; }
   return <PageContainer><PageHeader title="Migration Records" backHref="/portal/members" backLabel="Back to Members" description="Automatically recorded transfers, departures and returns involving your branches. Dates reflect when changes were saved, not historical effective dates."
     action={hasPermission(access.permissions,"reports.view") ? <Button variant="outline" asChild><Link href="/portal/reports/migrations">Migration Analytics</Link></Button> : undefined} />
     <form action="/portal/members/migrations" method="get" className="space-y-3">
+      <input type="hidden" name="sort" value={filters.sort} />
       <TableToolbar><SearchInput name="search" aria-label="Search movement records by member" placeholder="Search member name at movement..." defaultValue={filters.search} />
-        <Select name="kind" aria-label="Filter movement type" defaultValue={filters.kind}><option value="">All movements</option><option value="transfer">Transfers</option><option value="departure">Departures</option><option value="return">Returns</option></Select>
+        <TableFilters>        <Select name="kind" aria-label="Filter movement type" defaultValue={filters.kind}><option value="">All movements</option><option value="transfer">Transfers</option><option value="departure">Departures</option><option value="return">Returns</option></Select>
+      <div className="grid gap-3 sm:grid-cols-2"><FormField label="From" htmlFor="movement-from"><Input id="movement-from" type="date" name="from" defaultValue={filters.from} /></FormField><FormField label="To" htmlFor="movement-to"><Input id="movement-to" type="date" name="to" defaultValue={filters.to} /></FormField><Button type="submit">Apply filters</Button></div></TableFilters>
+      <Button variant="ghost" asChild><Link href="/portal/members/migrations">Clear filters</Link></Button>
       </TableToolbar>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end"><FormField label="From" htmlFor="movement-from"><Input id="movement-from" type="date" name="from" defaultValue={filters.from} /></FormField><FormField label="To" htmlFor="movement-to"><Input id="movement-to" type="date" name="to" defaultValue={filters.to} /></FormField><Button type="submit">Apply filters</Button><Button variant="ghost" asChild><Link href="/portal/members/migrations">Clear filters</Link></Button></div>
+
     </form>
-    {error ? <FeedbackMessage>{error}</FeedbackMessage> : result && <><MigrationHistoryTable rows={result.rows} showMember /><Pagination label="Migration records pagination" page={result.page} pageSize={10} total={result.total} noun="movements" hrefForPage={href} /></>}
+    {error ? <FeedbackMessage>{error}</FeedbackMessage> : result && <><MigrationHistoryTable rows={result.rows} sort={filters.sort} showMember /><Pagination label="Migration records pagination" page={result.page} pageSize={10} total={result.total} noun="movements" hrefForPage={href} /></>}
   </PageContainer>;
 }

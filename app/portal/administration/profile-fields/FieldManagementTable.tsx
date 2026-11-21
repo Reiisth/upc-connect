@@ -408,7 +408,7 @@ export default function FieldManagementTable({
       </div>
 
       <div>
-        <Table className="w-full min-w-[1100px] text-sm">
+        <Table stateKey="columnSort" stickyColumn={1} className="w-full min-w-[1100px] text-sm">
           <TableHeader className="border-b bg-[#F8FAFD] text-left text-xs uppercase tracking-wide text-muted-foreground">
             <TableRow>
               <TableHead className="px-4 py-4">Order</TableHead>
@@ -448,7 +448,7 @@ export default function FieldManagementTable({
                     key={field.id}
                     className="align-top transition hover:bg-[#F8FAFD]"
                   >
-                    <TableCell className="px-4 py-4">
+                    <TableCell data-sort-value={field.sort_order} className="px-4 py-4">
                       <div className="flex items-center gap-1">
                         <Button
                           type="button"
@@ -476,7 +476,7 @@ export default function FieldManagementTable({
                       </div>
                     </TableCell>
 
-                    <TableCell className="px-4 py-4">
+                    <TableCell data-sort-value={field.label} className="px-4 py-4">
                       <div className="min-w-[220px] space-y-2">
                         <Input
                           value={field.label}
@@ -502,7 +502,7 @@ export default function FieldManagementTable({
                       </div>
                     </TableCell>
 
-                    <TableCell className="px-4 py-4">
+                    <TableCell data-sort-value={field.field_type} className="px-4 py-4">
                       <Select
                         value={field.field_type}
                         disabled={field.is_builtin}
@@ -524,7 +524,7 @@ export default function FieldManagementTable({
                       </Select>
                     </TableCell>
 
-                    <TableCell className="px-4 py-4">
+                    <TableCell data-sort-value={field.field_type === "select" ? field.options_source ?? "custom" : "Not applicable"} className="px-4 py-4">
                       {field.field_type === "select" ? (
                         <div className="min-w-[220px] space-y-2">
                           <Select
@@ -569,7 +569,7 @@ export default function FieldManagementTable({
                       )}
                     </TableCell>
 
-                    <TableCell className="px-4 py-4">
+                    <TableCell data-sort-value={field.placeholder ?? ""} className="px-4 py-4">
                       <Input
                         value={field.placeholder ?? ""}
                         onChange={(event) =>
@@ -582,7 +582,7 @@ export default function FieldManagementTable({
                       />
                     </TableCell>
 
-                    <TableCell className="px-4 py-4">
+                    <TableCell data-sort-value={field.is_required ? "Required" : "Optional"} className="px-4 py-4">
                       <Toggle
                         label={field.label + " required"}
                         checked={field.is_required}
@@ -594,7 +594,7 @@ export default function FieldManagementTable({
                       />
                     </TableCell>
 
-                    <TableCell className="px-4 py-4">
+                    <TableCell data-sort-value={field.is_visible ? "Visible" : "Hidden"} className="px-4 py-4">
                       <Toggle
                         label={field.label + " visible"}
                         checked={field.is_visible}

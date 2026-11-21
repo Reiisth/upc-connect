@@ -1,4 +1,6 @@
 "use client";
+import { TableFilters } from "@/components/ui/table-filters";
+
 import { FeedbackMessage } from "@/components/ui/feedback-message";
 
 import { SearchInput, TableToolbar } from "@/components/ui/table-toolbar";
@@ -379,8 +381,10 @@ export default function AttendanceView({
               placeholder="Search by member name..."
               aria-label="Search attendance members"
             />
-          {hasClearableFilters && <ClearFiltersButton onClick={clearFilters} />}
-        </TableToolbar>
+
+        <TableFilters><TableColumnFilter label="Attendance Status" value={statusFilter} onChange={(value) => setStatusFilter(value as AttendanceFilter)} options={[{ value: "all", label: "All statuses" }, { value: "present", label: "Present" }, { value: "excused", label: "Excused" }, { value: "absent", label: "Absent (recorded)" }, { value: "unrecorded", label: "No record (current roster)" }]} /></TableFilters>
+{hasClearableFilters && <ClearFiltersButton onClick={clearFilters} />}
+</TableToolbar>
 
         {rows.length === 0 ? (
           <EmptyState
@@ -397,11 +401,11 @@ export default function AttendanceView({
             }
           />
         ) : (
-          <Table mobileCards className="min-w-[1050px]">
+          <Table stateKey="columnSort" mobileCards className="min-w-[1050px]">
             <TableHeader>
               <TableRow>
                 <TableHead>Member</TableHead>
-                <TableHead><div className="flex items-center gap-1">Status<TableColumnFilter label="Attendance Status" value={statusFilter} onChange={(value) => setStatusFilter(value as AttendanceFilter)} options={[{ value: "all", label: "All statuses" }, { value: "present", label: "Present" }, { value: "excused", label: "Excused" }, { value: "absent", label: "Absent (recorded)" }, { value: "unrecorded", label: "No record (current roster)" }]} /></div></TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead>Check-in Time</TableHead>
                 <TableHead>Method</TableHead>
                 <TableHead>Recorded By</TableHead>
@@ -417,7 +421,7 @@ export default function AttendanceView({
 
                 return (
                   <TableRow key={row.member.id}>
-                    <TableCell data-label="Member">
+                    <TableCell data-label="Member" data-sort-value={formatMemberName(row.member)}>
                       <Link href={`/portal/attendance/member/${row.member.id}?returnTo=${encodeURIComponent(`/portal/attendance/${serviceId}`)}`} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:text-[#365FA6] hover:underline">
                         {formatMemberName(row.member)}<ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       </Link>

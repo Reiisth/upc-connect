@@ -120,14 +120,16 @@
   .portal-mobile-nav { padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px)); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
   .portal-navigation-sheet { padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px)); }
   .portal-main { padding-bottom: var(--portal-nav-clearance); }
-  .mobile-records-shell { overflow: visible; border: 0; background: transparent; box-shadow: none; }
+  .mobile-records-shell { max-height: none; overflow: visible; border: 0; background: transparent; box-shadow: none; }
   .mobile-records { display: block; width: 100%; min-width: 0 !important; }
-  .mobile-records > thead { display: block; margin-bottom: 0.75rem; background: transparent; }
+  .mobile-records > thead { position: sticky; top: 5rem; z-index: 20; display: block; margin-bottom: 0.75rem; background: #fff; padding: 0.25rem; border-radius: 0.75rem; }
   .mobile-records > thead > tr { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  .mobile-records > thead th { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .mobile-records > thead th:has([data-table-filter]) { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 0; white-space: normal; }
-  .mobile-records .mobile-filter-label { display: inline; }
-  .mobile-records [data-table-filter] { max-width: 100%; white-space: normal; text-align: left; }
+  .mobile-records > thead th { position: static; width: auto; height: auto; padding: 0; overflow: visible; clip-path: none; white-space: normal; border: 0; }
+  .mobile-records > thead th:not([aria-sort]) { display: none; }
+  .mobile-records > thead th button { padding: 0.25rem 0.5rem; background: #f1f5f9; font-size: 0.625rem; }
+  .mobile-records > thead th:is([aria-sort="ascending"], [aria-sort="descending"]) button { font-weight: 700; }
+  .mobile-records > tbody > tr > td { position: static; box-shadow: none; }
+  .mobile-records > tbody > tr > td[data-numeric] { text-align: right; white-space: nowrap; overflow-x: auto; }
   .mobile-records > tbody { display: grid; gap: 0.75rem; border: 0; }
   .mobile-records > tbody > tr { display: block; min-width: 0; overflow: hidden; border: 1px solid #dce3ee; border-radius: 1rem; background: #fff; box-shadow: 0 2px 6px rgb(32 50 100 / 3%); }
   .mobile-records > tbody > tr > td { display: block; width: 100%; min-width: 0; max-width: none; padding: 0.625rem 1rem; white-space: normal; overflow-wrap: anywhere; text-align: left; }
@@ -171,3 +173,7 @@
     color: transparent;
   }
 }
+
+.portal-table { border-collapse: separate; border-spacing: 0; }
+.portal-table tbody tr:not(:last-child) > :is(td,th) { border-bottom: 1px solid #e2e8f0; }
+.portal-table-shell { scrollbar-gutter: stable; }

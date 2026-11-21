@@ -1,4 +1,6 @@
 "use client";
+import { TableFilters } from "@/components/ui/table-filters";
+
 import { usePortalBranch } from "@/components/portal-branch-context";
 import { useListState } from "@/lib/use-list-state";
 import { SearchInput, TableToolbar } from "@/components/ui/table-toolbar";
@@ -115,7 +117,9 @@ export default function AttendanceServicesTable({
             aria-label="Search attendance services"
           />
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:flex">
+
+      <TableFilters><TableColumnFilter label="Service Type" value={typeFilter} onChange={setTypeFilter} options={[{ value: "all", label: "All types" }, ...serviceTypes.map((type) => ({ value: type.key, label: type.name }))]} />
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:flex">
 
           {!dashboard && <Input
             type="date"
@@ -126,18 +130,19 @@ export default function AttendanceServicesTable({
             title="Filter service date"
           />}
 
-          {hasFilters && <ClearFiltersButton onClick={clearFilters} />}
-        </div>
-      </TableToolbar>
+
+        </div></TableFilters>
+{hasFilters && <ClearFiltersButton onClick={clearFilters} />}
+</TableToolbar>
 
       {(["ongoing","scheduled"] as const).map(group => <section key={group} className="space-y-3">
         <div className="flex flex-wrap items-center gap-3"><h2 className={`text-lg font-semibold ${group === "ongoing" ? "text-[#203264]" : "text-slate-600"}`}>{group === "ongoing" ? "Ongoing Services" : "Upcoming Services"}</h2><StatusBadge variant={group === "ongoing" ? "success" : "muted"}>{group === "ongoing" ? "Attendance Open" : "Preparation Only"}</StatusBadge></div>
         {!services.some(service => service.status === group) ? <EmptyState icon={<SearchX className="h-5 w-5" />} title={group === "ongoing" ? "No services are currently ongoing." : "No upcoming services."} description="No Services match this section and the current filters." /> : (
-        <Table mobileCards className="min-w-[500px]">
+        <Table stateKey="columnSort" mobileCards className="min-w-[500px]">
           <TableHeader>
             <TableRow>
               <TableHead>Service</TableHead>
-              <TableHead><div className="flex items-center gap-1">Type<TableColumnFilter label="Service Type" value={typeFilter} onChange={setTypeFilter} options={[{ value: "all", label: "All types" }, ...serviceTypes.map((type) => ({ value: type.key, label: type.name }))]} /></div></TableHead>
+              <TableHead>Type</TableHead>
             </TableRow>
           </TableHeader>
 
@@ -146,7 +151,7 @@ export default function AttendanceServicesTable({
               <TableRow><TableCell colSpan={2}><p role="status" className="py-3 text-center text-sm text-slate-500">No services match the current filters.</p></TableCell></TableRow>
             ) : filteredServices.filter(service => service.status === group).map((service) => (
               <TableRow key={service.id}>
-                <TableCell data-label="Service">
+                <TableCell data-label="Service" data-sort-value={service.name}>
                   <div className="flex items-start gap-3">
                     <div className="min-w-0">
                       <div className="mb-2"><ServiceStatusIcon status={service.status} /></div>

@@ -214,7 +214,7 @@ export default function ReportChart({ title, description, labels, series, header
       </>}
       {labels.length > 0 && <div className="mt-3 text-xs text-slate-600">
         <AnimatedDisclosure actions={compactHeader && stableScale ? scaleControls : undefined} trigger={<span className="inline-flex items-center gap-2 px-2 font-medium text-[#365FA6]">View chart data<ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform duration-300 group-data-[state=open]/services:rotate-180" /></span>}>
-        <div className="max-h-72 overflow-y-auto">
+        <div className="[&>.portal-table-shell]:max-h-72">
           <Table><caption className="sr-only">{title} data</caption>
             <TableHeader><TableRow><TableHead scope="col">Period / Category</TableHead>{series.map((item) => <TableHead key={item.label} scope="col" className="text-right">{item.label}</TableHead>)}</TableRow></TableHeader>
             <TableBody>{labels.map((label, index) => <TableRow key={`${label}-${index}`}>

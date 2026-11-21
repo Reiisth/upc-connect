@@ -1,4 +1,6 @@
 "use client";
+import { TableFilters } from "@/components/ui/table-filters";
+
 import { usePortalBranch } from "@/components/portal-branch-context";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -254,10 +256,11 @@ export default function StaffAccountsTable({
             aria-label="Search staff accounts"
           />
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:flex">
-          {hasFilters && <ClearFiltersButton onClick={clearFilters} />}
-        </div>
-      </TableToolbar>
+
+      <TableFilters><TableColumnFilter label="Role" value={roleFilter} onChange={setRoleFilter} options={[{ value: "all", label: "All roles" }, ...roleOptions.map((role) => ({ value: role.key, label: role.displayName }))]} />
+<TableColumnFilter label="Account Status" value={statusFilter} onChange={setStatusFilter} options={[{ value: "all", label: "All statuses" }, ...statusOptions.map((status) => ({ value: status, label: statusLabels[status] }))]} /></TableFilters>
+{hasFilters && <ClearFiltersButton onClick={clearFilters} />}
+</TableToolbar>
 
       {accounts.length === 0 ? (
         <EmptyState
@@ -274,14 +277,14 @@ export default function StaffAccountsTable({
           }
         />
       ) : (
-        <Table className="min-w-[1200px]">
+        <Table stateKey="columnSort" className="min-w-[1200px]">
           <TableHeader>
             <TableRow>
               <TableHead>Staff</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead><div className="flex items-center gap-1">Roles<TableColumnFilter label="Role" value={roleFilter} onChange={setRoleFilter} options={[{ value: "all", label: "All roles" }, ...roleOptions.map((role) => ({ value: role.key, label: role.displayName }))]} /></div></TableHead>
+              <TableHead>Roles</TableHead>
               <TableHead><div className="flex items-center gap-1">Branch Access</div></TableHead>
-              <TableHead><div className="flex items-center gap-1">Status<TableColumnFilter label="Account Status" value={statusFilter} onChange={setStatusFilter} options={[{ value: "all", label: "All statuses" }, ...statusOptions.map((status) => ({ value: status, label: statusLabels[status] }))]} /></div></TableHead>
+              <TableHead>Status</TableHead>
               <TableHead>Last Sign-in</TableHead>
               <TableHead>Created</TableHead>
               <TableHead>Actions</TableHead>
@@ -293,7 +296,7 @@ export default function StaffAccountsTable({
               <TableRow><TableCell colSpan={8}><p role="status" className="py-3 text-center text-sm text-slate-500">No staff accounts match the current filters.</p></TableCell></TableRow>
             ) : filteredAccounts.map((account) => (
               <TableRow key={account.id}>
-                <TableCell>
+                <TableCell data-sort-value={account.displayName ?? "Unnamed Staff"}>
                   <TableActionButton
                     href={`/portal/accounts/staff/${account.id}`}
                     icon={<ExternalLink />}

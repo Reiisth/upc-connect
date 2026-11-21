@@ -1,4 +1,6 @@
 "use client";
+import { TableFilters } from "@/components/ui/table-filters";
+
 import { useListState } from "@/lib/use-list-state";
 import { SearchInput, TableToolbar } from "@/components/ui/table-toolbar";
 
@@ -33,7 +35,7 @@ export default function InactivityTable({ rows, canCreateFollowUps = false, canV
   }), [rows, search, status, minimum]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / 10));
   const currentPage = Math.min(page, totalPages);
-  const pageRows = filtered.slice((currentPage - 1) * 10, currentPage * 10);
+  const pageRows = filtered;
   const hasFilters = Boolean(search || status !== "all" || minimum);
 
   const counts = getMonitoringCounts(filtered);
@@ -60,12 +62,14 @@ export default function InactivityTable({ rows, canCreateFollowUps = false, canV
             ))}
           </div>
 
-      <TableToolbar className="lg:items-end [&>div]:w-full lg:[&>div]:flex-1">
-        <FormField label="Search members" htmlFor="inactivity-search" className="md:col-span-2">
+      <TableToolbar className="items-end">
+        <FormField label="Search members" htmlFor="inactivity-search" className="min-w-0 flex-1 sm:w-72 sm:flex-none">
           <SearchInput id="inactivity-search" placeholder="Search by member name"
               value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
         </FormField>
-        <FormField label="Attendance flag" htmlFor="inactivity-status">
+
+
+      <TableFilters><FormField label="Attendance flag" htmlFor="inactivity-status">
           <Select id="inactivity-status" value={status} onChange={(event) => { setStatus(event.target.value as AttendanceFlag | "all"); setPage(1); }}>
             <option value="all">All statuses</option>
             <option value="monitoring">Monitoring</option>
@@ -73,17 +77,16 @@ export default function InactivityTable({ rows, canCreateFollowUps = false, canV
             <option value="unknown">Unknown</option>
           </Select>
         </FormField>
-        <FormField label="Minimum absent weeks" htmlFor="inactivity-minimum">
+<FormField label="Minimum absent weeks" htmlFor="inactivity-minimum">
           <Input id="inactivity-minimum" type="number" min={0} step={1} placeholder="Any"
             value={minimum} onChange={(event) => { setMinimum(event.target.value); setPage(1); }} />
-        </FormField>
-      </TableToolbar>
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {hasFilters && <Button type="button" variant="ghost" size="sm" onClick={() => {
+        </FormField></TableFilters>
+{hasFilters && <Button type="button" variant="ghost" size="sm" onClick={() => {
           setSearch(""); setStatus("all"); setMinimum(""); setPage(1);
         }}>Clear filters</Button>}
-      </div>
+</TableToolbar>
+
+
 
       {filtered.length === 0 ? (
         <EmptyState title={rows.length ? "No matching members" : "No members to monitor"}
@@ -91,7 +94,7 @@ export default function InactivityTable({ rows, canCreateFollowUps = false, canV
       ) : (
         <>
           <p className="text-xs text-slate-500 md:hidden">Swipe the table to see all attendance details.</p>
-          <Table mobileCards className="min-w-[700px]" aria-label="Weekly attendance follow-up flags by member">
+          <Table stateKey="columnSort" pagination={{page:currentPage,pageSize:10}} onSortChange={()=>setPage(1)} mobileCards className="min-w-[700px]" aria-label="Weekly attendance follow-up flags by member">
             <TableHeader>
               <TableRow>
                 <TableHead>Member</TableHead>

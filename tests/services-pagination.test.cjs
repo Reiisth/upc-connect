@@ -6,7 +6,7 @@ test('Services paginates after filtering, resets all filters to page one and cla
   const services = Array.from({ length: 23 }, (_, i) => ({ id: String(i), name: `Service ${i}`, churchBranchId: i % 2 ? 'b' : 'a', serviceType: i % 2 ? 'prayer' : 'worship', status: i % 2 ? 'scheduled' : 'completed', serviceDate: `2026-01-${String(i + 1).padStart(2, '0')}`, startTime: '09:00:00', branch: { name: 'Branch' } }));
   const props = { services, serviceTypes: [], serviceTypeNames: {}, branches: [], canEdit: false, canManageAttendance: false };
   const render = () => h.render(props);
-  const rows = tree => React.Children.toArray(findElement(tree, e => e.type.displayName === 'TableBody').props.children);
+  const rows = tree => { const table=findElement(tree,e=>e.type.displayName==='Table');const rows=React.Children.toArray(findElement(tree,e=>e.type.displayName==='TableBody').props.children);const {page,pageSize}=table.props.pagination;return rows.slice((page-1)*pageSize,page*pageSize); };
   const button = (tree, label) => { const pagination = findElement(tree, e => e.type.name === 'Pagination'); return findElement(pagination.type(pagination.props), e => e.props.children === label); };
   let tree = render(); assert.equal(rows(tree).length, 10); assert.equal(button(tree, 'Previous').props.disabled, true);
   const first = rows(tree).map(e => e.key);

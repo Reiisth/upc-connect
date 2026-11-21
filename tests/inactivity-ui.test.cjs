@@ -57,7 +57,7 @@ test('rendered table shows administrative status separately from attendance flag
   for (const text of ['Juan Dela Cruz', 'Attendance flag', 'Monitoring', 'Needs Follow-up', 'Unknown', '5 / 3 weeks',
     'Missing or invalid UPC Connect registration date', '33.3% (1/3 weeks)', 'Oct 19, 2026']) assert.ok(html.includes(text), text);
   assert.ok(html.indexOf('Juan Dela Cruz') < html.indexOf('Maria Santos'));
-  assert.ok(html.includes('overflow-x-auto'));
+  assert.ok(html.includes('overflow-auto'));
   assert.ok(!html.includes('Low attendance'));
   const memberStatusVisible = renderToStaticMarkup(React.createElement(Table, { rows: data, canViewMemberStatus: true, canUpdateMemberStatus: true }));
   assert.ok(memberStatusVisible.includes('aria-label="Member status: active"') && memberStatusVisible.includes('Review Member Status'));

@@ -4,8 +4,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { formatManilaTimestamp } from "@/lib/manila-time";
 import type { MigrationEvent } from "@/lib/member-migrations/server";
 
-export function MigrationHistoryTable({ rows, showMember = false }: { rows: MigrationEvent[]; showMember?: boolean }) {
-  return <Table mobileCards><TableHeader><TableRow><TableHead>Recorded Date</TableHead>{showMember && <TableHead>Member</TableHead>}<TableHead>Movement</TableHead><TableHead>From</TableHead><TableHead>To</TableHead></TableRow></TableHeader>
+export function MigrationHistoryTable({ rows, showMember = false, sort = "date_desc" }: { rows: MigrationEvent[]; showMember?: boolean; sort?: string }) {
+  return <Table mobileCards stickyColumn={showMember?1:0} serverSort={{keys:showMember?["date","member","kind","from","to"]:["date","kind","from","to"],value:sort}}><TableHeader><TableRow><TableHead>Recorded Date</TableHead>{showMember && <TableHead>Member</TableHead>}<TableHead>Movement</TableHead><TableHead>From</TableHead><TableHead>To</TableHead></TableRow></TableHeader>
     <TableBody>{rows.length ? rows.map(row => <TableRow key={row.id}>
       <TableCell data-label="Recorded date" className="whitespace-nowrap">{formatManilaTimestamp(row.recorded_at)}</TableCell>
       {showMember && <TableCell data-label="Member"><Link preserveContext className="font-medium text-[#365FA6] hover:underline" href={`/portal/members/${row.member_id}/migrations`}>{row.member_name}</Link></TableCell>}

@@ -1,4 +1,7 @@
 "use client";
+import { compareTableValues } from "@/lib/table-values";
+import { TableFilters } from "@/components/ui/table-filters";
+
 import { usePortalBranch } from "@/components/portal-branch-context";
 import { useListState } from "@/lib/use-list-state";
 import { FeedbackMessage } from "@/components/ui/feedback-message";
@@ -72,7 +75,7 @@ export default function ContributionsTable({
   canUpdate,
 }: ContributionsTableProps) {
   const [page,setPage]=useListState("page", 1);
-  const [sortBy, setSortBy] = useListState("sortBy", "newest");
+  const [sortBy] = useListState("sortBy", "newest");
   const [search, setSearch] = useListState("search", "");
   const branchFilter = usePortalBranch().branchId ?? "all";
   const [typeFilter, setTypeFilter] = useListState("typeFilter", "all");
@@ -143,7 +146,7 @@ export default function ContributionsTable({
       })
       .sort((a, b) => {
         if (sortBy === "name_asc" || sortBy === "name_desc") return (sortBy === "name_desc" ? -1 : 1) * contributorName(a).localeCompare(contributorName(b)) || a.id.localeCompare(b.id);
-        if (sortBy === "amount_asc" || sortBy === "amount_desc") return (sortBy === "amount_desc" ? -1 : 1) * (Number(a.amount) - Number(b.amount)) || compareContributions(a, b) || a.id.localeCompare(b.id);
+        if (sortBy === "amount_asc" || sortBy === "amount_desc") return (sortBy === "amount_desc" ? -1 : 1) * compareTableValues(String(a.amount), String(b.amount)) || compareContributions(a, b) || a.id.localeCompare(b.id);
         return (sortBy === "oldest" ? -1 : 1) * compareContributions(a, b) || a.id.localeCompare(b.id);
       });
   }, [contextRecords, range, sortBy]);
@@ -151,7 +154,7 @@ export default function ContributionsTable({
   const pageSize=10;
   const totalPages=Math.max(1,Math.ceil(filteredRecords.length/pageSize));
   const currentPage=Math.min(page,totalPages);
-  const pageRecords=filteredRecords.slice((currentPage-1)*pageSize,currentPage*pageSize);
+  const pageRecords=filteredRecords;
 
   const hasFilters =
     search.trim() !== "" ||
@@ -171,18 +174,7 @@ export default function ContributionsTable({
 
   return (
     <div className="space-y-4">
-      <form onSubmit={applyRange} noValidate aria-label="Contribution date range">
-        <fieldset aria-labelledby="contribution-range-title" className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
-          <h2 id="contribution-range-title" className="mb-3 text-sm font-semibold text-[#203264]">Date range</h2>
-          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(150px,1fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto]">
-            <FormField label="Period" htmlFor="contribution-period" className="col-span-1 sm:col-span-2 lg:col-span-1"><Select id="contribution-period" value={preset} onChange={e=>choosePreset(e.target.value)}><option value="recent">Recent 6 months</option><option value="month">This month</option><option value="last_30_days">Last 30 days</option><option value="year_to_date">Year to date</option><option value="all">All time</option><option value="custom">Custom range</option></Select></FormField>
-            <FormField label="From" htmlFor="contributions-from"><Input id="contributions-from" type="date" value={dateFrom} max={dateTo||undefined} onChange={(event)=>{setDateFrom(event.target.value);setPreset("custom");}} aria-label="Contributions from date" aria-invalid={Boolean(rangeError)||undefined}/></FormField>
-            <FormField label="To" htmlFor="contributions-to"><Input id="contributions-to" type="date" value={dateTo} min={dateFrom||undefined} onChange={(event)=>{setDateTo(event.target.value);setPreset("custom");}} aria-label="Contributions to date" aria-invalid={Boolean(rangeError)||undefined}/></FormField>
-            <Button type="submit" className="col-span-1 sm:col-span-2 lg:col-span-1" loading={pending} disabled={pending}>{pending?"Applying...":"Apply range"}</Button>
-          </div>
-          {rangeError&&<FeedbackMessage className="mt-2">{rangeError}</FeedbackMessage>}
-        </fieldset>
-      </form>
+
       {summary && !filteredSummary && !rangeError && <p role="status" className="text-sm text-slate-500">Restoring date-range analytics...</p>}
       {filteredSummary && <ModuleMiniDashboard data={filteredSummary} branchId="all" branchName={branchFilter === "all" ? "All accessible branches" : branches.find(b => b.id === branchFilter)?.name ?? "Selected branch"} />}
       <TableToolbar>
@@ -193,15 +185,26 @@ export default function ContributionsTable({
             aria-label="Search contributions by contributor name"
           />
 
-        <div className="w-full shrink-0 sm:w-56">
 
 
 
-        </div>
 
-        <Select aria-label="Sort contributions" value={sortBy} onChange={event => { setSortBy(event.target.value); setPage(1); }} className="w-full sm:w-52"><option value="newest">Date: newest first</option><option value="oldest">Date: oldest first</option><option value="name_asc">Name: A-Z</option><option value="name_desc">Name: Z-A</option><option value="amount_desc">Amount: highest first</option><option value="amount_asc">Amount: lowest first</option></Select>
-        {hasClearableFilters && <ClearFiltersButton onClick={clearFilters} className="self-start sm:self-center" />}
-      </TableToolbar>
+      <TableFilters><TableColumnFilter label="Contribution Type" value={typeFilter} onChange={value=>{setTypeFilter(value);setPage(1);}} options={[{ value: "all", label: "All types" }, ...CONTRIBUTION_TYPES.map((type) => ({ value: type, label: formatContributionType(type) }))]} />
+<TableColumnFilter label="Payment Method" value={paymentFilter} onChange={value=>{setPaymentFilter(value);setPage(1);}} options={[{ value: "all", label: "All payment methods" }, ...PAYMENT_METHODS.map((method) => ({ value: method, label: formatPaymentMethod(method) }))]} />
+<form onSubmit={applyRange} noValidate aria-label="Contribution date range">
+        <fieldset aria-labelledby="contribution-range-title" className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
+          <h2 id="contribution-range-title" className="mb-3 text-sm font-semibold text-[#203264]">Date range</h2>
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 sm:grid-cols-2">
+            <FormField label="Period" htmlFor="contribution-period" className="col-span-1 sm:col-span-2 lg:col-span-1"><Select id="contribution-period" value={preset} onChange={e=>choosePreset(e.target.value)}><option value="recent">Recent 6 months</option><option value="month">This month</option><option value="last_30_days">Last 30 days</option><option value="year_to_date">Year to date</option><option value="all">All time</option><option value="custom">Custom range</option></Select></FormField>
+            <FormField label="From" htmlFor="contributions-from"><Input id="contributions-from" type="date" value={dateFrom} max={dateTo||undefined} onChange={(event)=>{setDateFrom(event.target.value);setPreset("custom");}} aria-label="Contributions from date" aria-invalid={Boolean(rangeError)||undefined}/></FormField>
+            <FormField label="To" htmlFor="contributions-to"><Input id="contributions-to" type="date" value={dateTo} min={dateFrom||undefined} onChange={(event)=>{setDateTo(event.target.value);setPreset("custom");}} aria-label="Contributions to date" aria-invalid={Boolean(rangeError)||undefined}/></FormField>
+            <Button type="submit" className="col-span-1 sm:col-span-2 lg:col-span-1" loading={pending} disabled={pending}>{pending?"Applying...":"Apply range"}</Button>
+          </div>
+          {rangeError&&<FeedbackMessage className="mt-2">{rangeError}</FeedbackMessage>}
+        </fieldset>
+      </form></TableFilters>
+{hasClearableFilters && <ClearFiltersButton onClick={clearFilters} />}
+</TableToolbar>
 
       {records.length === 0 ? (
         <EmptyState
@@ -214,15 +217,15 @@ export default function ContributionsTable({
           }
         />
       ) : (
-        <Table mobileCards className="min-w-[1280px]">
+        <Table stateKey="columnSort" pagination={{page:currentPage,pageSize}} onSortChange={()=>setPage(1)} stickyColumn={1} mobileCards className="min-w-[1280px]">
           <TableHeader>
             <TableRow>
               <TableHead>Date</TableHead>
               <TableHead>Contributor</TableHead>
-              <TableHead><div className="flex items-center gap-1">Type<TableColumnFilter label="Contribution Type" value={typeFilter} onChange={value=>{setTypeFilter(value);setPage(1);}} options={[{ value: "all", label: "All types" }, ...CONTRIBUTION_TYPES.map((type) => ({ value: type, label: formatContributionType(type) }))]} /></div></TableHead>
+              <TableHead>Type</TableHead>
               <TableHead>Branch</TableHead>
               <TableHead>Service</TableHead>
-              <TableHead><div className="flex items-center gap-1">Payment Method<TableColumnFilter label="Payment Method" value={paymentFilter} onChange={value=>{setPaymentFilter(value);setPage(1);}} options={[{ value: "all", label: "All payment methods" }, ...PAYMENT_METHODS.map((method) => ({ value: method, label: formatPaymentMethod(method) }))]} /></div></TableHead>
+              <TableHead>Payment Method</TableHead>
               <TableHead>Amount</TableHead>
               <TableHead>Recorded By</TableHead>
               <TableHead>Actions</TableHead>
@@ -234,11 +237,11 @@ export default function ContributionsTable({
               <TableRow><TableCell colSpan={9}><p role="status" className="py-3 text-center text-sm text-slate-500">No contributions match the current filters.</p></TableCell></TableRow>
             ) : pageRecords.map((record) => (
               <TableRow key={record.id}>
-                <TableCell data-label="Date" className="whitespace-nowrap">
+                <TableCell data-sort-value={record.contributionDate ?? ""} data-label="Date" className="whitespace-nowrap">
                   {formatContributionDate(record.contributionDate)}
                 </TableCell>
 
-                <TableCell data-label="Contributor">
+                <TableCell data-label="Contributor" data-sort-value={contributorName(record)}>
                   <div className="flex items-start gap-3">
 
                     <div className="min-w-0">
@@ -294,7 +297,7 @@ export default function ContributionsTable({
                   {formatPaymentMethod(record.paymentMethod)}
                 </TableCell>
 
-                <TableCell data-label="Amount" className="whitespace-nowrap font-semibold text-slate-900">
+                <TableCell data-sort-value={record.amount} data-label="Amount" className="whitespace-nowrap font-semibold text-slate-900">
                   {formatAmount(record.amount)}
                 </TableCell>
 

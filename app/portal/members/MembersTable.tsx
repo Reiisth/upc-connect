@@ -1,4 +1,6 @@
 "use client";
+import { TableFilters } from "@/components/ui/table-filters";
+
 import { usePortalBranch } from "@/components/portal-branch-context";
 import { Pagination } from "@/components/ui/pagination";
 
@@ -11,7 +13,6 @@ import { useRef, useTransition } from "react";
 import { memberListUrl, type MemberListFilters } from "./list-filters";
 
 import { useMemo, useState, useEffect } from "react";
-import type { ReactNode } from "react";
 import { disconnectMember } from "./actions";
 import { MemberArchiveControl } from "./MemberArchiveControl";
 import {
@@ -195,10 +196,7 @@ export default function MembersTable({
   ]);
 
 
-  const paginatedMembers = paging ? members : filteredMembers.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage,
-  );
+  const paginatedMembers = paging ? members : filteredMembers;
 
   const hasActions = canArchive || canLinkAccount;
   const hasClearableFilters = Boolean(
@@ -239,32 +237,25 @@ export default function MembersTable({
             placeholder="Search members..."
           />
 
-        <div className="grid grid-cols-2 items-center gap-3 sm:grid-cols-3 lg:flex">
+
+
+      <TableFilters><TableColumnFilter label="Member Status" value={memberStatusFilter} onChange={setMemberStatusFilter} options={[{ value: "all", label: "All statuses" }, { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} />
+<TableColumnFilter label="Account Status" value={accountStatusFilter} onChange={setAccountStatusFilter} options={[{ value: "all", label: "All statuses" }, { value: "connected", label: "Connected" }, { value: "invited", label: "Invited" }, { value: "no_account", label: "No Account" }]} />
+<TableColumnFilter label="Profile Status" value={profileStatusFilter} onChange={setProfileStatusFilter} options={[{ value: "all", label: "All statuses" }, { value: "completed", label: "Completed" }, { value: "incomplete", label: "Incomplete" }]} />
+<div className="grid gap-3">
 
           <Select value={archiveFilter} onChange={(event) => setArchiveFilter(event.target.value)} className="lg:w-36" aria-label="Filter by archive status">
             <option value="active">Active Members</option>
             <option value="archived">Archived Members</option>
             <option value="all">All Members</option>
           </Select>
-          <Select
-            value={sortBy}
-            onChange={(event) => setSortBy(event.target.value)}
-            className="lg:w-36"
-            aria-label="Sort members"
-          >
-            <option value="newest">Newest</option>
-            <option value="oldest">Oldest</option>
-            <option value="name_asc">Name A–Z</option>
-            <option value="name_desc">Name Z–A</option>
-            <option value="active_first">Active First</option>
-            <option value="inactive_first">Inactive First</option>
-          </Select>
 
-        </div>
-        {hasClearableFilters && <ClearFiltersButton onClick={clearFilters} className="self-center" />}
-      </TableToolbar>
 
-      <div className="mt-6 overflow-x-auto rounded-2xl border bg-white shadow-sm">
+        </div></TableFilters>
+{hasClearableFilters && <ClearFiltersButton onClick={clearFilters} />}
+</TableToolbar>
+
+      <div className="mt-6">
         {(paging?.sourceCount ?? members.length) === 0 ? (
           <EmptyState
             icon={<SearchX className="h-5 w-5" />}
@@ -272,12 +263,14 @@ export default function MembersTable({
             description="There are no members in this branch and archive view."
           />
         ) : (
-          <Table mobileCards className="min-w-[850px]">
+          <Table stateKey={paging ? undefined : "columnSort"} pagination={paging ? undefined : {page:currentPage,pageSize:itemsPerPage}} serverSorted={Boolean(paging)}
+            sort={paging ? /^(name|account|profile)_/.test(sortBy) ? {column:sortBy.startsWith("name_")?0:sortBy.startsWith("account_")?1:2,direction:sortBy.endsWith("_desc")?"desc":"asc"} : null : undefined}
+            onSortChange={sort=>{setCurrentPage(1);if(paging)setSortBy(`${["name","account","profile"][sort.column]}_${sort.direction}`);}} mobileCards className="min-w-[850px]">
             <TableHeader>
               <TableRow>
-                <TableHead><ColumnHeading label="Name"><TableColumnFilter label="Member Status" value={memberStatusFilter} onChange={setMemberStatusFilter} options={[{ value: "all", label: "All statuses" }, { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} /></ColumnHeading></TableHead>
-                <TableHead><ColumnHeading label="Account Status"><TableColumnFilter label="Account Status" value={accountStatusFilter} onChange={setAccountStatusFilter} options={[{ value: "all", label: "All statuses" }, { value: "connected", label: "Connected" }, { value: "invited", label: "Invited" }, { value: "no_account", label: "No Account" }]} /></ColumnHeading></TableHead>
-                <TableHead><ColumnHeading label="Profile Status"><TableColumnFilter label="Profile Status" value={profileStatusFilter} onChange={setProfileStatusFilter} options={[{ value: "all", label: "All statuses" }, { value: "completed", label: "Completed" }, { value: "incomplete", label: "Incomplete" }]} /></ColumnHeading></TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead>Account Status</TableHead>
+                <TableHead>Profile Status</TableHead>
 
                 {hasActions && (
                   <TableHead>Actions</TableHead>
@@ -305,7 +298,7 @@ export default function MembersTable({
 
                 return (
                   <TableRow key={member.id}>
-                    <TableCell data-label="Member">
+                    <TableCell data-label="Member" data-sort-value={fullName}>
                       <div className="flex items-start gap-3">
                         <MemberStatus status={member.member_status} className="mt-1" />
                         <div className="min-w-0">
@@ -401,9 +394,6 @@ export default function MembersTable({
   );
 }
 
-function ColumnHeading({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="flex min-w-0 items-center gap-1"><span>{label}</span>{children}</div>;
-}
 
 function DisconnectMemberButton({
   memberId,

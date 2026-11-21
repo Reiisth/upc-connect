@@ -4,7 +4,8 @@ const { readFileSync } = require('node:fs');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const { loadTypeScript } = require('./helpers/load-typescript.cjs');
-const { clientHooks, findElement } = require('./helpers/client-hooks.cjs');
+const { clientHooks: baseClientHooks, findElement } = require('./helpers/client-hooks.cjs');
+const clientHooks=(entry,stubs={},...args)=>baseClientHooks(entry,{'./SavedReportDocuments':{__esModule:true,default:()=>null},...stubs},...args);
 const { serverOnly, analyticsFixture, validInsight, id } = require('./helpers/ai-harness.cjs');
 const { buildDecisionSupportInput, decisionSupportEvidenceIndex } = loadTypeScript('lib/ai/input.ts', serverOnly);
 const { validateDecisionSupportResponse } = loadTypeScript('lib/ai/validate-response.ts', serverOnly);
@@ -37,9 +38,8 @@ test('initial section is advisory, private, keyboard-operable and makes no autom
     './actions': { generateReportInsights: () => { calls++; assert.fail('No automatic call'); } },
   }).default;
   const markup = html(React.createElement(Section, props));
-  for (const text of ['AI Decision Support', 'Generate AI Insights', 'Advisory', 'aggregated analytics visible within your current branch scope',
-    'Only aggregated report metrics are sent', 'Member names, contact information, attendance rows, contribution identities, and follow-up notes are not included',
-    'AI insights may be incomplete or incorrect.', '30-second cooldown', 'type="button"']) assert.ok(markup.includes(text), text);
+  for (const text of ['AI Decision Support', 'Generate AI Insights', 'Advisory', 'Aggregate data only.', 'Personal member information is not sent', 'type="button"']) assert.ok(markup.includes(text), text);
+  for(const removed of ['30-second cooldown','Gemini uses','Insights are generated only when','AI insights may be incomplete'])assert.ok(!markup.includes(removed),removed);
   assert.ok(!markup.includes('<input') && !markup.includes('<textarea') && !markup.includes('Executive Summary'));
   assert.equal(calls, 0);
 });
@@ -80,15 +80,16 @@ test('structured output shows actual server evidence, exact money, advisory reco
   const { DecisionSupportResults } = loadTypeScript('app/portal/reports/DecisionSupportSection.tsx', { './actions': {} });
   const result = resultFixture();
   const markup = html(React.createElement(DecisionSupportResults, { result }));
-  for (const text of ['Executive Summary', 'AI-generated summary', 'Key Findings', 'Report evidence', 'Advisory Recommendations',
-    'Recommendations are advisory and should be reviewed by church leadership before action.', 'Rationale:', 'Limitations',
+  for (const text of ['Executive Summary', 'Insights', 'Report evidence', 'Recommendations',
+    'Why this action:', 'Limitations',
     'Recommendations are advisory and require human review.', 'Severity:', 'Attention', 'Priority:', 'Medium',
     'Members currently needing follow-up:', 'Overdue latest next follow-ups:', '9,999,999,999,999,999,999,900.01',
-    'Unavailable', 'Generated for', 'All accessible branches', 'Oct 29, 2026', 'Weekly grouping', 'inclusive, Asia/Manila']) assert.ok(markup.includes(text), text);
+    'Unavailable', 'All branches', 'Oct 29, 2026', 'aria-expanded="false"']) assert.ok(markup.includes(text), text);
   assert.ok(markup.includes('<ul') && markup.includes('<li'));
   for (const forbidden of ['followUps.overdueLatestNextFollowUps', 'contributions.totalAmount', 'PRIVATE_MEMBER', 'PRIVATE_EMAIL',
-    'PRIVATE_FOLLOW_UP_NOTES', 'PRIVATE_DONOR', '<button', '<input']) assert.ok(!markup.includes(forbidden), forbidden);
+    'PRIVATE_FOLLOW_UP_NOTES', 'PRIVATE_DONOR', '<input']) assert.ok(!markup.includes(forbidden), forbidden);
   result.reportingContext.branchScope.mode = 'one_accessible_branch';
+  result.branchLabels = result.branchLabels.slice(0,1);
   assert.ok(html(React.createElement(DecisionSupportResults, { result })).includes('Private Church 1'));
 });
 
@@ -173,4 +174,17 @@ test('model prose is escaped, severity and priority have text, mobile results st
     const source = readFileSync(`app/portal/reports/${file}`, 'utf8');
     for (const forbidden of ['localStorage', 'sessionStorage', 'indexedDB', 'dangerouslySetInnerHTML', 'dark:', '.insert(', '.update(', '.delete(', '.upsert(', 'revalidatePath(', 'setInterval(']) assert.ok(!source.includes(forbidden), `${file}: ${forbidden}`);
   }
+});
+
+
+test('insights and recommendations have distinct card labels and keep observation, action and reason separate',()=>{
+ const {DecisionSupportResults}=loadTypeScript('app/portal/reports/DecisionSupportSection.tsx',{'./actions':{}});
+ const result=resultFixture();result.insight.keyFindings[0].observation='Attendance patterns vary across services.';
+ result.insight.recommendations[0].recommendation='Review the service staffing plan.';result.insight.recommendations[0].rationale='This addresses the attendance pattern.';
+ const markup=html(React.createElement(DecisionSupportResults,{result}));
+ const articles=[...markup.matchAll(/<article[^>]*>([\s\S]*?)<\/article>/g)].map(match=>match[0]);
+ const insight=articles.find(article=>article.includes('Attendance patterns vary across services.'));const recommendation=articles.find(article=>article.includes('Review the service staffing plan.'));
+ assert.match(insight,/>Insight<\/p>/);assert.match(insight,/border-l-\[#5D94E8\]/);assert.doesNotMatch(insight,/Review the service staffing plan/);
+ assert.match(recommendation,/>Recommendation<\/p>/);assert.match(recommendation,/border-l-amber-600/);assert.match(recommendation,/Why this action:/);assert.match(recommendation,/This addresses the attendance pattern/);
+ assert.match(markup,/What the data shows and why it matters/);assert.match(markup,/Suggested next steps for human review/);
 });

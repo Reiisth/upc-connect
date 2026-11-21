@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { LoaderCircle, Sparkles } from "lucide-react";
+import { ChevronDown, LoaderCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { AnimatedDisclosure } from "@/components/ui/animated-disclosure";
+import { reportDocumentTitle } from "./report-title";
 import type { AnalyticsRequest } from "@/lib/analytics/types";
 import type { DecisionSupportDisplayEvidence, DecisionSupportResult } from "@/lib/ai/types";
 import SavedReportDocuments from "./SavedReportDocuments";
@@ -32,37 +34,30 @@ function evidenceValue(item: DecisionSupportDisplayEvidence, branches: Insights[
 function Evidence({ paths, result }: { paths: readonly string[]; result: Insights }) {
   // Only the server's resolved values/labels are displayed; model prose cannot supply evidence values.
   const items = paths.map((path) => result.evidence.find((item) => item.path === path)).filter((item) => item !== undefined);
-  return <div className="mt-3 text-sm">
-    <p className="font-medium text-slate-700">Report evidence</p>
-    <ul className="mt-1 list-disc space-y-1 pl-5 text-slate-600">
+  return <div className="mt-2 text-sm">
+    <AnimatedDisclosure trigger={<span className="inline-flex items-center gap-2 text-xs font-medium text-slate-600">Report evidence<ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform duration-300 group-data-[state=open]/services:rotate-180" /></span>}>
+    <ul className="list-disc space-y-1 pl-5 text-slate-600">
       {items.map((item) => <li key={item.path}>{item.label}: <span className="font-medium tabular-nums text-slate-800">{evidenceValue(item, result.branchLabels)}</span></li>)}
     </ul>
+    </AnimatedDisclosure>
   </div>;
 }
 
 export function DecisionSupportResults({ result }: { result: Insights }) {
-  const { insight, reportingContext } = result;
-  const branch = reportingContext.branchScope.mode === "all_accessible_branches"
-    ? "All accessible branches" : result.branchLabels[0]?.displayName ?? "Selected accessible branch";
+  const { insight } = result;
+  const title = reportDocumentTitle(result);
   return <div className="min-w-0 space-y-6 break-words">
-    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-      <p className="font-medium text-slate-800">Generated for</p>
-      <ul className="mt-1 space-y-1">
-        <li>{branch}</li>
-        <li>{formatReportDate(reportingContext.dateRange.from)} – {formatReportDate(reportingContext.dateRange.to)} (inclusive, Asia/Manila)</li>
-        <li>{groupingLabels[reportingContext.grouping]}</li>
-        <li>Current-state metrics as of {formatReportDate(reportingContext.asOfDate)}</li>
-      </ul>
-    </div>
+    <p className="text-sm font-medium text-[#365FA6]">{result.documentId ? <a href={`/api/reports/documents/${result.documentId}`} target="_blank" rel="noopener noreferrer" className="rounded-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{title}</a> : title}</p>
     <section aria-labelledby="ai-executive-summary">
       <h3 id="ai-executive-summary" className="font-prompt text-lg font-semibold text-[#203264]">Executive Summary</h3>
-      <p className="mt-1 text-xs font-medium text-slate-500">AI-generated summary</p>
       <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700">{insight.executiveSummary}</p>
     </section>
     <section aria-labelledby="ai-key-findings">
-      <h3 id="ai-key-findings" className="font-prompt text-lg font-semibold text-[#203264]">Key Findings</h3>
+      <h3 id="ai-key-findings" className="font-prompt text-lg font-semibold text-[#203264]">Insights</h3>
+      <p className="mt-1 text-xs text-slate-500">What the data shows and why it matters.</p>
       <div className="mt-3 grid min-w-0 gap-4 lg:grid-cols-2">
-        {insight.keyFindings.map((finding, index) => <article key={index} className="min-w-0 rounded-xl border border-slate-200 p-4">
+        {insight.keyFindings.map((finding, index) => <article key={index} className="min-w-0 rounded-xl border border-slate-200 border-l-4 border-l-[#5D94E8] p-4">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#365FA6]">Insight</p>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <h4 className="font-prompt font-medium text-slate-900">{finding.title}</h4>
             <StatusBadge variant={finding.severity === "info" ? "info" : "warning"}>Severity: {severityLabels[finding.severity]}</StatusBadge>
@@ -74,16 +69,17 @@ export function DecisionSupportResults({ result }: { result: Insights }) {
       {!insight.keyFindings.length && <p className="mt-2 text-sm text-slate-600">No supported key findings were returned for this report.</p>}
     </section>
     <section aria-labelledby="ai-recommendations">
-      <h3 id="ai-recommendations" className="font-prompt text-lg font-semibold text-[#203264]">Advisory Recommendations</h3>
-      <p className="mt-1 text-sm text-slate-600">Recommendations are advisory and should be reviewed by church leadership before action.</p>
+      <h3 id="ai-recommendations" className="font-prompt text-lg font-semibold text-[#203264]">Recommendations</h3>
+      <p className="mt-1 text-xs text-slate-500">Suggested next steps for human review.</p>
       <div className="mt-3 grid min-w-0 gap-4 lg:grid-cols-2">
-        {insight.recommendations.map((item, index) => <article key={index} className="min-w-0 rounded-xl border border-slate-200 p-4">
+        {insight.recommendations.map((item, index) => <article key={index} className="min-w-0 rounded-xl border border-slate-200 border-l-4 border-l-amber-600 p-4">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-amber-700">Recommendation</p>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <h4 className="font-prompt font-medium text-slate-900">{item.title}</h4>
             <StatusBadge variant={item.priority === "high" ? "warning" : "default"}>Priority: {priorityLabels[item.priority]}</StatusBadge>
           </div>
           <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700">{item.recommendation}</p>
-          <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600"><span className="font-medium text-slate-700">Rationale: </span>{item.rationale}</p>
+          <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600"><span className="font-medium text-slate-700">Why this action: </span>{item.rationale}</p>
           <Evidence paths={item.evidence} result={result} />
         </article>)}
       </div>
@@ -123,31 +119,24 @@ export default function DecisionSupportSection({ filters, filtersChanged = false
   }
 
   return <section id="ai-decision-support" aria-labelledby="ai-decision-support-title" className="min-w-0 scroll-mt-40 sm:scroll-mt-28">
-    <Card><CardContent className="min-w-0 space-y-6 p-5 sm:p-6">
+    <Card><CardContent className="min-w-0 space-y-5 p-4 sm:p-5">
       <div>
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 id="ai-decision-support-title" className="font-radio-canada text-xl font-semibold text-[#203264]">AI Decision Support</h2>
-          <StatusBadge variant="info">Advisory</StatusBadge>
-        </div>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">Generate an AI-assisted interpretation of the current report. Gemini uses only aggregated analytics visible within your current branch scope.</p>
-        <div className="mt-4 flex flex-col items-start gap-3">
-          <Button type="button" onClick={generate} disabled={pending || filtersChanged} aria-describedby="ai-privacy ai-cooldown">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3"><h2 id="ai-decision-support-title" className="font-radio-canada text-xl font-semibold text-[#203264]">AI Decision Support</h2><StatusBadge variant="info">Advisory</StatusBadge></div>
+          <Button type="button" onClick={generate} disabled={pending || filtersChanged} aria-describedby="ai-privacy">
             {pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
             {pending ? "Analyzing dashboard data..." : result ? "Regenerate Insights" : "Generate AI Insights"}
           </Button>
-          <p id="ai-privacy" className="max-w-3xl text-xs leading-relaxed text-slate-500">Only aggregated report metrics are sent for AI analysis. Member names, contact information, attendance rows, contribution identities, and follow-up notes are not included.</p>
-          <p id="ai-cooldown" className="text-xs text-slate-500">Requests for the same report filters have a 30-second cooldown.</p>
         </div>
-        <p role="status" aria-live="polite" aria-atomic="true" className="mt-3 text-sm text-slate-600">
-          {filtersChanged ? "Dashboard filters changed. Apply filters before generating new insights." : pending ? "Analyzing dashboard data..." : result ? "AI insights generated. Review the advisory interpretation below." : "Insights are generated only when you choose Generate AI Insights."}
+        <p id="ai-privacy" className="mt-2 text-xs text-slate-500">Aggregate data only. Personal member information is not sent for AI analysis.</p>
+        <p role="status" aria-live="polite" aria-atomic="true" className={filtersChanged ? "mt-3 text-sm text-slate-600" : "sr-only"}>
+          {filtersChanged ? "Dashboard filters changed. Apply filters before generating new insights." : pending ? "Analyzing dashboard data..." : result ? "AI insights generated." : ""}
         </p>
         {error && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{error}</p>}
       </div>
       {result?.documentWarning && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{result.documentWarning}</p>}
-      {result?.documentId && <p role="status" className="text-sm text-emerald-700">Report document saved. <a className="underline" href={`/api/reports/documents/${result.documentId}`} target="_blank" rel="noopener noreferrer">Open / Print report</a></p>}
       {result && <DecisionSupportResults result={result} />}
       <SavedReportDocuments refreshKey={result?.documentId ?? ""} />
-      <p className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm leading-relaxed text-[#203264]">AI insights may be incomplete or incorrect. Verify important conclusions using the underlying Dashboard data.</p>
     </CardContent></Card>
   </section>;
 }

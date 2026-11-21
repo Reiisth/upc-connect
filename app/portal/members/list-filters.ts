@@ -7,7 +7,7 @@ export function parseMemberListFilters(params: MemberListSearch = {}): MemberLis
   return {search: text("search").slice(0,100), branch: text("branch") || "all",
     archive: choice("archive", ["active","archived","all"], "active"), status: choice("status",["active","inactive","all"],"all"),
     account: choice("account",["connected","invited","no_account","all"],"all"), profile: choice("profile",["completed","incomplete","all"],"all"),
-    sort: choice("sort",["newest","oldest","name_asc","name_desc","active_first","inactive_first"],"newest"),
+    sort: choice("sort",["newest","oldest","name_asc","name_desc","active_first","inactive_first","account_asc","account_desc","profile_asc","profile_desc"],"newest"),
     page: Number.isSafeInteger(page) && page > 0 ? Math.min(page,100000) : 1};
 }
 export function memberListUrl(filters: MemberListFilters) {

@@ -135,7 +135,7 @@ test('invalid structure, extra fields, empty/oversized prose, bad enums, unknown
 });
 
 test('central versioned prompt binds observations and cautious recommendations to supplied evidence and definitions', () => {
-  assert.equal(DECISION_SUPPORT_PROMPT_VERSION, '4');
+  assert.equal(DECISION_SUPPORT_PROMPT_VERSION, '5');
   for (const rule of ['Use ONLY the supplied analytics', 'Do not invent', 'Do not claim causation', 'Every number', 'Preserve decimal money strings exactly',
     'private attributes', 'Do not name individual', 'theological judgments', 'financial promises', 'best or worst', 'mandatory decisions', 'irreversible changes',
     'latestNeedsFollowUpMembers', 'Unknown', 'registration timestamp is missing or invalid', 'First attendance dates are historical reference information', 'Null eligibility', 'undatedRecords', 'NOT verified official membership growth', 'human review']) {
@@ -149,7 +149,9 @@ test('central versioned prompt binds observations and cautious recommendations t
     'current review need', 'cash-flow timing', 'Aggregates do not prove', 'specific optional human review']) {
     assert.ok(DECISION_SUPPORT_SYSTEM_INSTRUCTION.includes(focus) || focus === 'current review need' && DECISION_SUPPORT_SYSTEM_INSTRUCTION.includes('current need for human attention'), focus);
   }
-  assert.ok(prompt.userContent.includes('Emphasize the practical insights'));
+  assert.ok(prompt.userContent.includes('Keep what the data shows in keyFindings'));
+  assert.ok(prompt.userContent.includes('Do not mix action instructions into observations'));
+  for(const rule of ['Keep insights and recommendations strictly separate','Put every suggested action in recommendations','one specific optional next step','Do not copy the insight paragraph into the recommendation'])assert.ok(DECISION_SUPPORT_SYSTEM_INSTRUCTION.includes(rule),rule);
 });
 
 test('Visitor identities on source objects never enter Gemini aggregates', () => {

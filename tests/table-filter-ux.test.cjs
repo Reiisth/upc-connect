@@ -8,18 +8,11 @@ const { loadTypeScript } = require('./helpers/load-typescript.cjs');
 
 function source(file) { return fs.readFileSync(file, 'utf8'); }
 
-test('Members keeps search, sort and archive state global while status filters live in column headers', () => {
-  const table = source('app/portal/members/MembersTable.tsx');
-  const toolbar = table.slice(table.indexOf('<TableToolbar>'), table.indexOf('<div className="mt-6 overflow-x-auto'));
-  assert.match(toolbar, /placeholder="Search members\.\.\."/);
-  assert.match(toolbar, /aria-label="Sort members"/);
-  assert.match(toolbar, /Filter by archive status/);
-  assert.doesNotMatch(toolbar, /memberStatusFilter|accountStatusFilter|profileStatusFilter/);
-  for (const label of ['Member Status', 'Account Status', 'Profile Status']) {
-    assert.match(table, new RegExp(`<TableColumnFilter label="${label}"`));
-  }
-  assert.match(table, /<TableHead><ColumnHeading label="Name"/);
-  assert.match(table, /archiveFilter,\s*sortBy/);
+test('Members keeps search in the toolbar, moves all filters into the panel and sorts in headers',()=>{
+ const text=source('app/portal/members/MembersTable.tsx');const toolbar=text.slice(text.indexOf('<TableToolbar>'),text.indexOf('</TableToolbar>'));
+ assert.match(toolbar,/placeholder="Search members/);assert.match(toolbar,/<TableFilters>/);assert.match(toolbar,/Filter by archive status/);
+ for(const label of ['Member Status','Account Status','Profile Status'])assert.ok(toolbar.includes(`TableColumnFilter label="${label}"`));
+ const header=text.slice(text.indexOf('<TableHeader>'),text.indexOf('</TableHeader>'));assert.doesNotMatch(header,/TableColumnFilter/);assert.match(text,/onSortChange=/);
 });
 
 test('all three Members column filters change matches and clearing one preserves the other filter values', () => {
@@ -64,9 +57,9 @@ test('actual MembersTable preserves headers and all filter buttons for a nonempt
     assert.ok(html.includes(`Filter ${label}`), `missing rendered ${label} filter`);
   }
   assert.ok(html.includes('<thead'));
-  assert.equal((html.match(/aria-haspopup="menu"/g) ?? []).length, 3);
+  assert.match(html,/aria-label="Table filters"/);
   assert.ok(html.includes('Search members...'));
-  assert.ok(html.includes('Sort members'));
+  assert.ok(html.includes('Sort by Name'));
   assert.ok(html.includes('Filter by archive status'));
 });
 
@@ -99,20 +92,12 @@ test('Phase 2F tables retain headers when their nonempty source dataset filters 
   }
 });
 
-test('column filter is keyboard-operable, specific, stateful and clears only its own value', () => {
-  const filter = source('components/ui/table-column-filter.tsx');
-  const menu = source('components/ui/dropdown-menu.tsx');
-  assert.match(filter, /aria-label=\{`Filter \$\{label\}/);
-  assert.match(filter, /Active filter: \{activeLabel\}/);
-  assert.match(filter, /h-11 min-w-11/);
-  assert.match(filter, /mobile-filter-label/);
-  assert.match(filter, /DropdownMenuRadioGroup/);
-  assert.match(filter, /onSelect=\{\(\) => onChange\("all"\)\}/);
-  assert.match(menu, /DropdownMenuPrimitive\.Portal/);
-  assert.match(menu, /focus:bg-accent/);
+test('toolbar filters use labeled shared selects and preserve independent change handlers',()=>{
+ const field=source('components/ui/table-column-filter.tsx');const panel=source('components/ui/table-filters.tsx');
+ assert.match(field,/<Select/);assert.match(field,/onChange\(event.target.value\)/);assert.match(field,/htmlFor=/);assert.match(panel,/aria-expanded=/);assert.match(panel,/Escape/);assert.match(panel,/inert=/);
 });
 
-test('column-mapped filters move into Accounts, Services, Attendance, Follow-ups, Contributions and Baptisms headers', () => {
+test('all operational list filters are housed in toolbar panels instead of headers', () => {
   const cases = [
     ['app/portal/accounts/members/MemberAccountsTable.tsx', ['Linked Member Count', 'Account Status']],
     ['app/portal/accounts/staff/StaffAccountsTable.tsx', ['Role', 'Account Status']],
@@ -125,7 +110,7 @@ test('column-mapped filters move into Accounts, Services, Attendance, Follow-ups
   ];
   for (const [file, labels] of cases) {
     const text = source(file);
-    for (const label of labels) assert.ok(text.includes(`TableColumnFilter label="${label}"`), `${file} should filter ${label} in its header`);
+    for (const label of labels) assert.ok(text.includes(`TableColumnFilter label="${label}"`), `${file} should filter ${label} in its toolbar`);
   }
   assert.doesNotMatch(source('app/portal/services/ServicesTable.tsx'), /aria-label="Filter by branch"/);
   assert.doesNotMatch(source('app/portal/attendance/AttendanceServicesTable.tsx'), /aria-label="Filter attendance by branch"/);

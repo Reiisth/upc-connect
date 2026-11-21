@@ -1,4 +1,6 @@
 "use client";
+import { TableFilters } from "@/components/ui/table-filters";
+
 import { usePortalBranch } from "@/components/portal-branch-context";
 import { useListState } from "@/lib/use-list-state";
 import { Card, CardContent } from "@/components/ui/card";
@@ -20,7 +22,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 
 
 import { ClearFiltersButton } from "@/components/ui/clear-filters-button";
-import { Select } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -56,7 +57,7 @@ export default function ServicesTable({
   canEdit,
 }: ServicesTableProps) {
   const [page, setPage] = useListState("page", 1);
-  const [sortBy, setSortBy] = useListState("sortBy", "schedule");
+  const [sortBy] = useListState("sortBy", "schedule");
   const [search, setSearch] = useListState("search", "");
   const branchFilter = usePortalBranch().branchId ?? "all";
   const [typeFilter, setTypeFilter] = useListState("typeFilter", "all");
@@ -100,7 +101,7 @@ export default function ServicesTable({
   const pageSize = 10;
   const totalPages = Math.max(1, Math.ceil(filteredServices.length / pageSize));
   const currentPage = Math.min(page, totalPages);
-  const paginatedServices = filteredServices.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const paginatedServices = filteredServices;
 
   const hasFilters =
     search.trim() !== "" ||
@@ -148,13 +149,12 @@ export default function ServicesTable({
             aria-label="Search services"
           />
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:flex">
 
-
-          <Select aria-label="Sort services" value={sortBy} onChange={event => { setSortBy(event.target.value); setPage(1); }} className="w-full sm:w-52"><option value="schedule">Schedule order</option><option value="newest">Date: newest first</option><option value="oldest">Date: oldest first</option><option value="name_asc">Name: A-Z</option><option value="name_desc">Name: Z-A</option></Select>
-        {hasFilters && <ClearFiltersButton onClick={clearFilters} />}
-        </div>
-      </TableToolbar>
+      <TableFilters><TableColumnFilter label="Service Status" value={statusFilter} onChange={(value) => { setStatusFilter(value); setPage(1); }} options={[{ value: "all", label: "All statuses" }, ...SERVICE_STATUSES.map((status) => ({ value: status, label: formatServiceStatus(status) }))]} />
+<TableColumnFilter label="Service Type" value={typeFilter} onChange={(value) => { setTypeFilter(value); setPage(1); }} options={[{ value: "all", label: "All types" }, ...serviceTypes.map((type) => ({ value: type.key, label: type.name }))]} />
+</TableFilters>
+{hasFilters && <ClearFiltersButton onClick={clearFilters} />}
+</TableToolbar>
 
       {services.length === 0 ? (
         <EmptyState
@@ -171,11 +171,11 @@ export default function ServicesTable({
           }
         />
       ) : (
-        <Table mobileCards className="min-w-[700px]">
+        <Table stateKey="columnSort" pagination={{page:currentPage,pageSize}} onSortChange={()=>setPage(1)} mobileCards className="min-w-[700px]">
           <TableHeader>
             <TableRow>
-              <TableHead><div className="flex items-center gap-1">Service<TableColumnFilter label="Service Status" value={statusFilter} onChange={(value) => { setStatusFilter(value); setPage(1); }} options={[{ value: "all", label: "All statuses" }, ...SERVICE_STATUSES.map((status) => ({ value: status, label: formatServiceStatus(status) }))]} /></div></TableHead>
-              <TableHead><div className="flex items-center gap-1">Type<TableColumnFilter label="Service Type" value={typeFilter} onChange={(value) => { setTypeFilter(value); setPage(1); }} options={[{ value: "all", label: "All types" }, ...serviceTypes.map((type) => ({ value: type.key, label: type.name }))]} /></div></TableHead>
+              <TableHead>Service</TableHead>
+              <TableHead>Type</TableHead>
             </TableRow>
           </TableHeader>
 
@@ -184,7 +184,7 @@ export default function ServicesTable({
               <TableRow><TableCell colSpan={2}><p role="status" className="py-3 text-center text-sm text-slate-500">No services match the current filters.</p></TableCell></TableRow>
             ) : paginatedServices.map((service) => (
               <TableRow key={service.id}>
-                <TableCell data-label="Service">
+                <TableCell data-label="Service" data-sort-value={service.name}>
                   <div className="flex items-start gap-3">
                     <div className="min-w-0">
                       <div className="mb-2"><ServiceStatusIcon status={service.status} /></div>
