@@ -72,7 +72,7 @@ function related<T>(value: Related<T>): T | null { return Array.isArray(value) ?
 function mapRecord(row: RecordRow): FollowUpRecord {
   const member = related(row.member), branch = related(row.branch);
   return {
-    id: row.id, memberId: row.member_id, memberName: member ? memberName(member) : "Unknown member",
+    id: row.id, memberId: row.member_id, memberName: member ? memberName(member) : "Unknown member", memberLastName: member?.last_name ?? null,
     branchId: row.church_branch_id, branchName: branch?.name ?? "Unknown branch", branchIsActive: branch?.is_active ?? false,
     followUpDate: row.follow_up_date, method: row.method, outcome: row.outcome, followedUpBy: row.followed_up_by,
     performerName: row.followed_up_by, notes: row.notes, nextFollowUpDate: row.next_follow_up_date, createdBy: row.created_by,

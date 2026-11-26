@@ -92,10 +92,7 @@ async function AttendanceContent() {
   const dashboard = await dashboardPromise;
   return (
     <PageContainer>
-      <PageHeader variant="overview"
-        title="Attendance"
-        description="Record attendance for Ongoing Services and prepare for Upcoming Services. Refresh when a start time is reached."
-      />
+
 
       {branches.length === 0 ? (
         <EmptyState
@@ -104,7 +101,10 @@ async function AttendanceContent() {
           description="There are no active church branches available for your account, so attendance cannot be displayed."
         />
       ) : (
-        <AttendanceServicesTable
+        <AttendanceServicesTable introduction={<PageHeader variant="overview"
+        title="Attendance"
+        description="Record attendance for Ongoing Services and prepare for Upcoming Services. Refresh when a start time is reached."
+      />}
           dashboard={dashboard}
           canEditServices={hasPermission(access.permissions,"services.update")}
           services={services}

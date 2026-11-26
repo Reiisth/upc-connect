@@ -1,4 +1,4 @@
-import { MemberStatus } from "@/components/ui/member-status";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 import { cacheLife, cacheTag } from "next/cache";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { memberHistoryNavigation } from "@/lib/member-history-navigation";
@@ -58,7 +58,7 @@ async function MemberFollowUpContent({ params, searchParams }: Props) {
       <div>
         <div className="flex items-center gap-3">
           {hasPermission(access.permissions, "members.view") && member.branchId && access.branchIds.includes(member.branchId) &&
-            <MemberStatus status={member.memberStatus} />}
+            <MemberAvatar name={member.name} status={member.memberStatus} />}
           <h2 className="font-radio-canada text-2xl font-semibold text-[#203264] sm:text-3xl">{member.name}</h2>
         </div>
         <p className="mt-2 text-sm text-slate-500">{currentBranch?.name ?? "Outside your branch access"}{member.isArchived ? " - Archived member" : ""}</p>

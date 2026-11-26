@@ -1,3 +1,5 @@
+import { memberNameSortKey } from "@/lib/member-name";
+import { compareTableValues } from "@/lib/table-values";
 import { getPortalBranchId } from "@/lib/portal-branch-server";
 import "server-only";
 import { requirePermission } from "@/lib/permissions-server";
@@ -59,7 +61,7 @@ export async function getMigrationEvents(filters: { memberId?: string; page?: nu
   if (filters.kind && !["transfer","departure","return"].includes(filters.kind)) throw new Error("Select a valid movement type.");
   if (filters.branch && !ids.includes(filters.branch)) throw new Error("Selected branch is outside your access.");
   if (filters.from || filters.to) resolveAnalyticsDateRange({ preset: "custom", from: filters.from ?? "0001-01-01", to: filters.to ?? "9999-12-31" });
-  if (!ids.length) return { rows: [] as MigrationEvent[], total: 0, page: 1 };
+  if (!ids.length) return { rows: [] as (MigrationEvent & {from_branch_id:string|null;to_branch_id:string|null})[], total: 0, page: 1 };
   // Branch IDs come from trusted database scope, never directly from URL input.
   const selected = filters.branch ? [filters.branch] : ids;
   let query = admin.from("member_migrations").select("id,member_id,member_name,kind,recorded_at,from_branch_id,to_branch_id,from_branch_name,to_branch_name", { count: "exact" })
@@ -69,11 +71,26 @@ export async function getMigrationEvents(filters: { memberId?: string; page?: nu
   if (filters.search?.trim()) query = query.ilike("member_name",`%${filters.search.trim().slice(0,100).replace(/[\\%_]/g,"\\$&")}%`);
   if (filters.from) query = query.gte("recorded_at",`${filters.from}T00:00:00+08:00`);
   if (filters.to) query = query.lte("recorded_at",`${filters.to}T23:59:59.999999+08:00`);
-  const sort = filters.sort ?? "date_desc";
+  const sort = filters.sort || "date_desc";
   const match = /^(date|member|kind|from|to)_(asc|desc)$/.exec(sort);
   if (!match) throw new Error("Choose a valid movement sort order.");
   const sortColumns:Record<string,string>={date:"recorded_at",member:"member_name",kind:"kind",from:"from_branch_name",to:"to_branch_name"};
-  const { data, count, error } = await query.order(sortColumns[match[1]], { ascending: match[2] === "asc",nullsFirst:false }).order("id").range((currentPage - 1) * 10, currentPage * 10 - 1);
+  const ordered = query.order(sortColumns[match[1]], { ascending: match[2] === "asc",nullsFirst:false }).order("id");
+  // Migration snapshots predate separate surname storage. Sort their recorded
+  // names across the authorized result set before slicing, never just one page.
+  async function read() {
+    if (match![1] !== "member") return ordered.range((currentPage - 1) * 10, currentPage * 10 - 1);
+    const rows: (MigrationEvent & {from_branch_id:string|null;to_branch_id:string|null})[] = [];
+    for (let offset = 0; ; offset += 500) {
+      const result = await ordered.range(offset, offset + 499);
+      if (result.error) return result;
+      rows.push(...(result.data ?? []) as (MigrationEvent & {from_branch_id:string|null;to_branch_id:string|null})[]);
+      if (!result.data || result.data.length < 500) break;
+    }
+    rows.sort((a, b) => compareTableValues(memberNameSortKey(a.member_name), memberNameSortKey(b.member_name)) * (match![2] === "asc" ? 1 : -1) || a.id.localeCompare(b.id));
+    return { data: rows.slice((currentPage - 1) * 10, currentPage * 10), count: rows.length, error: null };
+  }
+  const { data, count, error } = await read();
   if (error) throw new Error("Migration history could not be loaded.");
   const pages = Math.max(1, Math.ceil((count ?? 0) / 10));
   if (currentPage > pages) return getMigrationEvents({ ...filters, page: pages });

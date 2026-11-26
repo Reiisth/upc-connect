@@ -1,4 +1,10 @@
 "use client";
+import { ListLoadingBoundary } from "@/components/ui/list-loading-boundary";
+import { useTableSort } from "@/components/ui/use-table-sort";
+import { TableSortMenu } from "@/components/ui/table-sort-menu";
+import { memberNameSortKey } from "@/lib/member-name";
+import type { ReactNode } from "react";
+import { BranchCard } from "@/components/ui/branch-card";
 import { TableFilters } from "@/components/ui/table-filters";
 
 import { usePortalBranch } from "@/components/portal-branch-context";
@@ -72,7 +78,9 @@ export default function BaptismsTable({
   branches,
   canUpdateWater,
   canUpdateHolyGhost,
-}: BaptismsTableProps) {
+  actions,
+  introduction,
+}: BaptismsTableProps & { actions?: ReactNode; introduction?: ReactNode }) {
   const [page,setPage]=useListState("page", 1);
   const [sortBy] = useListState("sortBy", "newest");
   const [search, setSearch] = useListState("search", "");
@@ -163,12 +171,28 @@ export default function BaptismsTable({
     setTypeFilter("all");
   }
 
+  const columnLabels = ["Member","Baptism Type","Branch","Officiated By","Location","Recorded By","Actions"];
+  const tableSort = useTableSort(columnLabels, () => setPage(1));
   return (
     <div className="space-y-4">
+      <BranchCard range={{...range,controls:(<form onSubmit={applyRange} noValidate aria-label="Baptism date range">
+        <fieldset aria-labelledby="baptism-range-title" className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
+          <h2 id="baptism-range-title" className="mb-3 text-sm font-semibold text-[#203264]">Date range</h2>
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 sm:grid-cols-2">
+            <FormField label="Period" htmlFor="baptism-period" className="col-span-1 sm:col-span-2 lg:col-span-1"><Select id="baptism-period" value={preset} onChange={e=>choosePreset(e.target.value)}><option value="recent">Recent 12 months</option><option value="month">This month</option><option value="last_30_days">Last 30 days</option><option value="year_to_date">Year to date</option><option value="all">All time</option><option value="custom">Custom range</option></Select></FormField>
+            <FormField label="From" htmlFor="baptisms-from"><Input id="baptisms-from" type="date" value={dateFrom} max={dateTo||undefined} onChange={(event)=>{setDateFrom(event.target.value);setPreset("custom");}} aria-label="Baptisms from date" aria-invalid={Boolean(rangeError)||undefined}/></FormField>
+            <FormField label="To" htmlFor="baptisms-to"><Input id="baptisms-to" type="date" value={dateTo} min={dateFrom||undefined} onChange={(event)=>{setDateTo(event.target.value);setPreset("custom");}} aria-label="Baptisms to date" aria-invalid={Boolean(rangeError)||undefined}/></FormField>
+            <Button type="submit" className="col-span-1 sm:col-span-2 lg:col-span-1" loading={pending} disabled={pending}>{pending?"Applying...":"Apply range"}</Button>
+          </div>
+          {rangeError&&<FeedbackMessage className="mt-2">{rangeError}</FeedbackMessage>}
+        </fieldset>
+      </form>)}} />
+      <ListLoadingBoundary busy={pending || Boolean(summary && !filteredSummary && !rangeError)} title="Updating baptisms...">
+      {introduction}
 
       {summary && !filteredSummary && !rangeError && <p role="status" className="text-sm text-slate-500">Restoring date-range analytics...</p>}
       {filteredSummary && <ModuleMiniDashboard data={filteredSummary} branchId="all" branchName={branchFilter === "all" ? "All accessible branches" : branches.find(b => b.id === branchFilter)?.name ?? "Selected branch"} />}
-      <TableToolbar>
+      <TableToolbar actions={actions}>
         <SearchInput
             value={search}
             onChange={(event) => {setSearch(event.target.value);setPage(1);}}
@@ -180,19 +204,9 @@ export default function BaptismsTable({
 
 
 
-      <TableFilters><TableColumnFilter label="Baptism Type" value={typeFilter} onChange={value=>{setTypeFilter(value);setPage(1);}} options={[{ value: "all", label: "All baptism types" }, ...BAPTISM_TYPES.map((type) => ({ value: type, label: formatBaptismType(type) }))]} />
-<form onSubmit={applyRange} noValidate aria-label="Baptism date range">
-        <fieldset aria-labelledby="baptism-range-title" className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
-          <h2 id="baptism-range-title" className="mb-3 text-sm font-semibold text-[#203264]">Date range</h2>
-          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 sm:grid-cols-2">
-            <FormField label="Period" htmlFor="baptism-period" className="col-span-1 sm:col-span-2 lg:col-span-1"><Select id="baptism-period" value={preset} onChange={e=>choosePreset(e.target.value)}><option value="recent">Recent 12 months</option><option value="month">This month</option><option value="last_30_days">Last 30 days</option><option value="year_to_date">Year to date</option><option value="all">All time</option><option value="custom">Custom range</option></Select></FormField>
-            <FormField label="From" htmlFor="baptisms-from"><Input id="baptisms-from" type="date" value={dateFrom} max={dateTo||undefined} onChange={(event)=>{setDateFrom(event.target.value);setPreset("custom");}} aria-label="Baptisms from date" aria-invalid={Boolean(rangeError)||undefined}/></FormField>
-            <FormField label="To" htmlFor="baptisms-to"><Input id="baptisms-to" type="date" value={dateTo} min={dateFrom||undefined} onChange={(event)=>{setDateTo(event.target.value);setPreset("custom");}} aria-label="Baptisms to date" aria-invalid={Boolean(rangeError)||undefined}/></FormField>
-            <Button type="submit" className="col-span-1 sm:col-span-2 lg:col-span-1" loading={pending} disabled={pending}>{pending?"Applying...":"Apply range"}</Button>
-          </div>
-          {rangeError&&<FeedbackMessage className="mt-2">{rangeError}</FeedbackMessage>}
-        </fieldset>
-      </form></TableFilters>
+      <TableFilters activeCount={Number(typeFilter !== "all")}><TableColumnFilter label="Baptism Type" value={typeFilter} onChange={value=>{setTypeFilter(value);setPage(1);}} options={[{ value: "all", label: "All baptism types" }, ...BAPTISM_TYPES.map((type) => ({ value: type, label: formatBaptismType(type) }))]} />
+</TableFilters>
+<TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort baptisms" />
 {hasClearableFilters && <ClearFiltersButton onClick={clearFilters} />}
 </TableToolbar>
 
@@ -211,7 +225,7 @@ export default function BaptismsTable({
           }
         />
       ) : (
-        <Table stateKey="columnSort" pagination={{page:currentPage,pageSize}} onSortChange={()=>setPage(1)} mobileCards className="min-w-[1100px]">
+        <Table  pagination={{page:currentPage,pageSize}}  mobileCards className="min-w-[1100px]" sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
           <TableHeader>
             <TableRow>
               <TableHead>Member</TableHead>
@@ -228,8 +242,8 @@ export default function BaptismsTable({
             {filteredRecords.length === 0 ? (
               <TableRow><TableCell colSpan={7}><p role="status" className="py-3 text-center text-sm text-slate-500">No baptism records match the current filters.</p></TableCell></TableRow>
             ) : pageRecords.map((record) => (
-              <TableRow key={record.id}>
-                <TableCell data-label="Member" data-sort-value={record.memberName}>
+              <TableRow key={record.id} mobile={{title:record.memberName,avatarName:record.memberName,memberStatus:record.memberStatus,subtitle:`${record.branch?.name ?? "Unknown branch"} | ${formatBaptismDate(record.baptismDate)}`,href:`/portal/baptisms/member/${record.memberId}?returnTo=/portal/baptisms`,linkLabel:"View History"}}>
+                <TableCell data-label="Member" data-sort-value={memberNameSortKey(record.memberName, record.memberLastName)}>
                   <div className="flex items-start gap-3">
                     <div className={`mt-0.5 rounded-xl p-2 ${record.baptismType==="water"?"bg-sky-50 text-sky-600":"bg-amber-50 text-amber-600"}`}>
                       {record.baptismType==="water"?<Droplets className="h-4 w-4" />:<Flame className="h-4 w-4" />}
@@ -305,6 +319,7 @@ export default function BaptismsTable({
         </Table>
       )}
       {filteredRecords.length>0&&<Pagination label="Baptisms pagination" page={currentPage} pageSize={10} total={filteredRecords.length} noun="baptism records" onPageChange={setPage} />}
+    </ListLoadingBoundary>
     </div>
   );
 }

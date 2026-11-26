@@ -1,4 +1,4 @@
-import { MemberStatus } from "@/components/ui/member-status";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 import { cacheLife, cacheTag } from "next/cache";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import Link from "@/components/ui/intent-link";
@@ -73,7 +73,7 @@ async function Content({ params, searchParams }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-3">
-            <MemberStatus status={member.member_status} />
+            <MemberAvatar firstName={member.first_name} lastName={member.last_name} status={member.member_status} />
             <h2 className="font-radio-canada text-2xl font-semibold text-[#203264] sm:text-3xl">{fullName}</h2>
             <MemberCardButton member={{ ...member, department, church_branch: branch }} />
           </div>

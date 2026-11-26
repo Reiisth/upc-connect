@@ -1,8 +1,14 @@
 "use client";
+import { ListLoadingBoundary } from "@/components/ui/list-loading-boundary";
+import { ListMetricCard } from "@/components/ui/list-metric-card";
+import { useTableSort } from "@/components/ui/use-table-sort";
+import { TableSortMenu } from "@/components/ui/table-sort-menu";
+import { memberNameSortKey } from "@/lib/member-name";
+import type { ReactNode } from "react";
+import { BranchCard } from "@/components/ui/branch-card";
 import { TableFilters } from "@/components/ui/table-filters";
 
 import { useListState } from "@/lib/use-list-state";
-import { Card, CardContent } from "@/components/ui/card";
 
 import { SearchInput, TableToolbar } from "@/components/ui/table-toolbar";
 
@@ -38,6 +44,7 @@ type Account = {
   userId: string;
   email: string;
   members: string[];
+  memberSortNames?: string[];
   archivedAt: string | null;
 };
 
@@ -53,7 +60,9 @@ export default function MemberAccountsTable({
   canArchive,
   canRestore,
   canLinkAccount,
-}: MemberAccountsTableProps) {
+  actions,
+  introduction,
+}: MemberAccountsTableProps & { actions?: ReactNode; introduction?: ReactNode }) {
   const [search, setSearch] = useListState("search", "");
   const [memberCountFilter, setMemberCountFilter] = useListState("memberCountFilter", "all");
   const [sortBy, setSortBy] = useListState("sortBy", "email-asc");
@@ -157,45 +166,22 @@ export default function MemberAccountsTable({
     setSortBy("email-asc");
   }
 
+  const columnLabels = ["Email","Linked Members","Count","Actions"];
+  const tableSort = useTableSort(columnLabels);
   return (
     <div className="space-y-4">
+      <BranchCard />
+      <ListLoadingBoundary busy={actionLoading} title="Updating member accounts...">
+      {introduction}
       {/* SUMMARY */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center gap-2 text-slate-500">
-              <UserRoundCog className="h-4 w-4" />
+      <div className="grid grid-cols-2 gap-3">
+        <ListMetricCard label="Member Accounts" value={filteredAccounts.length} icon={<UserRoundCog className="h-4 w-4" />} featured />
 
-              <p className="text-xs font-medium uppercase tracking-wide">
-                Member Accounts
-              </p>
-            </div>
-
-            <p className="mt-3 text-3xl font-semibold text-[#203264]">
-              {filteredAccounts.length}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center gap-2 text-slate-500">
-              <UsersRound className="h-4 w-4" />
-
-              <p className="text-xs font-medium uppercase tracking-wide">
-                Linked Members
-              </p>
-            </div>
-
-            <p className="mt-3 text-3xl font-semibold text-[#203264]">
-              {filteredAccounts.reduce((total, account) => total + account.members.length, 0)}
-            </p>
-          </CardContent>
-        </Card>
+        <ListMetricCard label="Linked Members" value={filteredAccounts.reduce((total, account) => total + account.members.length, 0)} icon={<UsersRound className="h-4 w-4" />} />
       </div>
 
 
-      <TableToolbar>
+      <TableToolbar actions={actions}>
         <SearchInput
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -205,8 +191,9 @@ export default function MemberAccountsTable({
 
 
 
-      <TableFilters><TableColumnFilter label="Account Status" value={statusFilter} onChange={setStatusFilter} options={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }, { value: "all", label: "All statuses" }]} />
+      <TableFilters activeCount={[statusFilter !== "active", memberCountFilter !== "all"].filter(Boolean).length}><TableColumnFilter label="Account Status" value={statusFilter} onChange={setStatusFilter} options={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }, { value: "all", label: "All statuses" }]} />
 <TableColumnFilter label="Linked Member Count" value={memberCountFilter} onChange={setMemberCountFilter} options={[{ value: "all", label: "All accounts" }, { value: "single", label: "1 linked member" }, { value: "multiple", label: "Multiple linked members" }]} /></TableFilters>
+<TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort member accounts" />
 {hasClearableFilters && <ClearFiltersButton onClick={clearFilters} />}
 </TableToolbar>
 
@@ -225,7 +212,7 @@ export default function MemberAccountsTable({
           }
         />
       ) : (
-        <Table stateKey="columnSort" mobileCards className="min-w-[760px]">
+        <Table  mobileCards className="min-w-[760px]" sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
           <TableHeader>
             <TableRow>
               <TableHead>Email</TableHead>
@@ -239,7 +226,7 @@ export default function MemberAccountsTable({
             {filteredAccounts.length === 0 ? (
               <TableRow><TableCell colSpan={4}><p role="status" className="py-3 text-center text-sm text-slate-500">No accounts match the current filters.</p></TableCell></TableRow>
             ) : filteredAccounts.map((account) => (
-              <TableRow key={account.userId}>
+              <TableRow key={account.userId} mobile={{title:account.email,subtitle:`${account.members.length} linked members`,meta:<StatusBadge variant={account.archivedAt ? "muted" : "success"}>{account.archivedAt ? "Archived" : "Active"}</StatusBadge>,href:`/portal/accounts/${account.userId}`,linkLabel:"View Account"}}>
                 <TableCell data-label="Account" data-sort-value={account.email}>
                   <div className="flex items-center gap-2">
                     <StatusBadge variant={account.archivedAt ? "muted" : "success"}>{account.archivedAt ? "Archived" : "Active"}</StatusBadge>
@@ -249,7 +236,7 @@ export default function MemberAccountsTable({
                   </div>
                 </TableCell>
 
-                <TableCell data-label="Linked members">
+                <TableCell data-sort-value={(account.memberSortNames ?? account.members.map(name => memberNameSortKey(name))).slice().sort().join("; ")} data-label="Linked members">
                   <div className="flex flex-wrap gap-2">
                     {account.members.map((member) => (
                       <StatusBadge
@@ -347,6 +334,7 @@ export default function MemberAccountsTable({
           }
         }}
       />
+    </ListLoadingBoundary>
     </div>
   );
 }

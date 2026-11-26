@@ -23,7 +23,7 @@ export type BaptismMemberOption = {
 export type BaptismRecord = {
   id: string;
   memberId: string;
-  memberName: string;
+  memberName: string; memberLastName?: string | null;
   memberStatus: string | null;
   memberIsArchived: boolean;
   baptismType: BaptismType;

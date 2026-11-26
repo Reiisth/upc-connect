@@ -142,7 +142,7 @@ test('editing/submitting filters discards the AI component and disables generati
   assert.ok(html(prior.render(before.props)).includes('Executive Summary'));
   const formElement = findElement(initial, (element) => typeof element.props.onFiltersChange === 'function');
   const form = clientHooks('app/portal/reports/ReportFilters.tsx').render(formElement.props);
-  const formHandlers = findElement(form, (element) => element.type === 'form').props;
+  const formHandlers = form.props.range.controls.props;
   assert.equal(formHandlers.onSubmit, formHandlers.onChange);
   formHandlers.onChange();
   const edited = view.render(viewProps);

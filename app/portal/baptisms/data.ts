@@ -157,6 +157,7 @@ export async function loadBaptismRecords(
       member.id,
       {
         name: formatMemberName(member),
+        lastName: member.last_name,
         memberStatus: member.member_status,
         isArchived: member.is_archived,
       },
@@ -179,6 +180,7 @@ export async function loadBaptismRecords(
       id: row.id,
       memberId: row.member_id,
       memberName: member?.name ?? "Unknown member",
+      memberLastName: member?.lastName ?? null,
       memberStatus: member?.memberStatus ?? null,
       memberIsArchived: member?.isArchived ?? false,
       baptismType: row.baptism_type as BaptismType,

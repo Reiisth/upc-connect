@@ -5,6 +5,7 @@ export type AnalyticsRangeInput =
 export type AnalyticsDateRange = { from: string; to: string; timeZone: "Asia/Manila" };
 export type AnalyticsRequest = { range?: AnalyticsRangeInput; grouping?: AnalyticsGrouping; branchId?: string };
 export type MostAttendedService = { id: string; name: string; date: string; attendees: number };
+export type DepartmentMemberCount = { id: string | null; name: string; count: number };
 export type TimeSeriesPoint<T = number> = { periodStart: string; value: T };
 
 export type MembershipMetrics = {

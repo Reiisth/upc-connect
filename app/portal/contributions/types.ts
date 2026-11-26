@@ -49,7 +49,7 @@ export type ContributionRecord = {
   visitorName: string | null;
   memberHomeBranchName?: string;
   memberId: string | null;
-  memberName: string | null;
+  memberName: string | null; memberLastName?: string | null;
   serviceId: string | null;
   serviceName: string | null;
   churchBranchId: string;

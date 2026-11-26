@@ -54,7 +54,7 @@ test('rendered table shows administrative status separately from attendance flag
   // Counts may exceed the threshold and must remain fully visible.
   data[0].consecutiveAbsentWeeks = 5;
   const html = renderToStaticMarkup(React.createElement(Table, { rows: data }));
-  for (const text of ['Juan Dela Cruz', 'Attendance flag', 'Monitoring', 'Needs Follow-up', 'Unknown', '5 / 3 weeks',
+  for (const text of ['Juan Dela Cruz', 'Monitoring', 'Needs Follow-up', 'Unknown', '5 / 3 weeks',
     'Missing or invalid UPC Connect registration date', '33.3% (1/3 weeks)', 'Oct 19, 2026']) assert.ok(html.includes(text), text);
   assert.ok(html.indexOf('Juan Dela Cruz') < html.indexOf('Maria Santos'));
   assert.ok(html.includes('overflow-auto'));
@@ -100,6 +100,23 @@ test('page scopes branch selection and summary rendering under its Suspense boun
   assert.deepEqual(loadedBranches, ['a']);
   assert.ok(html.includes('Monitoring') && html.includes('Needs Follow-up') && html.includes('Unknown'));
   assert.ok(html.includes('Pedro Reyes'));
+  const document = new (require('jsdom').JSDOM)(html).window.document;
+  const followUp = document.querySelector('[aria-label="Members needing follow-up"]');
+  const regular = document.querySelector('[aria-label="Regular members"]');
+  assert.match(followUp.textContent, /Juan Dela Cruz/);
+  assert.doesNotMatch(followUp.textContent, /Maria Santos|Pedro Reyes/);
+  assert.match(regular.textContent, /Maria Santos/);
+  assert.match(regular.textContent, /Pedro Reyes/);
+  assert.doesNotMatch(regular.textContent, /Juan Dela Cruz/);
+  assert.equal(regular.closest('details').open, false);
+  assert.equal(document.querySelectorAll('table').length, 2);
+  assert.equal(document.querySelectorAll('[aria-label="Selected branch monitoring totals"]').length, 1);
+  assert.doesNotMatch(html, /Monitoring Rules|Attendance monitoring begins|Swipe the table/);
+  assert.equal(document.querySelectorAll('input[type=search]').length, 1);
+  assert.ok(document.getElementById('inactivity-search'));
+  assert.equal(document.querySelector('[aria-label="Selected branch monitoring totals"]').compareDocumentPosition(document.getElementById('inactivity-search')) & 4, 4);
+  assert.equal(document.querySelector('[id$="inactivity-status"]'), null);
+
   const forbidden = Page({ searchParams: Promise.resolve({ branch: 'unassigned' }) }).props.children;
   await forbidden.type(forbidden.props);
   assert.deepEqual(loadedBranches, ['a','a'], 'Legacy URL input cannot override the shared branch scope');
@@ -118,8 +135,8 @@ test('page offers only accessible branch choices and an empty state when none ar
     }).default;
     const content = Page({ searchParams: Promise.resolve({}) }).props.children;
     const html = renderToStaticMarkup(await content.type(content.props));
-    assert.ok(html.includes(branches.length ? 'All accessible branches' : 'No active branch access'));
-    if (branches.length) assert.ok(html.includes('Second Church'));
+    assert.ok(html.includes(branches.length ? 'All branches' : 'No active branch access'));
+    assert.doesNotMatch(html, /Follow-up Threshold Settings/, 'View-only users do not receive a settings section');
   }
 });
 
@@ -146,6 +163,10 @@ test('table initially renders at most ten members and reports pagination', () =>
   const Table = loadTypeScript('app/portal/inactivity/InactivityTable.tsx').default;
   const data = Array.from({ length: 23 }, (_, i) => ({ ...rows()[0], memberId: `member-${i}`, memberName: `Member ${String(i).padStart(2, '0')}` }));
   const html = renderToStaticMarkup(React.createElement(Table, { rows: data }));
-  assert.equal((html.match(/Member \d{2}/g) || []).length, 10);
+ const document = new (require('jsdom').JSDOM)(html).window.document;
+ const desktop = [...document.querySelectorAll('[data-desktop-record]')].map(row=>row.outerHTML).join('');
+ const mobile = [...document.querySelectorAll('[data-mobile-record]')];
+ assert.equal(mobile.length, document.querySelectorAll('[data-desktop-record]').length);
+  assert.equal((desktop.match(/>Member \d{2}</g) || []).length, 10);
   assert.ok(html.includes('Page 1 of 3') && html.includes('Showing 1-10 of 23 members'));
 });

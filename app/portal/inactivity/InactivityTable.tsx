@@ -1,130 +1,117 @@
 "use client";
+import { ListMetricCard } from "@/components/ui/list-metric-card";
+import type { TableSort } from "@/lib/table-values";
+import { useTableSort } from "@/components/ui/use-table-sort";
+import { TableSortMenu } from "@/components/ui/table-sort-menu";
+import { memberNameSortKey } from "@/lib/member-name";
 import { TableFilters } from "@/components/ui/table-filters";
 
 import { useListState } from "@/lib/use-list-state";
 import { SearchInput, TableToolbar } from "@/components/ui/table-toolbar";
 
-import { MemberStatus } from "@/components/ui/member-status";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 
-import { Card, CardContent } from "@/components/ui/card";
+
 
 import { Pagination } from "@/components/ui/pagination";
 
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { CircleAlert, CircleCheck, CircleHelp, UsersRound, ClipboardPen, History, UserRoundCog } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { usePortalBranch } from "@/components/portal-branch-context";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TableActionButton } from "@/components/ui/table-action-button";
-import { getMonitoringCounts, filterInactivityRows, formatAttendanceDate, formatRecentRate, getAttendanceFlag, type AttendanceFlag, type InactivityMemberRow } from "@/lib/inactivity/presentation";
+import { getMonitoringCounts, filterInactivityRows, formatAttendanceDate, formatRecentRate, getAttendanceFlag, type InactivityMemberRow } from "@/lib/inactivity/presentation";
 
-export default function InactivityTable({ rows, canCreateFollowUps = false, canViewFollowUps = false, canViewMemberStatus = false, canUpdateMemberStatus = false }: {
-  rows: InactivityMemberRow[]; canCreateFollowUps?: boolean; canViewFollowUps?: boolean; canViewMemberStatus?: boolean; canUpdateMemberStatus?: boolean;
+export default function InactivityTable({ rows, canCreateFollowUps = false, canViewFollowUps = false, canViewMemberStatus = false, canUpdateMemberStatus = false, showSummary = true, hideControls = false, resetKey = "", sharedSort, group, statePrefix = "", label = "Member inactivity results" }: {
+  sharedSort?: { sort: TableSort | null; onChange: (sort: TableSort | null) => void }; hideControls?: boolean; resetKey?: string; group?: "follow-up" | "regular"; showSummary?: boolean; statePrefix?: string; label?: string; rows: InactivityMemberRow[]; canCreateFollowUps?: boolean; canViewFollowUps?: boolean; canViewMemberStatus?: boolean; canUpdateMemberStatus?: boolean;
 }) {
-  const [page, setPage] = useListState("page", 1);
-  const [search, setSearch] = useListState("search", "");
-  const [status, setStatus] = useListState<AttendanceFlag | "all">("status", "all");
-  const [minimum, setMinimum] = useListState("minimum", "");
+  const { branchId, branches } = usePortalBranch();
+  const showBranch = (branchId ?? "all") === "all";
+  const [page, setPage] = useListState(statePrefix + "page", 1);
+  const [search, setSearch] = useListState(statePrefix + "search", "");
+  const [minimum, setMinimum] = useListState(statePrefix + "minimum", "");
   const filtered = useMemo(() => filterInactivityRows(rows, {
-    search, status, minimumAbsences: Number(minimum) || 0,
-  }), [rows, search, status, minimum]);
+    search: hideControls ? "" : search, status: "all", minimumAbsences: hideControls ? 0 : Number(minimum) || 0,
+  }), [rows, search, minimum, hideControls]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / 10));
   const currentPage = Math.min(page, totalPages);
   const pageRows = filtered;
-  const hasFilters = Boolean(search || status !== "all" || minimum);
+  const hasFilters = Boolean(search || minimum);
 
-  const counts = getMonitoringCounts(filtered);
+  const previousResetKey = useRef(resetKey);
+  useEffect(() => {
+    if (previousResetKey.current !== resetKey) {
+      previousResetKey.current = resetKey;
+      setPage(1);
+    }
+  }, [resetKey, setPage]);
 
+  const columnLabels = ["Member","Absent Weeks","Last Attendance","Recent Rate","Actions"];
+  const localSort = useTableSort(columnLabels, () => setPage(1), statePrefix + "columnSort");
+  const tableSort = sharedSort ?? localSort;
   return (
-    <section aria-label="Member inactivity results" className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Selected branch monitoring totals">
-            {[
-              { label: "Total Monitored", value: counts.total, icon: UsersRound, note: "Non-archived branch members" },
-              { label: "Monitoring", value: counts.monitoring, icon: CircleCheck, note: "Below the follow-up threshold" },
-              { label: "Needs Follow-up", value: counts.needsFollowUp, icon: CircleAlert, note: "Threshold reached; staff review is needed" },
-              { label: "Unknown", value: counts.unknown, icon: CircleHelp, note: "Missing or invalid attendance start date" },
-            ].map(({ label, value, icon: Icon, note }) => (
-              <Card key={label}>
-                <CardContent className="p-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-                    <Icon className="h-5 w-5 shrink-0 text-[#365FA6]" aria-hidden="true" />
-                  </div>
-                  <p className="mt-3 text-3xl font-semibold tabular-nums text-[#203264]">{value.toLocaleString("en-PH")}</p>
-                  <p className="mt-2 text-xs text-slate-500">{note}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+    <section aria-label={label} className="space-y-4">
+      {showSummary && <InactivityMetrics rows={filtered} />}
 
-      <TableToolbar className="items-end">
-        <FormField label="Search members" htmlFor="inactivity-search" className="min-w-0 flex-1 sm:w-72 sm:flex-none">
-          <SearchInput id="inactivity-search" placeholder="Search by member name"
+      {!hideControls && <TableToolbar className="items-end">
+        <FormField label="Search members" htmlFor={statePrefix + "inactivity-search"} className="min-w-0 flex-1 sm:w-72 sm:flex-none">
+          <SearchInput id={statePrefix + "inactivity-search"} placeholder="Search by member name"
               value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
         </FormField>
 
 
-      <TableFilters><FormField label="Attendance flag" htmlFor="inactivity-status">
-          <Select id="inactivity-status" value={status} onChange={(event) => { setStatus(event.target.value as AttendanceFlag | "all"); setPage(1); }}>
-            <option value="all">All statuses</option>
-            <option value="monitoring">Monitoring</option>
-            <option value="needs_follow_up">Needs Follow-up</option>
-            <option value="unknown">Unknown</option>
-          </Select>
-        </FormField>
-<FormField label="Minimum absent weeks" htmlFor="inactivity-minimum">
-          <Input id="inactivity-minimum" type="number" min={0} step={1} placeholder="Any"
+      <TableFilters activeCount={Number(Boolean(minimum))}><FormField label="Minimum absent weeks" htmlFor={statePrefix + "inactivity-minimum"}>
+          <Input id={statePrefix + "inactivity-minimum"} type="number" min={0} step={1} placeholder="Any"
             value={minimum} onChange={(event) => { setMinimum(event.target.value); setPage(1); }} />
         </FormField></TableFilters>
+<TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort inactivity" />
 {hasFilters && <Button type="button" variant="ghost" size="sm" onClick={() => {
-          setSearch(""); setStatus("all"); setMinimum(""); setPage(1);
+          setSearch(""); setMinimum(""); setPage(1);
         }}>Clear filters</Button>}
-</TableToolbar>
+</TableToolbar>}
 
 
 
       {filtered.length === 0 ? (
-        <EmptyState title={rows.length ? "No matching members" : "No members to monitor"}
-          description={rows.length ? "Try another name or adjust the filters." : "This branch has no non-archived member records."} />
+        <EmptyState title={rows.length ? "No matching members" : group === "follow-up" ? "No members need follow-up" : group === "regular" ? "No regular members to display" : "No members to monitor"}
+          description={rows.length ? "Try another name or adjust the filters." : group ? "No members in this group for the selected branch." : "This branch has no non-archived member records."} />
       ) : (
         <>
-          <p className="text-xs text-slate-500 md:hidden">Swipe the table to see all attendance details.</p>
-          <Table stateKey="columnSort" pagination={{page:currentPage,pageSize:10}} onSortChange={()=>setPage(1)} mobileCards className="min-w-[700px]" aria-label="Weekly attendance follow-up flags by member">
+          <Table  pagination={{page:currentPage,pageSize:10}}  mobileCards className="min-w-[700px]" aria-label={label + " table"} sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar={!hideControls || Boolean(sharedSort)}>
             <TableHeader>
               <TableRow>
                 <TableHead>Member</TableHead>
                 <TableHead>Absent Weeks</TableHead>
                 <TableHead>Last Attendance</TableHead>
                 <TableHead>Recent Rate</TableHead>
-                {(canCreateFollowUps || canViewFollowUps || canUpdateMemberStatus) && <TableHead>Follow-ups</TableHead>}
+                {(canCreateFollowUps || canViewFollowUps || canUpdateMemberStatus) && <TableHead>Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {pageRows.map((row) => {
                 const derivedStatus = getAttendanceFlag(row);
+                const branchName = row.branchName ?? branches.find(branch => branch.id === row.branchId)?.name ?? "Unknown branch";
                 return (
-                  <TableRow key={row.memberId}>
-                    <TableCell data-label="Member" className="min-w-48 max-w-xs text-left">
-                      <div className="flex items-center gap-2">
-                        {canViewMemberStatus && <MemberStatus status={row.memberStatus} />}
-                        <p className="font-medium text-slate-900">{row.memberName}</p>
-                      </div>
-                      <div className={canViewMemberStatus ? "mt-1 pl-[18px]" : "mt-1"}>
-                        <StatusBadge variant={derivedStatus === "needs_follow_up" ? "warning" : derivedStatus === "monitoring" ? "success" : "muted"}>
-                          {derivedStatus === "needs_follow_up" ? "Needs Follow-up" : derivedStatus === "monitoring" ? "Monitoring" : "Unknown"}
-                        </StatusBadge>
-                      </div>
+                  <TableRow key={row.memberId} mobile={{title:row.memberName,avatarName:row.memberName,memberStatus:canViewMemberStatus ? row.memberStatus : undefined,omitFields:["Absent weeks","Last attendance"],metaClassName:"self-start",meta:<><span className="block text-[10px] text-slate-500">Absent weeks</span><span className="block text-lg font-semibold leading-tight text-[#203264]">{row.consecutiveAbsentWeeks === null ? "Unknown" : `${row.consecutiveAbsentWeeks} / ${row.inactivityThresholdWeeks}`}</span></>,subtitle:<><p>{row.lastAttendedDate ? `Last attended on ${formatAttendanceDate(row.lastAttendedDate)}` : "No recorded attendance"}</p>{showBranch && <p>{branchName}</p>}</>,details:derivedStatus === "unknown" ? <p className="text-xs text-slate-500">Missing or invalid UPC Connect registration date</p> : row.calculationStatus === "evaluated" && row.recentEligibleWeeks === 0 ? <p className="text-xs text-slate-500">No eligible completed weeks yet</p> : null}}>
+                    <TableCell data-sort-value={memberNameSortKey(row.memberName, row.memberLastName)} data-label="Member" className="text-left">
+                      <div className="flex items-center gap-3">
+                        <MemberAvatar name={row.memberName} status={canViewMemberStatus ? row.memberStatus : undefined} showStatus={canViewMemberStatus} />
+                        <div className="min-w-0">
+                        <p className="font-medium text-[#203264]">{row.memberName}</p>
+                      {showBranch && <p className="mt-1 text-xs text-slate-500">{branchName}</p>}
                       {derivedStatus === "unknown" && (
                         <p className="mt-1 text-xs text-slate-500">Missing or invalid UPC Connect registration date</p>
                       )}
                       {row.calculationStatus === "evaluated" && row.recentEligibleWeeks === 0 && (
                         <p className="mt-1 text-xs text-slate-500">No eligible completed weeks yet</p>
                       )}
+                        </div>
+                      </div>
                     </TableCell>
                     <TableCell data-label="Absent weeks" className="whitespace-nowrap tabular-nums">
                       {row.consecutiveAbsentWeeks === null ? "—" : `${row.consecutiveAbsentWeeks} / ${row.inactivityThresholdWeeks} weeks`}
@@ -132,7 +119,7 @@ export default function InactivityTable({ rows, canCreateFollowUps = false, canV
                     <TableCell data-label="Last attendance" className="whitespace-nowrap">{formatAttendanceDate(row.lastAttendedDate)}</TableCell>
                     <TableCell data-label="Recent rate" className="whitespace-nowrap tabular-nums">{formatRecentRate(row)}</TableCell>
                     {(canCreateFollowUps || canViewFollowUps || canUpdateMemberStatus) && <TableCell data-label="Actions">
-                      <div className="flex min-w-44 flex-col items-start gap-2">
+                      <div className="flex min-w-44 max-w-sm flex-wrap items-center gap-x-3 gap-y-0 sm:[&_a]:min-h-8">
                         {canCreateFollowUps && derivedStatus === "needs_follow_up" && <TableActionButton preserveContext href={`/portal/follow-ups/new?memberId=${row.memberId}&branchId=${row.branchId}`}
                           icon={<ClipboardPen />} className="text-[#203264]">Record Follow-up</TableActionButton>}
                         {canViewFollowUps && <TableActionButton preserveContext href={`/portal/follow-ups/member/${row.memberId}?returnTo=/portal/inactivity`} icon={<History />}>View Follow-ups</TableActionButton>}
@@ -144,12 +131,24 @@ export default function InactivityTable({ rows, canCreateFollowUps = false, canV
               })}
             </TableBody>
           </Table>
-          <Pagination label="Inactivity pagination" page={currentPage} pageSize={10} total={filtered.length} noun="members" onPageChange={setPage} />
+          <Pagination label={label + " pagination"} page={currentPage} pageSize={10} total={filtered.length} noun="members" onPageChange={setPage} />
         </>
       )}
-      <p className="text-xs text-slate-500">
-        Attendance flags use consecutive eligible absent weeks; the recent rate uses up to 8 eligible finished weeks and never change Member Status. Last attendance can include this week.
-      </p>
+
     </section>
   );
+}
+
+export function InactivityMetrics({ rows }: { rows: InactivityMemberRow[] }) {
+  const counts = getMonitoringCounts(rows);
+  return <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Selected branch monitoring totals">
+    {[
+      { label: "Total Monitored", value: counts.total, icon: UsersRound },
+      { label: "Monitoring", value: counts.monitoring, icon: CircleCheck },
+      { label: "Needs Follow-up", value: counts.needsFollowUp, icon: CircleAlert },
+      { label: "Unknown", value: counts.unknown, icon: CircleHelp },
+    ].map(({ label, value, icon: Icon }, index) => (
+      <ListMetricCard key={label} label={label} value={value} icon={<Icon />} featured={index === 0} />
+    ))}
+  </div>;
 }

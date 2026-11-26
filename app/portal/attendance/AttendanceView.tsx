@@ -1,4 +1,9 @@
 "use client";
+import { ListMetricCard } from "@/components/ui/list-metric-card";
+
+import { useTableSort } from "@/components/ui/use-table-sort";
+import { TableSortMenu } from "@/components/ui/table-sort-menu";
+import { memberNameSortKey } from "@/lib/member-name";
 import { TableFilters } from "@/components/ui/table-filters";
 
 import { FeedbackMessage } from "@/components/ui/feedback-message";
@@ -21,7 +26,6 @@ import { useRouter } from "next/navigation";
 import MemberAutocomplete from "../contributions/MemberAutocomplete";
 import { Button } from "@/components/ui/button";
 import { ClearFiltersButton } from "@/components/ui/clear-filters-button";
-import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FormActions } from "@/components/ui/form-actions";
 import { FormField } from "@/components/ui/form-field";
@@ -193,6 +197,8 @@ export default function AttendanceView({
     });
   }
 
+  const columnLabels = ["Member","Status","Check-in Time","Method","Recorded By","Actions"];
+  const tableSort = useTableSort(columnLabels);
   return (
     <div className="space-y-6">
       {canEdit && <Button asChild variant="outline" className="w-full md:hidden"><a href="#attendance-entry">{canRecord ? "Record Attendance" : "Correct Attendance"}</a></Button>}
@@ -382,7 +388,8 @@ export default function AttendanceView({
               aria-label="Search attendance members"
             />
 
-        <TableFilters><TableColumnFilter label="Attendance Status" value={statusFilter} onChange={(value) => setStatusFilter(value as AttendanceFilter)} options={[{ value: "all", label: "All statuses" }, { value: "present", label: "Present" }, { value: "excused", label: "Excused" }, { value: "absent", label: "Absent (recorded)" }, { value: "unrecorded", label: "No record (current roster)" }]} /></TableFilters>
+        <TableFilters activeCount={Number(statusFilter !== "all")}><TableColumnFilter label="Attendance Status" value={statusFilter} onChange={(value) => setStatusFilter(value as AttendanceFilter)} options={[{ value: "all", label: "All statuses" }, { value: "present", label: "Present" }, { value: "excused", label: "Excused" }, { value: "absent", label: "Absent (recorded)" }, { value: "unrecorded", label: "No record (current roster)" }]} /></TableFilters>
+<TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort attendance" />
 {hasClearableFilters && <ClearFiltersButton onClick={clearFilters} />}
 </TableToolbar>
 
@@ -401,7 +408,7 @@ export default function AttendanceView({
             }
           />
         ) : (
-          <Table stateKey="columnSort" mobileCards className="min-w-[1050px]">
+          <Table  mobileCards className="min-w-[1050px]" sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
             <TableHeader>
               <TableRow>
                 <TableHead>Member</TableHead>
@@ -420,8 +427,8 @@ export default function AttendanceView({
                 const rowStatus = row.attendance?.status ?? "unrecorded";
 
                 return (
-                  <TableRow key={row.member.id}>
-                    <TableCell data-label="Member" data-sort-value={formatMemberName(row.member)}>
+                  <TableRow key={row.member.id} mobile={{title:formatMemberName(row.member),avatarName:formatMemberName(row.member),memberStatus:row.member.memberStatus,subtitle:isVisitingMember(row.member.churchBranchId,serviceBranchId) ? `Visiting member | ${row.member.homeBranchName ?? "Home branch unknown"}` : row.member.homeBranchName,href:`/portal/attendance/member/${row.member.id}?returnTo=${encodeURIComponent(`/portal/attendance/${serviceId}`)}`,linkLabel:"View History",details:row.member.isArchived ? <p className="text-xs text-slate-500">Historical attendee - Archived member</p> : null}}>
+                    <TableCell data-label="Member" data-sort-value={memberNameSortKey(formatMemberName(row.member), row.member.lastName)}>
                       <Link href={`/portal/attendance/member/${row.member.id}?returnTo=${encodeURIComponent(`/portal/attendance/${serviceId}`)}`} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:text-[#365FA6] hover:underline">
                         {formatMemberName(row.member)}<ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       </Link>
@@ -495,32 +502,9 @@ function AttendanceSummaryCard({
   label,
   value,
   icon,
-  valueClassName = "text-[#203264]",
 }: {
   label: string;
   value: number;
   icon: React.ReactNode;
   valueClassName?: string;
-}) {
-  return (
-    <Card className="min-w-0">
-      <CardContent className="p-3 sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium leading-5 text-slate-600 sm:uppercase sm:tracking-wide">
-              {label}
-            </p>
-
-            <p className={`mt-2 break-words text-2xl font-semibold tabular-nums sm:text-3xl ${valueClassName}`}>
-              {value}
-            </p>
-          </div>
-
-          <div className="hidden shrink-0 rounded-xl bg-[#EEF3FB] p-2.5 sm:block text-[#203264] [&_svg]:h-5 [&_svg]:w-5">
-            {icon}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
+}) { return <ListMetricCard label={label} value={value} icon={icon} featured={label === "Currently Eligible Members"} />; }

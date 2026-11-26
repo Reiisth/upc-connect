@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { calculateWeeklyInactivity, manilaDateFromTimestamp, type MemberInactivitySummary } from "@/lib/inactivity/calculate";
 import { analyticsToday, resolveAnalyticsDateRange, validateAnalyticsGrouping } from "./date-range";
 import { assembleAnalytics, emptyAnalyticsAggregates } from "./assemble";
-import type { AnalyticsAggregates, AnalyticsBranch, AnalyticsOverview, AnalyticsRequest, MemberStatusHistory, MostAttendedService } from "./types";
+import type { AnalyticsAggregates, AnalyticsBranch, AnalyticsOverview, AnalyticsRequest, MemberStatusHistory, MostAttendedService, DepartmentMemberCount } from "./types";
 
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 async function allRows<T>(page: (from: number, to: number) => Page<T>): Promise<T[]> {
@@ -151,4 +151,36 @@ export async function getMostAttendedService(request: AnalyticsRequest = {}): Pr
     if (!best || attendees > best.attendees) best = { id: service.id, name: service.name, date: service.service_date, attendees };
   }
   return best;
+}
+
+/** Current assignments, limited to registrations through the inclusive Manila end date. */
+export async function getDepartmentMemberCounts(request: AnalyticsRequest = {}): Promise<DepartmentMemberCount[]> {
+  const context = await getAnalyticsContext();
+  const selected = await getPortalBranchId();
+  if (selected && request.branchId && selected !== request.branchId) throw new Error("The current branch has changed. Refresh and try again.");
+  const branchId = selected ?? request.branchId;
+  if (branchId && !context.branchIds.includes(branchId)) throw new Error("The selected reporting branch is outside your access.");
+  const ids = context.branches.filter(branch => !branchId || branch.id === branchId).map(branch => branch.id);
+  if (!ids.length) return [];
+  const range = resolveAnalyticsDateRange(request.range, analyticsToday(new Date()));
+  const end = `${range.to}T23:59:59.999999+08:00`;
+  // Embedded counts retain departments with zero matching members. No member
+  // identities or profiles cross the analytics boundary.
+  const [departments, unassigned] = await Promise.all([
+    allRows((from, to) => context.admin.from("departments")
+      .select("id,name,is_active,members(count)")
+      .in("members.church_branch_id", ids).eq("members.is_archived", false)
+      .lte("members.created_at", end).order("name").order("id").range(from, to)),
+    context.admin.from("members").select("id", { count: "exact", head: true })
+      .in("church_branch_id", ids).eq("is_archived", false).is("department_id", null).lte("created_at", end),
+  ]);
+  if (unassigned.error || typeof unassigned.count !== "number" || !Number.isSafeInteger(unassigned.count) || unassigned.count < 0) throw new Error("Department member counts could not be loaded.");
+  const rows = departments.map(department => {
+    const count = department.members?.[0]?.count;
+    if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) throw new Error("Department member counts could not be loaded.");
+    return { id: department.id, name: department.name, count, active: department.is_active };
+  }).filter(row => row.active || row.count > 0).map(({ id, name, count }) => ({ id, name, count }));
+  rows.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  if (unassigned.count > 0) rows.push({ id: null, name: "Unassigned", count: unassigned.count });
+  return rows;
 }

@@ -27,8 +27,8 @@ test('member filters clamp pages, sanitize search syntax, and generate stable UR
  assert.equal(memberSearchWords('Cruz),id.neq.(evil%_*').join(' ').includes('('),false);
  assert.equal(parseMemberListFilters({page:'9000000000000'}).page,100000);
 });
-function membersHarness({branchIds=['a'],isSystemAdmin=false}={}){
- const reads=[],db={church_branches:[{id:'a',name:'A'},{id:'b',name:'B'}],members:Array.from({length:35},(_,i)=>({id:String(i).padStart(3,'0'),first_name:'Member',middle_name:null,last_name:String(i),church_branch_id:i<25?'a':'b',member_status:'active',account_status:'no_account',profile_status:'incomplete',is_archived:false,created_at:'2026-01-01'}))};
+function membersHarness({branchIds=['a'],isSystemAdmin=false,memberCount=35}={}){
+ const reads=[],db={church_branches:[{id:'a',name:'A'},{id:'b',name:'B'}],members:Array.from({length:memberCount},(_,i)=>({id:String(i).padStart(3,'0'),first_name:'Member',middle_name:null,last_name:String(i),church_branch_id:i<25?'a':'b',member_status:'active',account_status:'no_account',profile_status:'incomplete',is_archived:false,created_at:'2026-01-01'}))};
  class Query{
   constructor(table){this.table=table;this.filters=[];this.head=false;this.bounds=null;}
   select(columns,opts){this.columns=columns;this.head=!!opts?.head;return this;}
@@ -43,12 +43,12 @@ function membersHarness({branchIds=['a'],isSystemAdmin=false}={}){
  }).default;
  return{reads,async content(params={}){const tree=Page({searchParams:Promise.resolve(params)});return tree.props.children.type(tree.props.children.props);}};
 }
-test('member server pagination returns ten scoped records, exact totals, and no personal detail fields',async()=>{
+test('member list loads scoped rows for local pagination, exact totals, and no personal detail fields',async()=>{
  const h=membersHarness();const tree=await h.content({page:'2'});
  function find(node){if(!node||typeof node!=='object')return null;if(node.props?.paging)return node.props;for(const child of [node.props?.children].flat(Infinity)){const found=find(child);if(found)return found;}return null;}
- const table=find(tree);assert.equal(table.members.length,10);assert.equal(table.paging.total,25);assert.equal(table.paging.filters.page,2);
+ const table=find(tree);assert.equal(table.members.length,25);assert.equal(table.paging.clientPagination,true);assert.equal(table.paging.total,25);assert.equal(table.paging.filters.page,2);
  assert.ok(table.members.every(row=>row.church_branch.id==='a'));
- const list=h.reads.find(row=>row.bounds);assert.deepEqual(list.bounds,[10,19]);assert.doesNotMatch(list.columns,/birth_date|phone_number|street_address|photo_url/);
+ const list=h.reads.find(row=>row.bounds);assert.deepEqual(list.bounds,[0,499]);assert.doesNotMatch(list.columns,/birth_date|phone_number|street_address|photo_url/);
 });
 test('member paging refuses a caller-selected branch outside current server scope',async()=>{
  const h=membersHarness();const tree=await h.content({branch:'b'});
@@ -71,4 +71,12 @@ test('session revision changes on permissions, scope, account, or system-admin c
  const base=portalSessionRevision('user',['members.view'],['a'],false);
  for(const args of [['other',['members.view'],['a'],false],['user',['contributions.view'],['a'],false],['user',['members.view'],['b'],false],['user',['members.view'],['a'],true]])assert.notEqual(portalSessionRevision(...args),base);
  assert.equal(portalSessionRevision('user',['b','a'],['y','x'],false),portalSessionRevision('user',['a','b'],['x','y'],false));
+});
+
+
+test('member list reads beyond the database row cap for complete local pages',async()=>{
+ const h=membersHarness({isSystemAdmin:true,memberCount:1207});const tree=await h.content({page:'999'});
+ function find(node){if(!node||typeof node!=='object')return null;if(node.props?.paging)return node.props;for(const child of [node.props?.children].flat(Infinity)){const found=find(child);if(found)return found;}return null;}
+ const table=find(tree);assert.equal(table.members.length,1207);assert.equal(table.paging.total,1207);assert.equal(table.paging.clientFiltering,true);
+ assert.deepEqual(h.reads.filter(row=>row.bounds).map(row=>row.bounds),[[0,499],[500,999],[1000,1499]]);
 });

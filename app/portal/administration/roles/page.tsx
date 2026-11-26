@@ -72,7 +72,7 @@ async function RolesContent() {
           description="There are no role metadata records available to display."
         />
       ) : (
-        <Table>
+        <Table mobileCards mobileLabels={["Role", "Key", "Type", "Status", "Permissions", "Assigned Users", "Actions"]}>
           <TableHeader>
             <TableRow>
               <TableHead>Role</TableHead>
@@ -87,7 +87,7 @@ async function RolesContent() {
 
           <TableBody>
             {roles.map((role) => (
-              <TableRow key={role.id}>
+              <TableRow key={role.id} mobile={{ title: role.display_name ?? role.name ?? role.key }}>
                 <TableCell>
                   <div className="min-w-[180px]">
                     <p className="font-medium text-slate-900">

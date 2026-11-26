@@ -39,6 +39,7 @@ export function useListState<T>(key: string, initial: T): [T, Dispatch<SetStateA
   }, [key]);
   function update(action: SetStateAction<T>) {
     const next = typeof action === "function" ? (action as (previous: T) => T)(current.current) : action;
+    if (JSON.stringify(next) === JSON.stringify(current.current)) return;
     current.current = next;
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);

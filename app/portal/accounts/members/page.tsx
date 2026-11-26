@@ -1,3 +1,4 @@
+import { memberNameSortKey } from "@/lib/member-name";
 import { getPortalBranchId } from "@/lib/portal-branch-server";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,7 @@ async function MemberAccountsContent() {
     {
       userId: string;
       members: string[];
+      memberSortNames: string[];
     }
   >();
 
@@ -92,10 +94,12 @@ async function MemberAccountsContent() {
 
     if (existing) {
       existing.members.push(fullName);
+      existing.memberSortNames.push(memberNameSortKey(fullName,member.last_name));
     } else {
       accountMap.set(link.user_id, {
         userId: link.user_id,
         members: [fullName],
+        memberSortNames: [memberNameSortKey(fullName,member.last_name)],
       });
     }
   }
@@ -120,6 +124,7 @@ async function MemberAccountsContent() {
       userId: account.userId,
       email: user.email ?? "—",
       members: account.members,
+      memberSortNames: account.memberSortNames,
       archivedAt: profile.archived_at,
       canChangeAccount: targets.get(account.userId)?.canChangeAccount ?? false,
     };
@@ -142,13 +147,13 @@ async function MemberAccountsContent() {
     <PageContainer>
       <PageHeader variant="overview"
         title="Member Accounts"
-        action={canLinkAccount ? <Button asChild><Link href="/portal/members/invite?returnTo=/portal/accounts/members"><UserPlus aria-hidden="true" />New Member Account</Link></Button> : undefined}
+
       />
 
-      <AccountsTabs permissions={access.permissions} />
+
 
       {/* TABLE */}
-      <MemberAccountsTable
+      <MemberAccountsTable actions={canLinkAccount ? <Button asChild><Link href="/portal/members/invite?returnTo=/portal/accounts/members"><UserPlus aria-hidden="true" />New Member Account</Link></Button> : undefined} introduction={<AccountsTabs permissions={access.permissions} />}
         accounts={accounts}
         canArchive={canArchive}
         canRestore={canRestore}

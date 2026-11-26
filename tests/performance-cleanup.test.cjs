@@ -41,8 +41,10 @@ test('all four list pages wire their scoped, ordered queries through explicit pa
   }
   const members = readFileSync(files[0], 'utf8');
   assert.match(members, /query = query\.in\("church_branch_id",branchIds\)/);
-  assert.match(members, /list\(\)\.range\(\(filters.page-1\)\*10,filters.page\*10-1\)/);
-  assert.match(members, /count\(\), count\("member_status","active"\)/);
+  assert.match(members, /readAllPages\(\(from, to\)/);
+  assert.match(members, /\.range\(from, to\)/);
+  assert.match(members, /clientFiltering: true/);
+  assert.doesNotMatch(members, /head:true/);
   for (const file of files.slice(1)) {
     assert.match(readFileSync(file, 'utf8'), /\.in\("church_branch_id", branchIds\)/);
   }

@@ -171,7 +171,7 @@ test('Latest card and comparison count Present only, including a real Service wi
  const React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
  const Dashboard=loadTypeScript('app/portal/attendance/AttendanceMiniDashboard.tsx',{'./dashboard-actions':{},'@/app/portal/reports/ReportChart':{__esModule:true,default:()=>null}}).default;
  const initial={...data,branchId:null,date:null};const html=renderToStaticMarkup(React.createElement(Dashboard,{initial,branches:h.db.branches,branchFilter:'all',onBranchChange(){}}));
- assert.match(html,/Latest Service Attendance<\/p><p[^>]*>3<\/p>/);assert.equal(data.latest.present+data.latest.excused+data.latest.absent,5);
+ assert.match(new (require('jsdom').JSDOM)(html).window.document.querySelector('section').textContent,/Latest Service Attendance3/);assert.equal(data.latest.present+data.latest.excused+data.latest.absent,5);
  for(const row of h.db.attendance_records)if(row.service_id==='a2')row.attendance_status='absent';
  const zero=await h.load('a');assert.equal(zero.latest.id,'a2');assert.equal(zero.latest.present,0);assert.equal(zero.latestComparison.previous,1);assert.equal(zero.latestComparison.percent,-100);
 });

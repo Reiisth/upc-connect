@@ -9,8 +9,8 @@ const { loadTypeScript } = require('./helpers/load-typescript.cjs');
 function source(file) { return fs.readFileSync(file, 'utf8'); }
 
 test('Members keeps search in the toolbar, moves all filters into the panel and sorts in headers',()=>{
- const text=source('app/portal/members/MembersTable.tsx');const toolbar=text.slice(text.indexOf('<TableToolbar>'),text.indexOf('</TableToolbar>'));
- assert.match(toolbar,/placeholder="Search members/);assert.match(toolbar,/<TableFilters>/);assert.match(toolbar,/Filter by archive status/);
+ const text=source('app/portal/members/MembersTable.tsx');const toolbar=text.slice(text.indexOf('<TableToolbar'),text.indexOf('</TableToolbar>'));
+ assert.match(toolbar,/placeholder="Search members/);assert.match(toolbar,/<TableFilters\b/);assert.match(toolbar,/Filter by archive status/);
  for(const label of ['Member Status','Account Status','Profile Status'])assert.ok(toolbar.includes(`TableColumnFilter label="${label}"`));
  const header=text.slice(text.indexOf('<TableHeader>'),text.indexOf('</TableHeader>'));assert.doesNotMatch(header,/TableColumnFilter/);assert.match(text,/onSortChange=/);
 });

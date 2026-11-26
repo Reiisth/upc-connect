@@ -213,6 +213,7 @@ export async function loadContributionRecords(
       formatMemberName(member),
     ]),
   );
+  const memberLastNames = new Map(((memberResult.data ?? []) as MemberRow[]).map(member => [member.id, member.last_name]));
   const services = new Map(
     ((serviceResult.data ?? []) as ServiceRow[]).map((service) => [
       service.id,
@@ -235,6 +236,7 @@ export async function loadContributionRecords(
     contributorType: row.contributor_type,
     visitorName: row.visitor_name,
     memberHomeBranchName: ((memberResult.data ?? []) as MemberRow[]).find(m => m.id === row.member_id)?.church_branches?.name,
+    memberLastName: row.member_id ? memberLastNames.get(row.member_id) ?? null : null,
     memberName: row.member_id
       ? members.get(row.member_id) ?? "Unknown member"
       : null,

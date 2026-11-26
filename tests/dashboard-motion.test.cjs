@@ -225,10 +225,10 @@ test('saved reports open from title links, omit actions and downloads, and pagin
  },{window:win,document:win.document,Event:win.Event}).default;
  const ui=await mount(React.createElement(ReportList,{refreshKey:'first'}));
  try{
-  let rows=[...ui.host.querySelectorAll('tbody tr')];assert.equal(rows.length,5);assert.equal(ui.host.querySelectorAll('thead th').length,2);
+  let rows=[...ui.host.querySelectorAll('tbody tr[data-desktop-record]')];assert.equal(rows.length,5);assert.equal(ui.host.querySelectorAll('thead th').length,2);
   const link=rows[0].querySelector('a');assert.equal(link.getAttribute('href'),'/api/reports/documents/report-1-0');assert.equal(link.getAttribute('target'),'_blank');assert.match(link.textContent,/North/);
   assert.doesNotMatch(ui.host.textContent,/Download|Open \/ Print|Actions|newest first/);
   const next=[...ui.host.querySelectorAll('button')].find(button=>button.textContent==='Next');await act(async()=>next.click());
-  rows=[...ui.host.querySelectorAll('tbody tr')];assert.equal(rows.length,2);assert.deepEqual(pages,[1,2]);assert.match(ui.host.textContent,/Showing 6-7 of 7/);
+  rows=[...ui.host.querySelectorAll('tbody tr[data-desktop-record]')];assert.equal(rows.length,2);assert.deepEqual(pages,[1,2]);assert.match(ui.host.textContent,/Showing 6-7 of 7/);
  }finally{await ui.close();}
 });

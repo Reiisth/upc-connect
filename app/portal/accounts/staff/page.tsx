@@ -221,21 +221,19 @@ async function StaffAccountsContent() {
     <PageContainer>
       <PageHeader variant="overview"
         title="Staff Accounts"
-        action={
-          canInvite ? (
+
+      />
+
+
+
+      <StaffAccountsTable actions={canInvite ? (
             <Button asChild>
               <Link href="/portal/accounts/staff/new">
                 <UserPlus />
                 New Staff Account
               </Link>
             </Button>
-          ) : undefined
-        }
-      />
-
-      <AccountsTabs permissions={access.permissions} />
-
-      <StaffAccountsTable
+          ) : undefined} introduction={<AccountsTabs permissions={access.permissions} />}
         accounts={staffAccounts.filter(account => !selectedBranch || account.hasAllBranchAccess || account.branchAccess.some(branch => branch.id === selectedBranch))}
         branches={branches}
         canArchive={canArchive}

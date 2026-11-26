@@ -195,12 +195,13 @@ test('service type report labels resolve current names while report data retains
 
 function pageHarness({ permissions = ['reports.view'], scopeIds = [id(1), id(2)], isSystemAdmin = false, rpcFailure = false, branchFailure = false, migrationFailure = false, selectedBranch = null } = {}) {
   const calls = { rpc: [], permission: [], branchScope: [], migrations: [], statuses: [] };
-  const db = { church_branches: branches.map((branch) => ({ id: branch.id, name: branch.name, code: null, is_active: branch.isActive, inactivity_threshold_weeks: branch.inactivityThresholdWeeks })), members: [], service_types: [{ key: 'prayer_meeting', name: 'Wednesday Prayer', is_active: true }] };
+  const db = { church_branches: branches.map((branch) => ({ id: branch.id, name: branch.name, code: null, is_active: branch.isActive, inactivity_threshold_weeks: branch.inactivityThresholdWeeks })), members: [], departments: [], service_types: [{ key: 'prayer_meeting', name: 'Wednesday Prayer', is_active: true }] };
   class Query {
     constructor(table) { this.table = table; this.rows = [...db[table]]; }
     select(_columns, options = {}) { this.options = options; return this; }
     in(key, values) { this.rows = this.rows.filter((row) => values.includes(row[key])); return this; }
     eq(key, value) { this.rows = this.rows.filter((row) => row[key] === value); return this; }
+    is(key, value) { return this.eq(key, value); }
     lte(key, value) { this.rows = this.rows.filter(row => row[key] != null && Date.parse(row[key]) <= Date.parse(value)); return this; }
     order() { return this; }
     range(from, to) { this.rows = this.rows.slice(from, to + 1); return this; }
@@ -287,11 +288,11 @@ test('migration tab renders the shared movement panel and isolates missing migra
   const overview=overviewFixture();
   const migration={trackingStartedAt:'2026-11-16T00:00:00Z',totals:{events:3,members:2,transfers:2,incoming:1,outgoing:2,departures:1,returns:0,net:-2},trend:[{periodStart:'2026-10-05',incoming:1,outgoing:2,departures:1,returns:0}],branches:[],flows:[]};
   const groups=data=>findElement(Dashboard({overview,migration:data}),e=>e.type.name==='ReportDashboardGroups').props.groups;
-  const items=groups(migration);assert.equal(items[2].id,'migrations');assert.ok(!items.some(group=>group.id==='weekly'));
-  const html=renderToStaticMarkup(items[2].content);
+  const items=groups(migration);assert.ok(items.some(group=>group.id==='migrations'));assert.ok(!items.some(group=>group.id==='weekly'));
+  const html=renderToStaticMarkup(items.find(group=>group.id==='migrations').content);
   assert.match(html,/Net Movement|Departures/);assert.match(html,/Distinct Members Moved/);assert.doesNotMatch(html,/<form/);
   assert.equal(charts[0].title,'Member Movement Over Time');assert.equal(charts[0].series[2].values[0],1);
-  const failure=renderToStaticMarkup(groups(null)[2].content);
+  const failure=renderToStaticMarkup(groups(null).find(group=>group.id==='migrations').content);
   assert.match(failure,/role="alert"/);assert.match(failure,/Migration analytics could not be loaded/);assert.doesNotMatch(failure,/PRIVATE_|Transfer Events/);
 });
 
@@ -448,4 +449,20 @@ test('most-attended service type ranks per-service averages instead of total che
  assert.deepEqual([...attendance.matchAll(/<dt[^>]*>(.*?)<\/dt>/g)].map(match=>match[1]),['Completed Services','Unique Attendees','Most Attended Service Type','Most Attended Service']);
  overview.attendance.byServiceType=[];
  renderToStaticMarkup(React.createElement(Dashboard,{overview}));assert.equal(stat(attendance,'Most Attended Service Type'),'No completed services');
+});
+
+test('Departments tab contains the department comparison while Membership retains its original charts',()=>{
+ const charts=[];let groups;
+ const Dashboard=loadTypeScript('app/portal/reports/ReportsDashboard.tsx',{
+  './ReportDashboardGroups':{__esModule:true,default:props=>{groups=props.groups;return props.groups.find(group=>group.id==='departments').content;}},
+  './ReportChart':{__esModule:true,default:props=>{charts.push(props);return React.createElement('div',{'data-chart':props.title},props.title);}},
+ }).default;
+ const departments=[{id:'y',name:'Youth',count:12},{id:'w',name:'Women',count:8},{id:null,name:'Unassigned',count:2}];
+ const html=renderToStaticMarkup(React.createElement(Dashboard,{overview:overviewFixture(),departmentCounts:departments}));
+ const chart=charts.find(row=>row.title==='Members by Department');
+ assert.equal(chart.kind,'bar');assert.equal(chart.horizontal,true);assert.deepEqual(chart.labels,['Youth','Women','Unassigned']);assert.deepEqual(chart.series[0].values,[12,8,2]);assert.equal(chart.series[0].color,'#5D94E8');
+ assert.match(html,/Members by Department/);assert.equal(groups.find(group=>group.id==='departments').label,'Departments');
+ const membership=renderToStaticMarkup(groups.find(group=>group.id==='membership').content);
+ assert.doesNotMatch(membership,/Members by Department/);assert.match(membership,/Member Status Distribution/);assert.match(membership,/Member Registrations/);assert.match(membership,/Active and Inactive Members|Member status history could not be loaded/);
+ assert.match(chart.description,/Current department assignments/);
 });

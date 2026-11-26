@@ -1,13 +1,18 @@
 "use client";
+import { ListLoadingBoundary } from "@/components/ui/list-loading-boundary";
+import { ListMetricCard } from "@/components/ui/list-metric-card";
+import { useTableSort } from "@/components/ui/use-table-sort";
+import { TableSortMenu } from "@/components/ui/table-sort-menu";
+import type { ReactNode } from "react";
+import { BranchCard } from "@/components/ui/branch-card";
 import { TableFilters } from "@/components/ui/table-filters";
 
 import { usePortalBranch } from "@/components/portal-branch-context";
-import { Card, CardContent } from "@/components/ui/card";
 
 import { SearchInput, TableToolbar } from "@/components/ui/table-toolbar";
 
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { UserRoundCog, KeyRound, Archive, ExternalLink, RotateCcw, SearchX } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -106,8 +111,11 @@ export default function StaffAccountsTable({
   branches,
   canArchive,
   canRestore,
-}: StaffAccountsTableProps) {
+  actions,
+  introduction,
+}: StaffAccountsTableProps & { actions?: ReactNode; introduction?: ReactNode }) {
   const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const branchFilter = usePortalBranch().branchId ?? "all";
@@ -202,7 +210,7 @@ export default function StaffAccountsTable({
         await restoreStaffAccount(selectedAccount.account.id);
       }
 
-      router.refresh();
+      startRefresh(() => router.refresh());
       setSelectedAccount(null);
     } catch (error) {
       setActionError(getErrorMessage(error));
@@ -211,44 +219,21 @@ export default function StaffAccountsTable({
     }
   }
 
+  const columnLabels = ["Staff","Email","Roles","Branch Access","Status","Last Sign-in","Created","Actions"];
+  const tableSort = useTableSort(columnLabels);
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center gap-2 text-slate-500">
-              <UserRoundCog className="h-4 w-4" />
+      <BranchCard />
+      <ListLoadingBoundary busy={actionLoading || refreshing} title="Updating staff accounts...">
+      {introduction}
+      <div className="grid grid-cols-2 gap-3">
+        <ListMetricCard label="Staff Accounts" value={filteredAccounts.length} icon={<UserRoundCog className="h-4 w-4" />} featured />
 
-              <p className="text-xs font-medium uppercase tracking-wide">
-                Staff Accounts
-              </p>
-            </div>
-
-            <p className="mt-3 text-3xl font-semibold text-[#203264]">
-              {filteredAccounts.length}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center gap-2 text-slate-500">
-              <KeyRound className="h-4 w-4" />
-
-              <p className="text-xs font-medium uppercase tracking-wide">
-                Assigned Roles
-              </p>
-            </div>
-
-            <p className="mt-3 text-3xl font-semibold text-[#203264]">
-              {filteredAccounts.reduce((total, account) => total + account.roles.length, 0)}
-            </p>
-          </CardContent>
-        </Card>
+        <ListMetricCard label="Assigned Roles" value={filteredAccounts.reduce((total, account) => total + account.roles.length, 0)} icon={<KeyRound className="h-4 w-4" />} />
       </div>
 
 
-      <TableToolbar>
+      <TableToolbar actions={actions}>
         <SearchInput
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -257,8 +242,9 @@ export default function StaffAccountsTable({
           />
 
 
-      <TableFilters><TableColumnFilter label="Role" value={roleFilter} onChange={setRoleFilter} options={[{ value: "all", label: "All roles" }, ...roleOptions.map((role) => ({ value: role.key, label: role.displayName }))]} />
+      <TableFilters activeCount={[roleFilter !== "all", statusFilter !== "all"].filter(Boolean).length}><TableColumnFilter label="Role" value={roleFilter} onChange={setRoleFilter} options={[{ value: "all", label: "All roles" }, ...roleOptions.map((role) => ({ value: role.key, label: role.displayName }))]} />
 <TableColumnFilter label="Account Status" value={statusFilter} onChange={setStatusFilter} options={[{ value: "all", label: "All statuses" }, ...statusOptions.map((status) => ({ value: status, label: statusLabels[status] }))]} /></TableFilters>
+<TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort staff accounts" />
 {hasFilters && <ClearFiltersButton onClick={clearFilters} />}
 </TableToolbar>
 
@@ -277,7 +263,7 @@ export default function StaffAccountsTable({
           }
         />
       ) : (
-        <Table stateKey="columnSort" className="min-w-[1200px]">
+        <Table  className="min-w-[1200px]" sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
           <TableHeader>
             <TableRow>
               <TableHead>Staff</TableHead>
@@ -295,7 +281,7 @@ export default function StaffAccountsTable({
             {filteredAccounts.length === 0 ? (
               <TableRow><TableCell colSpan={8}><p role="status" className="py-3 text-center text-sm text-slate-500">No staff accounts match the current filters.</p></TableCell></TableRow>
             ) : filteredAccounts.map((account) => (
-              <TableRow key={account.id}>
+              <TableRow key={account.id} mobile={{title:account.displayName ?? "Unnamed Staff",avatarName:account.displayName ?? undefined,subtitle:account.email,href:`/portal/accounts/staff/${account.id}`,linkLabel:"View Account"}}>
                 <TableCell data-sort-value={account.displayName ?? "Unnamed Staff"}>
                   <TableActionButton
                     href={`/portal/accounts/staff/${account.id}`}
@@ -422,6 +408,7 @@ export default function StaffAccountsTable({
           }
         }}
       />
+    </ListLoadingBoundary>
     </div>
   );
 }

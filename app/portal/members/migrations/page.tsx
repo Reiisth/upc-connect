@@ -1,3 +1,4 @@
+import { BranchCard } from "@/components/ui/branch-card";
 import { getPortalBranchId } from "@/lib/portal-branch-server";
 import { Suspense } from "react";
 import { cacheLife, cacheTag } from "next/cache";
@@ -27,17 +28,19 @@ async function CachedContent({ searchParams }: { searchParams: Search }) {
   const access = await requireMembersPermission("members.view");
 
   const text = (key: string) => typeof searchParams[key] === "string" ? searchParams[key] as string : "";
-  const filters = { search: text("search").slice(0,100), branch: (await getPortalBranchId()) ?? "", kind: text("kind"), sort:text("sort")||"date_desc", from: text("from"), to: text("to"), page: Number(text("page")) || 1 };
+  const filters = { search: text("search").slice(0,100), branch: (await getPortalBranchId()) ?? "", kind: text("kind"), sort:text("sort"), from: text("from"), to: text("to"), page: Number(text("page")) || 1 };
   let result: Awaited<ReturnType<typeof getMigrationEvents>> | null = null, error = "";
   try { result = await getMigrationEvents(filters); } catch (failure) { error = failure instanceof Error ? failure.message : "Movement records could not be loaded."; }
   function href(page: number) { const query = new URLSearchParams();for (const [key,value] of Object.entries(filters)) if (value && key !== "page") query.set(key,String(value));query.set("page",String(page));return `/portal/members/migrations?${query}`; }
-  return <PageContainer><PageHeader title="Migration Records" backHref="/portal/members" backLabel="Back to Members" description="Automatically recorded transfers, departures and returns involving your branches. Dates reflect when changes were saved, not historical effective dates."
-    action={hasPermission(access.permissions,"reports.view") ? <Button variant="outline" asChild><Link href="/portal/reports/migrations">Migration Analytics</Link></Button> : undefined} />
+  return <PageContainer>
     <form action="/portal/members/migrations" method="get" className="space-y-3">
+      <BranchCard range={{from:filters.from,to:filters.to,controls:(      <div className="grid gap-3 sm:grid-cols-2"><FormField label="From" htmlFor="movement-from"><Input id="movement-from" type="date" name="from" defaultValue={filters.from} /></FormField><FormField label="To" htmlFor="movement-to"><Input id="movement-to" type="date" name="to" defaultValue={filters.to} /></FormField><Button type="submit">Apply filters</Button></div>)}} />
+      <PageHeader title="Migration Records" backHref="/portal/members" backLabel="Back to Members" description="Automatically recorded transfers, departures and returns involving your branches. Dates reflect when changes were saved, not historical effective dates."
+ />
       <input type="hidden" name="sort" value={filters.sort} />
-      <TableToolbar><SearchInput name="search" aria-label="Search movement records by member" placeholder="Search member name at movement..." defaultValue={filters.search} />
-        <TableFilters>        <Select name="kind" aria-label="Filter movement type" defaultValue={filters.kind}><option value="">All movements</option><option value="transfer">Transfers</option><option value="departure">Departures</option><option value="return">Returns</option></Select>
-      <div className="grid gap-3 sm:grid-cols-2"><FormField label="From" htmlFor="movement-from"><Input id="movement-from" type="date" name="from" defaultValue={filters.from} /></FormField><FormField label="To" htmlFor="movement-to"><Input id="movement-to" type="date" name="to" defaultValue={filters.to} /></FormField><Button type="submit">Apply filters</Button></div></TableFilters>
+      <TableToolbar actions={hasPermission(access.permissions,"reports.view") ? <Button variant="outline" asChild><Link href="/portal/reports/migrations">Migration Analytics</Link></Button> : undefined}><SearchInput name="search" aria-label="Search movement records by member" placeholder="Search member name at movement..." defaultValue={filters.search} />
+        <TableFilters activeCount={Number(Boolean(filters.kind))}>        <Select name="kind" aria-label="Filter movement type" defaultValue={filters.kind}><option value="">All movements</option><option value="transfer">Transfers</option><option value="departure">Departures</option><option value="return">Returns</option></Select>
+<Button type="submit">Apply filters</Button></TableFilters>
       <Button variant="ghost" asChild><Link href="/portal/members/migrations">Clear filters</Link></Button>
       </TableToolbar>
 

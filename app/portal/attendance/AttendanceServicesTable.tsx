@@ -1,4 +1,8 @@
 "use client";
+import { useTableSort } from "@/components/ui/use-table-sort";
+import { TableSortMenu } from "@/components/ui/table-sort-menu";
+import type { ReactNode } from "react";
+import { BranchCard } from "@/components/ui/branch-card";
 import { TableFilters } from "@/components/ui/table-filters";
 
 import { usePortalBranch } from "@/components/portal-branch-context";
@@ -56,7 +60,9 @@ export default function AttendanceServicesTable({
   branches,
   serviceTypes,
   serviceTypeNames,
-}: AttendanceServicesTableProps) {
+  actions,
+  introduction,
+}: AttendanceServicesTableProps & { actions?: ReactNode; introduction?: ReactNode }) {
   const [search, setSearch] = useListState("search", "");
   const branchFilter = usePortalBranch().branchId ?? "all";
   const [dateFilter, setDateFilter] = useListState("dateFilter", "");
@@ -106,10 +112,22 @@ export default function AttendanceServicesTable({
     setTypeFilter("all");
   }
 
+  const columnLabels = ["Service","Type"];
+  const tableSort = useTableSort(columnLabels);
   return (
     <div className="space-y-4">
-      {dashboard && <AttendanceMiniDashboard initial={dashboard} branches={branches} branchFilter={branchFilter} dateFilter={dateFilter} onDateChange={setDateFilter} search={search} serviceType={typeFilter} />}
-      <TableToolbar>
+      {!dashboard && <BranchCard branches={branches} range={{from:dateFilter,to:dateFilter,label:"Service date",controls:(          <Input
+            type="date"
+            value={dateFilter}
+            onChange={(event) => setDateFilter(event.target.value)}
+            className="xl:w-40"
+            aria-label="Filter attendance by service date"
+            title="Filter service date"
+          />)}} />
+      }
+      {!dashboard && introduction}
+      {dashboard && <AttendanceMiniDashboard introduction={introduction} initial={dashboard} branches={branches} branchFilter={branchFilter} dateFilter={dateFilter} onDateChange={setDateFilter} search={search} serviceType={typeFilter} />}
+      <TableToolbar actions={actions}>
         <SearchInput
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -118,27 +136,21 @@ export default function AttendanceServicesTable({
           />
 
 
-      <TableFilters><TableColumnFilter label="Service Type" value={typeFilter} onChange={setTypeFilter} options={[{ value: "all", label: "All types" }, ...serviceTypes.map((type) => ({ value: type.key, label: type.name }))]} />
+      <TableFilters activeCount={Number(typeFilter !== "all")}><TableColumnFilter label="Service Type" value={typeFilter} onChange={setTypeFilter} options={[{ value: "all", label: "All types" }, ...serviceTypes.map((type) => ({ value: type.key, label: type.name }))]} />
 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:flex">
 
-          {!dashboard && <Input
-            type="date"
-            value={dateFilter}
-            onChange={(event) => setDateFilter(event.target.value)}
-            className="xl:w-40"
-            aria-label="Filter attendance by service date"
-            title="Filter service date"
-          />}
+
 
 
         </div></TableFilters>
+<TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort attendance services" />
 {hasFilters && <ClearFiltersButton onClick={clearFilters} />}
 </TableToolbar>
 
       {(["ongoing","scheduled"] as const).map(group => <section key={group} className="space-y-3">
         <div className="flex flex-wrap items-center gap-3"><h2 className={`text-lg font-semibold ${group === "ongoing" ? "text-[#203264]" : "text-slate-600"}`}>{group === "ongoing" ? "Ongoing Services" : "Upcoming Services"}</h2><StatusBadge variant={group === "ongoing" ? "success" : "muted"}>{group === "ongoing" ? "Attendance Open" : "Preparation Only"}</StatusBadge></div>
         {!services.some(service => service.status === group) ? <EmptyState icon={<SearchX className="h-5 w-5" />} title={group === "ongoing" ? "No services are currently ongoing." : "No upcoming services."} description="No Services match this section and the current filters." /> : (
-        <Table stateKey="columnSort" mobileCards className="min-w-[500px]">
+        <Table  mobileCards className="min-w-[500px]" sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
           <TableHeader>
             <TableRow>
               <TableHead>Service</TableHead>
@@ -150,7 +162,7 @@ export default function AttendanceServicesTable({
             {filteredServices.filter(service => service.status === group).length === 0 ? (
               <TableRow><TableCell colSpan={2}><p role="status" className="py-3 text-center text-sm text-slate-500">No services match the current filters.</p></TableCell></TableRow>
             ) : filteredServices.filter(service => service.status === group).map((service) => (
-              <TableRow key={service.id}>
+              <TableRow key={service.id} mobile={{title:service.name,subtitle:`${service.branch?.name ?? "Unknown branch"} | ${formatServiceDate(service.serviceDate)} ${formatStartTime(service.startTime)}`,meta:<ServiceStatusIcon status={service.status} />,href:`/portal/attendance/${service.id}`,linkLabel:"View Attendance",actions:canEditServices ? <ServiceLifecycleActions id={service.id} status={service.status} toolbar /> : null}}>
                 <TableCell data-label="Service" data-sort-value={service.name}>
                   <div className="flex items-start gap-3">
                     <div className="min-w-0">

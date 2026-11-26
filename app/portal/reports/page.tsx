@@ -9,10 +9,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
 import { analyticsToday, validAnalyticsDate, resolveAnalyticsDateRange } from "@/lib/analytics/date-range";
-import { getAnalyticsBranchOptions, getAnalyticsOverview, getMemberStatusHistory, getMostAttendedService } from "@/lib/analytics/server";
+import { getAnalyticsBranchOptions, getAnalyticsOverview, getMemberStatusHistory, getMostAttendedService, getDepartmentMemberCounts } from "@/lib/analytics/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMigrationAnalytics, type MigrationAnalytics } from "@/lib/member-migrations/server";
-import type { AnalyticsOverview, MemberStatusHistory, MostAttendedService } from "@/lib/analytics/types";
+import type { AnalyticsOverview, MemberStatusHistory, MostAttendedService, DepartmentMemberCount } from "@/lib/analytics/types";
 import { parseReportFilters, reportFilterUrl, type ReportSearchParams } from "./filters";
 import ReportsDashboard from "./ReportsDashboard";
 import ReportsView from "./ReportsView";
@@ -41,6 +41,7 @@ async function CachedReportsContent({ searchParams }: { searchParams: ReportSear
   const parsed = parseReportFilters({...searchParams,branch: (await getPortalBranchId()) ?? ""}, analyticsToday(new Date()));
   if (parsed.values.branch && !branches.some((branch) => branch.id === parsed.values.branch)) redirect("/access-denied");
   const branchOverview = await getDashboardServiceOverview();
+  let departmentCounts: DepartmentMemberCount[] | null = null;
   let overview: AnalyticsOverview | null = null;
   let previous: AnalyticsOverview | null = null;
   let migration: MigrationAnalytics | null = null;
@@ -55,7 +56,7 @@ async function CachedReportsContent({ searchParams }: { searchParams: ReportSear
     const duration = Date.parse(`${range.to}T00:00:00Z`) - start + 86400000;
     const from = new Date(start - duration).toISOString().slice(0, 10);
     const to = new Date(start - 86400000).toISOString().slice(0, 10);
-    const [currentResult, previousResult, typesResult, migrationResult, statusResult, previousStatusResult, mostAttendedResult] = await Promise.allSettled([
+    const [currentResult, previousResult, typesResult, migrationResult, statusResult, previousStatusResult, mostAttendedResult, departmentsResult] = await Promise.allSettled([
       getAnalyticsOverview(parsed.request),
       validAnalyticsDate(from) && validAnalyticsDate(to)
         ? getAnalyticsOverview({ ...parsed.request, range: { preset: "custom", from, to } })
@@ -65,12 +66,14 @@ async function CachedReportsContent({ searchParams }: { searchParams: ReportSear
       getMemberStatusHistory(parsed.request),
       validAnalyticsDate(to) ? getMemberStatusHistory({ ...parsed.request, range: { preset: "custom", from: to, to }, grouping: "day" }) : Promise.resolve(null),
       getMostAttendedService(parsed.request),
+      getDepartmentMemberCounts(parsed.request),
     ]);
     if (currentResult.status === "fulfilled") overview = currentResult.value;
     else loadFailed = true;
     if (previousResult.status === "fulfilled") previous = previousResult.value;
     if (typesResult.status === "fulfilled") serviceTypeNames = Object.fromEntries((typesResult.value.data ?? []).map(row => [row.key, row.name]));
     if (migrationResult.status === "fulfilled") migration = migrationResult.value;
+    if (departmentsResult.status === "fulfilled") departmentCounts = departmentsResult.value;
     if (mostAttendedResult.status === "fulfilled") mostAttendedService = mostAttendedResult.value;
     if (statusResult.status === "fulfilled") statusHistory = statusResult.value;
     if (previousStatusResult.status === "fulfilled") previousStatusHistory = previousStatusResult.value;
@@ -91,7 +94,7 @@ async function CachedReportsContent({ searchParams }: { searchParams: ReportSear
       <p className="mt-2 text-sm text-slate-600">Your data could not be retrieved. Try again or choose another filter.</p>
       <Button asChild variant="outline" className="mt-4"><a href={reportFilterUrl(parsed.values)}>Try again</a></Button>
     </div> : !branches.length ? <EmptyState title="No branch access" description="Your account has no accessible branches for reporting." /> :
-      overview && <ReportsDashboard overview={overview} previous={previous} serviceTypeNames={serviceTypeNames} migration={migration} mostAttendedService={mostAttendedService} statusHistory={statusHistory} previousStatusHistory={previousStatusHistory} />}
+      overview && <ReportsDashboard departmentCounts={departmentCounts} overview={overview} previous={previous} serviceTypeNames={serviceTypeNames} migration={migration} mostAttendedService={mostAttendedService} statusHistory={statusHistory} previousStatusHistory={previousStatusHistory} />}
     </ReportsView>
   </PageContainer>;
 }

@@ -90,7 +90,7 @@ test('Services summary uses the complete filtered result rather than its current
   tree=h.render(props);assert.equal(findElement(tree,e=>e.props.label==='Visible Services').props.value,12);
 });
 
-test('Members server cards apply branch, archive, status and search constraints before pagination', async () => {
+test('Members shared client cards apply branch, archive, status and search constraints before pagination', async () => {
   const members=[
     {id:'1',first_name:'Ana',middle_name:null,last_name:'Cruz',church_branch_id:'a',is_archived:false,member_status:'active',account_status:'connected',profile_status:'completed'},
     {id:'2',first_name:'Ana',middle_name:null,last_name:'Santos',church_branch_id:'b',is_archived:false,member_status:'active',account_status:'connected',profile_status:'incomplete'},
@@ -107,12 +107,17 @@ test('Members server cards apply branch, archive, status and search constraints 
   }
   const Page=loadTypeScript('app/portal/members/page.tsx',{'@/lib/portal-branch-server':{getPortalBranchId:async()=> 'a'},'./access':{requireMembersPermission:async()=>({isSystemAdmin:false,branchIds:['a','b'],permissions:[]})},'@/lib/supabase/admin':{createAdminClient:()=>({from:table=>new Query(table)})}}).default;
   const render=async filters=>{const shell=Page({searchParams:Promise.resolve(filters)});return shell.props.children.type(shell.props.children.props);};
+  const metric=(tree,label)=>{
+    const document=new (require('jsdom').JSDOM)(renderToStaticMarkup(tree)).window.document;
+    const card=[...document.querySelector('[aria-label="Member totals"]').children].find(card=>card.querySelector('p').textContent===label);
+    return Number(card.querySelectorAll('p')[1].textContent);
+  };
   const active=await render({branch:'a',search:'Ana'});
-  assert.equal(findElement(active,e=>e.props.label==='Total Members').props.value,1);
-  assert.equal(findElement(active,e=>e.props.label==='Connected').props.value,1);
-  assert.equal(findElement(active,e=>e.props.label==='Incomplete').props.value,0);
+  assert.equal(metric(active,'Total Members'),1);
+  assert.equal(metric(active,'Connected'),1);
+  assert.equal(metric(active,'Incomplete'),0);
   const archived=await render({branch:'a',archive:'archived',status:'inactive'});
-  assert.equal(findElement(archived,e=>e.props.label==='Total Members').props.value,1);
-  assert.equal(findElement(archived,e=>e.props.label==='Active Members').props.value,0);
-  assert.equal(findElement(archived,e=>e.props.label==='Incomplete').props.value,1);
+  assert.equal(metric(archived,'Total Members'),1);
+  assert.equal(metric(archived,'Active Members'),0);
+  assert.equal(metric(archived,'Incomplete'),1);
 });

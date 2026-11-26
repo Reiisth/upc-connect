@@ -2,7 +2,7 @@
 import { ArrowUpRight, ArrowDownRight, ArrowRight } from "lucide-react";
 import { contributionTicker } from "@/lib/contribution-comparison";
 import { useState } from "react";
-import { Card, CardContent } from "@/components/ui/card";
+import { ListMetricCard } from "@/components/ui/list-metric-card";
 import ReportChart from "@/app/portal/reports/ReportChart";
 import { formatReportMoney, formatReportNumber } from "@/app/portal/reports/presentation";
 
@@ -42,7 +42,7 @@ export default function ModuleMiniDashboard({ data, branchId, branchName }: { da
   const previous=data.comparison?.totals.find(row=>row.branchId===id);
   return <section aria-label="Module mini dashboard" className="space-y-3 tabular-nums">
     <p className="text-xs text-slate-500">{branchName} · {data.from} to {data.to}{hasComparison?" · Selected date range":" · Last "+(data.module === "baptisms" ? 12 : 6)+" calendar months, through today. Other filters below apply to the table only."}</p>
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">{metrics.map(([label,value],index) => <Card key={label} className={`min-w-0 ${hasComparison&&index===0?"col-span-2 lg:col-span-1":""}`}><CardContent className="p-3 sm:p-4"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p><p className={`mt-1 break-words ${hasComparison?"text-2xl sm:text-3xl":"text-xl"} font-semibold tabular-nums text-[#203264]`}>{value}</p>{hasComparison&&<ModuleComparison label={isMoney?"Contribution":"Baptism"} current={total?.[(isMoney?["amount","count","average"]:["count","water","holyGhost"])[index]]??(isMoney&&index===2?null:0)} previous={Number(previous?.count??0)>0?previous?.[(isMoney?["amount","count","average"]:["count","water","holyGhost"])[index]]??null:null} context={data.comparison?`${data.comparison.from} to ${data.comparison.to}`:undefined}/>}</CardContent></Card>)}</div>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">{metrics.map(([label,value],index) => <ListMetricCard key={label} label={label} value={value} featured={index===0} figureClassName="text-2xl sm:text-3xl" className={hasComparison&&index===0?"col-span-2 lg:col-span-1":""}>{hasComparison&&<ModuleComparison label={isMoney?"Contribution":"Baptism"} current={total?.[(isMoney?["amount","count","average"]:["count","water","holyGhost"])[index]]??(isMoney&&index===2?null:0)} previous={Number(previous?.count??0)>0?previous?.[(isMoney?["amount","count","average"]:["count","water","holyGhost"])[index]]??null:null} context={data.comparison?`${data.comparison.from} to ${data.comparison.to}`:undefined}/>}</ListMetricCard>)}</div>
     {data.module === "baptisms" && <p className="text-xs text-slate-500">{number("undated")} undated records in this branch scope are excluded from the dated period. Types count records, not distinct people.</p>}
     <div className="grid min-w-0 gap-3 lg:grid-cols-3">
       <div className="min-w-0 lg:col-span-2"><ReportChart compact title={title} kind={isMoney ? "bar" : "line"} money={isMoney} moneyScale={isMoney?"absolute":"relative"} labels={labels}

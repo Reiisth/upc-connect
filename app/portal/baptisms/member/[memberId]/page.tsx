@@ -1,5 +1,5 @@
 import { selectPortalBranches } from "@/lib/portal-branch-server";
-import { MemberStatus } from "@/components/ui/member-status";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 import { cacheLife, cacheTag } from "next/cache";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { memberHistoryNavigation } from "@/lib/member-history-navigation";
@@ -53,7 +53,7 @@ async function Content({ params, searchParams }: Props) {
     <PageHeader eyebrow="Baptisms" eyebrowIcon={<Droplets className="h-4 w-4" />} title="Member Baptism Records" description="Water and Holy Ghost baptism records within your branch access." backHref={navigation.backHref} backLabel={navigation.backLabel} />
     <Card><CardContent className="space-y-4 p-5 sm:p-6">
       <div><div className="flex items-center gap-3">
-        {showStatus && <MemberStatus status={member.member_status} />}
+        {showStatus && <MemberAvatar firstName={member.first_name} lastName={member.last_name} status={member.member_status} />}
         <h2 className="font-radio-canada text-2xl font-semibold text-[#203264] sm:text-3xl">{name}</h2>
       </div><p className="mt-2 text-sm text-slate-500">{currentBranch?.name ?? "Outside your branch access"}{showStatus && member.is_archived ? " · Archived member" : ""}</p></div>
       <dl className="grid gap-5 border-t border-slate-200 pt-4 sm:grid-cols-2">

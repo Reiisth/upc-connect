@@ -1,15 +1,20 @@
 "use client";
 import * as React from "react";
+import { RecordMobileCard, type RecordMobileSummary } from "./record-mobile-card";
+import { TableSortMenu } from "./table-sort-menu";
+import { LoadingOverlay } from "./loading-overlay";
 import { useListState } from "@/lib/use-list-state";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 
-import { decimalParts, sortTableRows, tableCells, tableText, type TableSort } from "@/lib/table-values";
+import { decimalParts, sortTableRows, numericTableColumns, tableText, type TableSort } from "@/lib/table-values";
 import { cn } from "@/lib/utils";
 type TableState = {
     sort: TableSort | null;
     choose: (column: number) => void;
     stickyColumn: number;
+    mobileCards: boolean;
+    mobileLabels: readonly string[];
     pagination?: {
         page: number;
         pageSize: number;
@@ -47,6 +52,8 @@ function clippedText(node: React.ReactNode): React.ReactNode {
 }
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement> & {
     mobileCards?: boolean;
+    mobileLabels?: string[];
+    mobileSortInToolbar?: boolean;
     stateKey?: string;
     stickyColumn?: number;
     pagination?: {
@@ -54,15 +61,55 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
         pageSize: number;
     };
     sort?: TableSort | null;
-    onSortChange?: (sort: TableSort) => void;
+    onSortChange?: (sort: TableSort | null) => void;
     serverSorted?: boolean;
     serverSort?: {
         keys: string[];
         value: string;
         parameter?: string;
     };
-}>(({ className, mobileCards = false, stateKey, stickyColumn = 0, pagination, sort: controlledSort, onSortChange, serverSorted = false, serverSort, children, ...props }, ref) => {
+}>(({ className, mobileCards = false, mobileLabels = [], mobileSortInToolbar = false, stateKey, stickyColumn = 0, pagination, sort: controlledSort, onSortChange, serverSorted = false, serverSort, children, ...props }, ref) => {
     const router = useRouter();
+    const [navigating, startNavigation] = React.useTransition();
+    const shell = React.useRef<HTMLDivElement>(null);
+    React.useEffect(() => {
+        const element = shell.current;
+        if (!element) return;
+        const update = () => {
+            const head = element.querySelector('thead');
+            const row = element.querySelector('thead tr') ?? element.querySelector('tbody tr');
+            const cells = row ? Array.from(row.children) : [];
+            const pinStart = cells.slice(0, stickyColumn).reduce((sum, cell) => sum + cell.getBoundingClientRect().width, 0);
+            const overlapX = String(element.scrollLeft > pinStart + 0.5);
+            const firstRow = element.querySelector('tbody tr');
+            const overlapY = String(Boolean(head && firstRow && firstRow.getBoundingClientRect().top < head.getBoundingClientRect().bottom - 0.5));
+            if (element.dataset.overlapX !== overlapX) element.dataset.overlapX = overlapX;
+            if (element.dataset.overlapY !== overlapY) element.dataset.overlapY = overlapY;
+        };
+        let frame: number | null = null;
+        const schedule = () => {
+            if (!window.requestAnimationFrame) { update(); return; }
+            if (frame === null) frame = window.requestAnimationFrame(() => { frame = null; update(); });
+        };
+        update();
+        element.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('resize', schedule);
+        const resize = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
+        resize?.observe(element);
+        if (element.firstElementChild) resize?.observe(element.firstElementChild);
+        const mutation = typeof MutationObserver !== 'undefined' ? new MutationObserver(schedule) : null;
+        mutation?.observe(element, { childList: true, subtree: true });
+        return () => {
+            element.removeEventListener('scroll', schedule);
+            window.removeEventListener('scroll', schedule);
+            window.removeEventListener('resize', schedule);
+            if (frame !== null) window.cancelAnimationFrame(frame);
+            resize?.disconnect();
+            mutation?.disconnect();
+        };
+    }, [stickyColumn]);
+
     const [savedSort, setSavedSort] = useListState(stateKey ?? "_unusedTableSort", "");
     const parsedLocal = savedSort.match(/^(\d{1,2})_(asc|desc)$/);
     const persistedSort: TableSort | null = parsedLocal ? { column: Number(parsedLocal[1]), direction: parsedLocal[2] as "asc" | "desc" } : null;
@@ -71,16 +118,26 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
     const parsedServerSort = serverSort?.value.match(/^(.+)_(asc|desc)$/);
     const serverColumn = parsedServerSort ? serverSort!.keys.indexOf(parsedServerSort[1]) : -1;
     const sort: TableSort | null = serverSort ? (serverColumn >= 0 ? { column: serverColumn, direction: parsedServerSort![2] as 'asc' | 'desc' } : null) : controlledSort === undefined ? (stateKey ? persistedSort : localSort) : controlledSort;
-    function choose(column: number) { const next: TableSort = { column, direction: sort?.column === column && sort.direction === 'asc' ? 'desc' : 'asc' }; setLocalSort(next); if (stateKey)
-        setSavedSort(`${next.column}_${next.direction}`); onSortChange?.(next); if (serverSort && serverSort.keys[column]) {
-        const url = new URL(window.location.href);
-        url.searchParams.set(serverSort.parameter ?? 'sort', `${serverSort.keys[column]}_${next.direction}`);
-        url.searchParams.set('page', '1');
-        router.replace(url.pathname + url.search, { scroll: false });
-    } }
-    return <TableContext.Provider value={{ sort, choose, stickyColumn, pagination, serverSorted: serverSorted || Boolean(serverSort), numeric, setNumeric }}>
-  <div tabIndex={0} role="region" aria-label={props['aria-label'] ? `${props['aria-label']} scroll area` : 'Scrollable table'} className={cn("portal-table-shell max-h-[min(70vh,44rem)] w-full overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-[#5D94E8]", mobileCards && "mobile-records-shell")}>
-   <table ref={ref} role="table" className={cn("portal-table w-full text-sm tabular-nums", className, mobileCards && "mobile-records")} {...props}>{children}</table>
+    function applySort(next: TableSort | null) {
+        setLocalSort(next);
+        if (stateKey) setSavedSort(next ? `${next.column}_${next.direction}` : "");
+        onSortChange?.(next);
+        if (serverSort && (!next || serverSort.keys[next.column])) {
+            const url = new URL(window.location.href);
+            if (next) url.searchParams.set(serverSort.parameter ?? "sort", `${serverSort.keys[next.column]}_${next.direction}`);
+            else url.searchParams.delete(serverSort.parameter ?? "sort");
+            url.searchParams.set("page", "1");
+            startNavigation(() => router.replace(url.pathname + url.search, { scroll: false }));
+        }
+    }
+    function choose(column: number) {
+        applySort(sort?.column === column && sort.direction === "desc" ? null : { column, direction: sort?.column === column ? "desc" : "asc" });
+    }
+    return <TableContext.Provider value={{ sort, choose, stickyColumn, mobileCards, mobileLabels, pagination, serverSorted: serverSorted || Boolean(serverSort), numeric, setNumeric }}>
+  {mobileCards && !mobileSortInToolbar && mobileLabels.length > 0 && <div className="mb-2 flex justify-end sm:hidden"><TableSortMenu sort={sort} onChange={applySort} columns={mobileLabels.filter(label => !/^(actions?|select)$/i.test(label))} label="Sort records" /></div>}
+  <div ref={shell} tabIndex={0} role="region" aria-label={props['aria-label'] ? `${props['aria-label']} scroll area` : 'Scrollable table'} className={cn("portal-table-shell relative max-h-[min(70vh,44rem)] w-full overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-[#5D94E8]", mobileCards && "mobile-records-shell")}>
+   {navigating && <LoadingOverlay title="Updating records..." />}
+   <table aria-busy={navigating || undefined} inert={navigating} ref={ref} role="table" className={cn("portal-table w-full text-sm tabular-nums", className, mobileCards && "mobile-records")} {...props}>{children}</table>
   </div>
  </TableContext.Provider>;
 });
@@ -89,14 +146,11 @@ const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttribut
 TableHeader.displayName = "TableHeader";
 const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(({ className, children, ...props }, ref) => {
     const context = React.useContext(TableContext);
-    const rows = React.Children.toArray(children);
-    const numeric = Array.from({ length: Math.max(0, ...rows.map(row => tableCells(row).length)) }, (_, index) => index).filter(index => {
-        const values = rows.filter(row => !tableCells(row).some(cell => Boolean((cell.props as {colSpan?:number}).colSpan))).map(row => tableText(tableCells(row)[index])).filter(value => value && !['Unavailable', '\u2014', '-'].includes(value));
-        return values.length > 0 && values.every(value => decimalParts(value) !== null);
-    });
+    const rows = React.useMemo(() => React.Children.toArray(children), [children]);
+    const numeric = React.useMemo(() => numericTableColumns(rows), [rows]);
     const signature = numeric.join(',');
     React.useEffect(() => { context?.setNumeric(current => current.join(',') === signature ? current : numeric); }, [signature, context?.setNumeric]); // eslint-disable-line react-hooks/exhaustive-deps
-    let visible = context?.serverSorted ? rows : sortTableRows(rows, context?.sort ?? null);
+    let visible = React.useMemo(() => context?.serverSorted ? rows : sortTableRows(rows, context?.sort ?? null), [rows, context?.serverSorted, context?.sort?.column, context?.sort?.direction]); // eslint-disable-line react-hooks/exhaustive-deps
     if (context?.pagination) {
         const { page, pageSize } = context.pagination;
         visible = visible.slice((page - 1) * pageSize, page * pageSize);
@@ -104,7 +158,24 @@ const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes
     return <tbody role="rowgroup" ref={ref} className={cn("divide-y divide-slate-200", className)} {...props}>{visible}</tbody>;
 });
 TableBody.displayName = "TableBody";
-const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTMLTableRowElement>>(({ className, children, ...props }, ref) => (<tr role="row" ref={ref} className={cn("transition hover:bg-slate-50/70", className)} {...props}>{React.Children.toArray(children).map((child, index) => <ColumnContext.Provider key={React.isValidElement(child) ? child.key ?? index : index} value={index}>{child}</ColumnContext.Provider>)}</tr>));
+const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTMLTableRowElement> & { mobile?: RecordMobileSummary }>(({ className, children, mobile, ...props }, ref) => {
+    const context = React.useContext(TableContext);
+    const cells = React.Children.toArray(children);
+    const responsive = Boolean(context?.mobileCards && mobile);
+    const fields: {label:string;value:React.ReactNode}[] = [];
+    const actions: React.ReactNode[] = [];
+    if (responsive) cells.forEach((cell, index) => {
+        if (!React.isValidElement<{children?:React.ReactNode;"data-label"?:string}>(cell)) return;
+        const label = cell.props["data-label"] ?? context?.mobileLabels[index] ?? "Details";
+        if (/^actions?$/i.test(label)) actions.push(cell.props.children);
+        else if (index !== context?.stickyColumn) fields.push({label,value:cell.props.children});
+    });
+    const summary = mobile && mobile.meta === undefined ? {...mobile,meta:fields.find(field => /^(amount|status|outcome|baptism type)$/i.test(field.label))?.value} : mobile;
+    return <>
+      <tr data-desktop-record={responsive || undefined} role="row" ref={ref} className={cn("transition hover:bg-slate-50/70", className)} {...props}>{cells.map((child, index) => <ColumnContext.Provider key={React.isValidElement(child) ? child.key ?? index : index} value={index}>{child}</ColumnContext.Provider>)}</tr>
+      {responsive && summary && <tr data-mobile-record="true" role="row" className="hidden"><td role="cell" colSpan={Math.max(cells.length,1)}><RecordMobileCard summary={summary} fields={fields} actions={actions.map((action,index)=><React.Fragment key={index}>{action}</React.Fragment>)} /></td></tr>}
+    </>;
+});
 TableRow.displayName = "TableRow";
 const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<HTMLTableCellElement>>(({ className, scope = "col", children, ...props }, ref) => {
     const context = React.useContext(TableContext), header = React.useContext(HeaderContext), column = React.useContext(ColumnContext);
@@ -114,8 +185,8 @@ const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<
     const Icon = selected ? (context?.sort?.direction === "asc" ? ArrowUp : ArrowDown) : ChevronsUpDown;
     const sticky = column === context?.stickyColumn;
     const numeric = context?.numeric.includes(column);
-    return <th role={scope === 'row' || scope === 'rowgroup' ? 'rowheader' : 'columnheader'} scope={scope} ref={ref} aria-sort={sortable ? (selected ? (context?.sort?.direction === 'asc' ? 'ascending' : 'descending') : 'none') : undefined} className={cn("whitespace-nowrap bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500", header && "sticky top-0 z-20", sticky && "sticky left-0 z-30", className, numeric && "text-right", selected && "font-bold")} {...props}>
-  {sortable ? <button type="button" onClick={() => context.choose(column)} aria-label={`Sort by ${label}${selected ? `, ${context.sort?.direction === 'asc' ? 'ascending' : 'descending'}` : ''}`} className={cn("inline-flex min-h-9 w-full items-center gap-2 rounded-md text-left uppercase tracking-wide outline-none focus-visible:ring-2 focus-visible:ring-[#5D94E8]", numeric && "justify-end text-right")}><span>{children}</span><Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0"/></button> : children}
+    return <th data-pinned={sticky || undefined} role={scope === 'row' || scope === 'rowgroup' ? 'rowheader' : 'columnheader'} scope={scope} ref={ref} aria-sort={sortable ? (selected ? (context?.sort?.direction === 'asc' ? 'ascending' : 'descending') : 'none') : undefined} className={cn("whitespace-nowrap bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500", header && "sticky top-0 z-20", sticky && "sticky left-0 z-30", className, numeric && "text-right", selected && "font-bold")} {...props}>
+  {sortable ? <button type="button" onClick={() => context.choose(column)} title={selected && context?.sort?.direction === "desc" ? "Remove sorting and restore default order" : "Sort this column"} aria-label={`Sort by ${label}${selected ? `, ${context.sort?.direction === 'asc' ? 'ascending' : 'descending'}` : ''}`} className={cn("inline-flex min-h-9 w-full items-center gap-2 rounded-md text-left uppercase tracking-wide outline-none focus-visible:ring-2 focus-visible:ring-[#5D94E8]", numeric && "justify-end text-right")}><span>{children}</span><Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0"/>{selected && <span className="text-[10px] font-medium normal-case tracking-normal text-[#365FA6]">{context.sort?.direction === "asc" ? "Ascending" : "Descending"}</span>}</button> : children}
  </th>;
 });
 TableHead.displayName = "TableHead";
@@ -123,7 +194,7 @@ const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<
     const context = React.useContext(TableContext), column = React.useContext(ColumnContext);
     const numeric = Boolean(decimalParts(tableText(children))) || Boolean(context?.numeric.includes(column));
     const sticky = column === context?.stickyColumn && !props.colSpan;
-    return <td role="cell" data-numeric={numeric || undefined} ref={ref} className={cn("px-4 py-4 align-middle text-slate-700", sticky && "sticky left-0 z-10 bg-white shadow-[1px_0_0_#e2e8f0]", className, numeric && "whitespace-nowrap text-right tabular-nums")} {...props}>{numeric ? children : clippedText(children)}</td>;
+    return <td data-pinned={sticky || undefined} role="cell" data-numeric={numeric || undefined} ref={ref} className={cn("px-4 py-4 align-middle text-slate-700", sticky && "sticky left-0 z-10 bg-white", className, numeric && "whitespace-nowrap text-right tabular-nums")} {...props}>{numeric ? children : clippedText(children)}</td>;
 });
 TableCell.displayName = "TableCell";
 const TableCaption = React.forwardRef<HTMLTableCaptionElement, React.HTMLAttributes<HTMLTableCaptionElement>>(({ className, ...props }, ref) => (<caption ref={ref} className={cn("mt-4 text-sm text-slate-500", className)} {...props}/>));

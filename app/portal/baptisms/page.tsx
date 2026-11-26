@@ -63,16 +63,7 @@ async function BaptismsContent() {
     <PageContainer>
       <PageHeader variant="overview"
         title="Baptism Records"
-        action={
-          canCreate ? (
-            <Button asChild>
-              <Link preserveContext href="/portal/baptisms/new">
-                <Plus />
-                New Baptism Record
-              </Link>
-            </Button>
-          ) : undefined
-        }
+
       />
 
       {branches.length === 0 ? (
@@ -82,7 +73,14 @@ async function BaptismsContent() {
           description="There are no church branches available for your account, so baptism records cannot be displayed."
         />
       ) : (
-        <BaptismsTable
+        <BaptismsTable actions={canCreate ? (
+            <Button asChild>
+              <Link preserveContext href="/portal/baptisms/new">
+                <Plus />
+                New Baptism Record
+              </Link>
+            </Button>
+          ) : undefined}
           dashboard={dashboard}
           records={records}
           branches={branches}

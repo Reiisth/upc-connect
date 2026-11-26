@@ -66,12 +66,13 @@ async function withGeminiEnv(overrides, work) {
 function aiServerHarness({ permissions = ['reports.view'], scopeIds = [id(1), id(2)], isSystemAdmin = false,
   rpcFailure = false, branchFailure = false, aggregates = emptyAnalyticsAggregates(), providerFailure = false, response, providerWork } = {}) {
   const calls = { permissions: [], scope: [], reads: [], rpc: [], provider: [], sdk: 0 };
-  const db = { church_branches: branchOptions.map((row) => ({ id: row.id, name: row.name, code: row.code, is_active: row.isActive, inactivity_threshold_weeks: row.inactivityThresholdWeeks })), members: [], service_types: [{ key: 'prayer_meeting', name: 'Prayer Meeting' }] };
+  const db = { church_branches: branchOptions.map((row) => ({ id: row.id, name: row.name, code: row.code, is_active: row.isActive, inactivity_threshold_weeks: row.inactivityThresholdWeeks })), members: [], departments: [], service_types: [{ key: 'prayer_meeting', name: 'Prayer Meeting' }] };
   class Query {
     constructor(table) { this.table = table; this.rows = [...db[table]]; }
     select(_columns, options = {}) { this.options = options; return this; }
     eq(key, value) { this.rows = this.rows.filter((row) => row[key] === value); return this; }
     in(key, values) { this.rows = this.rows.filter((row) => values.includes(row[key])); return this; }
+    is(key, value) { return this.eq(key, value); }
     lte(key, value) { this.rows = this.rows.filter(row => row[key] != null && Date.parse(row[key]) <= Date.parse(value)); return this; }
     order() { return this; }
     range(from, to) { this.rows = this.rows.slice(from, to + 1); return this; }

@@ -68,6 +68,35 @@ test('responsive shell exposes page, account and accessible collapse controls an
  tree=h.render(props);assert.equal(findElement(tree,e=>e.props.role==='alert'),undefined);
 });
 
+test('switching branches displays a loading notice and blocks stale content until completion',async()=>{
+ let release;const result=new Promise(resolve=>{release=resolve;});
+ const h=clientHooks('app/portal/PortalFrame.tsx',{
+  '@/components/portal-branch-context':{PortalBranchContext:React.createContext({})},
+  'next/navigation':{usePathname:()=>'/portal/members',useRouter:()=>({replace(){},refresh(){}})},
+  './actions':{selectPortalBranch:()=>result,logoutPortal:async()=>{}},
+ },'default',{window:{location:{href:'http://test/portal/members'}}});
+ const props={userId:'user',identity:{displayName:'Ana',roles:[]},branches,branchId:'a',children:'Previous branch records'};
+ let tree=h.render(props);
+ findElement(tree,e=>e.props['aria-label']==='Current branch throughout the portal').props.onChange({target:{value:'b'}});
+ tree=h.render(props);
+ const loading=findElement(tree,e=>e.type.name==='LoadingOverlay');assert.ok(loading);assert.equal(loading.props.page,true);assert.match(loading.props.title,/Switching branch/);assert.match(loading.props.description,/Please wait/);
+ assert.ok(findElement(tree,e=>e.props.inert===true&&e.props['aria-busy']===true));
+ assert.equal(findElement(tree,e=>e.props['aria-label']==='Current branch throughout the portal').props.disabled,true);
+ release({error:null});await h.settle();tree=h.render(props);
+ assert.equal(findElement(tree,e=>e.type.name==='LoadingOverlay'),undefined);assert.equal(findElement(tree,e=>e.props.inert===true),undefined);
+});
+
+test('failed branch changes remove the loading notice and announce the failure',async()=>{
+ const h=clientHooks('app/portal/PortalFrame.tsx',{
+  '@/components/portal-branch-context':{PortalBranchContext:React.createContext({})},
+  'next/navigation':{usePathname:()=>'/portal/members',useRouter:()=>({replace(){throw Error('Should not navigate');},refresh(){}})},
+  './actions':{selectPortalBranch:async()=>({error:'Unable to select this branch.'}),logoutPortal:async()=>{}},
+ },'default',{window:{location:{href:'http://test/portal/members'}}});
+ const props={userId:'user',identity:{displayName:'Ana',roles:[]},branches,branchId:'a',children:'Previous branch records'};
+ let tree=h.render(props);findElement(tree,e=>e.props['aria-label']==='Current branch throughout the portal').props.onChange({target:{value:'b'}});
+ await h.settle();tree=h.render(props);assert.equal(findElement(tree,e=>e.type.name==='LoadingOverlay'),undefined);assert.match(findElement(tree,e=>e.props.role==='alert').props.children,/Unable to select/);
+});
+
 test('summary refreshes use the shared branch instead of all authorized branches',async()=>{
  for(const [entry,permission,loader,exportName] of [
   ['contributions','requireContributionsPermission','loadModuleSummary','refreshContributionSummary'],

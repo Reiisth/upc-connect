@@ -117,7 +117,11 @@ test('inactivity table offers follow-up actions only when the attendance flag ne
     consecutiveAbsentWeeks: inactive === null ? null : inactive ? 3 : 0, inactivityThresholdWeeks: 3,
     recentEligibleWeeks: 0, recentAttendedWeeks: 0, recentAttendanceRate: null, lastAttendedDate: null }));
   const html = renderToStaticMarkup(React.createElement(Table, { rows, canCreateFollowUps: true, canViewFollowUps: true }));
-  assert.equal((html.match(/Record Follow-up/g) || []).length, 1);
+ const document = new (require('jsdom').JSDOM)(html).window.document;
+ const desktop = [...document.querySelectorAll('[data-desktop-record]')].map(row=>row.outerHTML).join('');
+ const mobile = [...document.querySelectorAll('[data-mobile-record]')];
+ assert.equal(mobile.length, document.querySelectorAll('[data-desktop-record]').length);
+  assert.equal((desktop.match(/Record Follow-up/g) || []).length, 1);
   assert.ok(html.includes(`/portal/follow-ups/new?memberId=${rows[0].memberId}&amp;branchId=${ids.a}`));
   const readOnly = renderToStaticMarkup(React.createElement(Table, { rows, canViewFollowUps: true }));
   assert.ok(!readOnly.includes('Record Follow-up'));

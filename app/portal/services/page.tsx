@@ -110,16 +110,7 @@ async function ServicesContent() {
     <PageContainer>
       <PageHeader variant="overview"
         title="Services"
-        action={
-          canCreate ? (
-            <Button asChild>
-              <Link preserveContext href="/portal/services/new">
-                <Plus />
-                New Service
-              </Link>
-            </Button>
-          ) : undefined
-        }
+
       />
 
       {branches.length === 0 ? (
@@ -129,7 +120,14 @@ async function ServicesContent() {
           description="There are no active church branches available for your account, so services cannot be displayed."
         />
       ) : (
-        <ServicesTable
+        <ServicesTable actions={canCreate ? (
+            <Button asChild>
+              <Link preserveContext href="/portal/services/new">
+                <Plus />
+                New Service
+              </Link>
+            </Button>
+          ) : undefined}
           services={services}
           serviceTypes={serviceTypes}
           serviceTypeNames={serviceTypeNames}

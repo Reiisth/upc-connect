@@ -55,16 +55,7 @@ async function ContributionsContent() {
     <PageContainer>
       <PageHeader variant="overview"
         title="Contributions"
-        action={
-          canCreate ? (
-            <Button asChild>
-              <Link preserveContext href="/portal/contributions/new">
-                <Plus />
-                New Contribution
-              </Link>
-            </Button>
-          ) : undefined
-        }
+
       />
 
       {branches.length === 0 ? (
@@ -74,7 +65,14 @@ async function ContributionsContent() {
           description="There are no church branches available for your account, so contributions cannot be displayed."
         />
       ) : (
-        <ContributionsTable
+        <ContributionsTable actions={canCreate ? (
+            <Button asChild>
+              <Link preserveContext href="/portal/contributions/new">
+                <Plus />
+                New Contribution
+              </Link>
+            </Button>
+          ) : undefined}
           dashboard={dashboard}
           records={records}
           branches={branches}

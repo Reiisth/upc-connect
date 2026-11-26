@@ -1,4 +1,5 @@
-import { Building2, CalendarDays, ChevronDown, FileText, MapPin, Radio } from "lucide-react";
+import { BranchIdentity } from "@/components/ui/branch-card";
+import { CalendarDays, ChevronDown, FileText, Radio } from "lucide-react";
 import type { DashboardServiceOverview } from "@/lib/dashboard-services";
 import { formatManilaTimestamp, serviceStartInstant } from "@/lib/manila-time";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -10,13 +11,7 @@ export default function DashboardBranchOverview({overview,serviceTypeNames={},sh
   const ongoing = overview.state === "ongoing";
   const reportsAction=showReports ? <Button asChild variant="outline" size="sm" className="min-h-11 rounded-full border-[#5D94E8]/20 bg-[#EEF3FB] text-[#365FA6] hover:bg-[#5D94E8]/15"><a href="#ai-decision-support"><FileText className="h-4 w-4" aria-hidden="true" />View Reports</a></Button> : null;
   return <section aria-label="Branch and current services" className="min-w-0 space-y-3">
-    <div className="flex items-center gap-3 sm:gap-4">
-      <Building2 className="h-7 w-7 shrink-0 text-[#365FA6] sm:h-8 sm:w-8 lg:h-9 lg:w-9" aria-hidden="true" />
-      <div className="min-w-0">
-        <h2 className="break-words font-body text-2xl font-semibold leading-tight tracking-tight text-[#203264] sm:text-3xl lg:text-4xl">{overview.branchName}</h2>
-        {overview.branchLocation && <p className="mt-1 flex items-start gap-1.5 text-sm leading-relaxed text-slate-600"><MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span className="break-words">{overview.branchLocation}</span></p>}
-      </div>
-    </div>
+    <BranchIdentity name={overview.branchName} location={overview.branchLocation} />
     <div className="space-y-3">
       {overview.services.length > 0 ? <>
         {!ongoing && <p className="text-sm text-slate-600">No ongoing service.</p>}

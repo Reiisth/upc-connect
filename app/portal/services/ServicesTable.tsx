@@ -1,9 +1,15 @@
 "use client";
+import { ListMetricCard } from "@/components/ui/list-metric-card";
+
+import { useTableSort } from "@/components/ui/use-table-sort";
+import { TableSortMenu } from "@/components/ui/table-sort-menu";
+import type { ReactNode } from "react";
+import { BranchCard } from "@/components/ui/branch-card";
+import { useRecordDateRange } from "@/components/ui/record-date-range";
 import { TableFilters } from "@/components/ui/table-filters";
 
 import { usePortalBranch } from "@/components/portal-branch-context";
 import { useListState } from "@/lib/use-list-state";
-import { Card, CardContent } from "@/components/ui/card";
 
 import { Pagination } from "@/components/ui/pagination";
 
@@ -55,13 +61,17 @@ export default function ServicesTable({
   serviceTypes,
   serviceTypeNames,
   canEdit,
-}: ServicesTableProps) {
+  actions,
+  introduction,
+}: ServicesTableProps & { actions?: ReactNode; introduction?: ReactNode }) {
   const [page, setPage] = useListState("page", 1);
   const [sortBy] = useListState("sortBy", "schedule");
   const [search, setSearch] = useListState("search", "");
   const branchFilter = usePortalBranch().branchId ?? "all";
   const [typeFilter, setTypeFilter] = useListState("typeFilter", "all");
   const [statusFilter, setStatusFilter] = useListState("statusFilter", "all");
+
+  const dates = useRecordDateRange("serviceRange", () => setPage(1));
 
   const filteredServices = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -85,6 +95,8 @@ export default function ServicesTable({
           service.status === statusFilter;
 
         return (
+          (!dates.range.from || service.serviceDate >= dates.range.from) &&
+          (!dates.range.to || service.serviceDate <= dates.range.to) &&
           Boolean(matchesSearch) &&
           matchesBranch &&
           matchesType &&
@@ -96,7 +108,7 @@ export default function ServicesTable({
         if (sortBy === "schedule") return compareServices(a, b) || a.id.localeCompare(b.id);
         return (sortBy === "oldest" ? 1 : -1) * (getServiceTimestamp(a) - getServiceTimestamp(b)) || a.id.localeCompare(b.id);
       });
-  }, [services, search, branchFilter, typeFilter, statusFilter, sortBy]);
+  }, [services, search, branchFilter, typeFilter, statusFilter, sortBy, dates.range.from, dates.range.to]);
 
   const pageSize = 10;
   const totalPages = Math.max(1, Math.ceil(filteredServices.length / pageSize));
@@ -104,20 +116,25 @@ export default function ServicesTable({
   const paginatedServices = filteredServices;
 
   const hasFilters =
-    search.trim() !== "" ||
+    dates.active || search.trim() !== "" ||
 
     typeFilter !== "all" ||
     statusFilter !== "all";
 
   function clearFilters() {
+    dates.clear();
     setPage(1);
     setSearch("");
     setTypeFilter("all");
     setStatusFilter("all");
   }
 
+  const columnLabels = ["Service","Type"];
+  const tableSort = useTableSort(columnLabels, () => setPage(1));
   return (
     <div className="space-y-4">
+      <BranchCard range={{...dates.range,controls:dates.controls}} />
+      {introduction}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <ServiceSummaryCard
           label="Visible Services"
@@ -141,7 +158,7 @@ export default function ServicesTable({
       </div>
 
 
-      <TableToolbar>
+      <TableToolbar actions={actions}>
         <SearchInput
             value={search}
             onChange={(event) => { setSearch(event.target.value); setPage(1); }}
@@ -150,9 +167,10 @@ export default function ServicesTable({
           />
 
 
-      <TableFilters><TableColumnFilter label="Service Status" value={statusFilter} onChange={(value) => { setStatusFilter(value); setPage(1); }} options={[{ value: "all", label: "All statuses" }, ...SERVICE_STATUSES.map((status) => ({ value: status, label: formatServiceStatus(status) }))]} />
+      <TableFilters activeCount={[statusFilter !== "all", typeFilter !== "all"].filter(Boolean).length}><TableColumnFilter label="Service Status" value={statusFilter} onChange={(value) => { setStatusFilter(value); setPage(1); }} options={[{ value: "all", label: "All statuses" }, ...SERVICE_STATUSES.map((status) => ({ value: status, label: formatServiceStatus(status) }))]} />
 <TableColumnFilter label="Service Type" value={typeFilter} onChange={(value) => { setTypeFilter(value); setPage(1); }} options={[{ value: "all", label: "All types" }, ...serviceTypes.map((type) => ({ value: type.key, label: type.name }))]} />
 </TableFilters>
+<TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort services" />
 {hasFilters && <ClearFiltersButton onClick={clearFilters} />}
 </TableToolbar>
 
@@ -171,7 +189,7 @@ export default function ServicesTable({
           }
         />
       ) : (
-        <Table stateKey="columnSort" pagination={{page:currentPage,pageSize}} onSortChange={()=>setPage(1)} mobileCards className="min-w-[700px]">
+        <Table  pagination={{page:currentPage,pageSize}}  mobileCards className="min-w-[700px]" sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
           <TableHeader>
             <TableRow>
               <TableHead>Service</TableHead>
@@ -183,7 +201,7 @@ export default function ServicesTable({
             {filteredServices.length === 0 ? (
               <TableRow><TableCell colSpan={2}><p role="status" className="py-3 text-center text-sm text-slate-500">No services match the current filters.</p></TableCell></TableRow>
             ) : paginatedServices.map((service) => (
-              <TableRow key={service.id}>
+              <TableRow key={service.id} mobile={{title:service.name,subtitle:`${service.branch?.name ?? "Unknown branch"} | ${formatServiceDate(service.serviceDate)} ${formatStartTime(service.startTime)}`,meta:<ServiceStatusIcon status={service.status} />,href:`/portal/services/${service.id}`,linkLabel:"View Service",actions:canEdit ? <ServiceLifecycleActions id={service.id} status={service.status} toolbar /> : null}}>
                 <TableCell data-label="Service" data-sort-value={service.name}>
                   <div className="flex items-start gap-3">
                     <div className="min-w-0">
@@ -273,32 +291,9 @@ function ServiceSummaryCard({
   label,
   value,
   icon,
-  valueClassName = "text-[#203264]",
 }: {
   label: string;
   value: number;
   icon: React.ReactNode;
   valueClassName?: string;
-}) {
-  return (
-    <Card className="min-w-0">
-      <CardContent className="p-3 sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium leading-5 text-slate-600 sm:uppercase sm:tracking-wide">
-              {label}
-            </p>
-
-            <p className={`mt-2 break-words text-2xl font-semibold tabular-nums sm:text-3xl ${valueClassName}`}>
-              {value}
-            </p>
-          </div>
-
-          <div className="hidden shrink-0 rounded-xl bg-[#EEF3FB] p-2.5 sm:block text-[#203264] [&_svg]:h-5 [&_svg]:w-5">
-            {icon}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
+}) { return <ListMetricCard label={label} value={value} icon={icon} featured={label === "Visible Services"} />; }

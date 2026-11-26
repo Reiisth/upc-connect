@@ -25,10 +25,10 @@ async function FollowUpsContent() {
   const admin = createAdminClient();
   const [branches, rows] = await Promise.all([loadFollowUpBranches(access, admin), loadFollowUpRecords(access, admin)]);
   return <PageContainer>
-    <PageHeader variant="overview" title="Follow-ups"
-      description="Historical staff actions and next contact dates. Outcomes remain separate from attendance-based inactivity."
-      action={hasPermission(access.permissions, "follow_ups.create") && branches.some((b) => b.isActive) ? <Button asChild><Link preserveContext href="/portal/follow-ups/new"><Plus />Record Follow-up</Link></Button> : undefined} />
+
     {!branches.length ? <EmptyState title="No branch access" description="Your account has no accessible branches for follow-up history." /> :
-      <FollowUpsTable rows={rows} branches={branches} today={manilaDate(new Date())} canUpdate={hasPermission(access.permissions, "follow_ups.update")} />}
+      <FollowUpsTable actions={hasPermission(access.permissions, "follow_ups.create") && branches.some((b) => b.isActive) ? <Button asChild><Link preserveContext href="/portal/follow-ups/new"><Plus />Record Follow-up</Link></Button> : undefined} introduction={<PageHeader variant="overview" title="Follow-ups"
+      description="Historical staff actions and next contact dates. Outcomes remain separate from attendance-based inactivity."
+       />} rows={rows} branches={branches} today={manilaDate(new Date())} canUpdate={hasPermission(access.permissions, "follow_ups.update")} />}
   </PageContainer>;
 }

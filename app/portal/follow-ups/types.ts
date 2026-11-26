@@ -12,7 +12,7 @@ export type FollowUpBranch = { id: string; name: string; code: string | null; is
 export type FollowUpMember = { id: string; name: string; branchId: string | null; isArchived: boolean; memberStatus?: string };
 export type FollowUpPerformer = { id: string; name: string };
 export type FollowUpRecord = {
-  id: string; memberId: string; memberName: string; branchId: string; branchName: string; branchIsActive: boolean;
+  id: string; memberId: string; memberName: string; memberLastName?: string | null; branchId: string; branchName: string; branchIsActive: boolean;
   followUpDate: string; method: FollowUpMethod; outcome: FollowUpOutcome;
   followedUpBy: string | null; performerName: string | null; notes: string | null;
   nextFollowUpDate: string | null; createdBy: string | null;

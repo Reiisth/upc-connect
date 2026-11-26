@@ -29,6 +29,7 @@ export function decimalParts(text: string) {
         return null;
     return { negative: normalized.startsWith("-"), whole: match[1], fraction: match[2] ?? "" };
 }
+const tableCollator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 export function compareTableValues(a: string, b: string): number {
     const first = decimalParts(a), second = decimalParts(b);
     if (first && second) {
@@ -43,34 +44,52 @@ export function compareTableValues(a: string, b: string): number {
         if (Number.isFinite(firstDate) && Number.isFinite(secondDate))
             return firstDate - secondDate;
     }
-    return a.localeCompare(b, "en", { numeric: true, sensitivity: "base" });
+    return tableCollator.compare(a, b);
 }
 export function tableCells(row: React.ReactNode) {
     return React.isValidElement<{
         children?: React.ReactNode;
     }>(row) ? React.Children.toArray(row.props.children).filter(React.isValidElement) : [];
 }
+/** Inspect each row once, rather than rebuilding every row's cells for every column. */
+export function numericTableColumns(rows: React.ReactNode[]): number[] {
+    const columns: { seen: boolean; numeric: boolean }[] = [];
+    for (const row of rows) {
+        const cells = tableCells(row);
+        if (cells.some(cell => Boolean((cell.props as { colSpan?: number }).colSpan))) continue;
+        cells.forEach((cell, index) => {
+            const column = columns[index] ??= { seen: false, numeric: true };
+            if (!column.numeric) return;
+            const value = tableText(cell);
+            if (!value || ["Unavailable", "\u2014", "-"].includes(value)) return;
+            column.seen = true;
+            column.numeric = decimalParts(value) !== null;
+        });
+    }
+    return columns.flatMap((column, index) => column.seen && column.numeric ? [index] : []);
+}
 export function sortTableRows(rows: React.ReactNode[], sort: TableSort | null): React.ReactNode[] {
     if (!sort)
         return rows;
-    // Group labels and empty states span columns; keep them in place while
-    // sorting the records within each group.
-    if (rows.some(row => tableCells(row).some(cell => Boolean((cell.props as { colSpan?: number }).colSpan)))) {
-        const result: React.ReactNode[] = [];
-        let records: React.ReactNode[] = [];
-        for (const row of rows) {
-            if (tableCells(row).some(cell => Boolean((cell.props as { colSpan?: number }).colSpan))) {
-                result.push(...sortTableRows(records, sort), row);
-                records = [];
-            } else records.push(row);
-        }
-        return [...result, ...sortTableRows(records, sort)];
-    }
-    return rows.map((row, index) => ({ row, index, value: tableText(tableCells(row)[sort.column]) })).sort((a, b) => {
-        if (!a.value.trim())
-            return b.value.trim() ? 1 : a.index - b.index;
-        if (!b.value.trim())
-            return -1;
+    const entries = rows.map((row, index) => {
+        const cells = tableCells(row);
+        return { row, index, group: cells.some(cell => Boolean((cell.props as { colSpan?: number }).colSpan)), value: tableText(cells[sort.column]).trim() };
+    });
+    type Entry = typeof entries[number];
+    const compare = (a: Entry, b: Entry) => {
+        if (!a.value) return b.value ? 1 : a.index - b.index;
+        if (!b.value) return -1;
         return compareTableValues(a.value, b.value) * (sort.direction === "asc" ? 1 : -1) || a.index - b.index;
-    }).map(item => item.row);
+    };
+    if (!entries.some(entry => entry.group)) return entries.sort(compare).map(entry => entry.row);
+    // Keep group labels and empty states anchored while sorting their records.
+    const result: React.ReactNode[] = [];
+    let records: Entry[] = [];
+    for (const entry of entries) {
+        if (entry.group) {
+            result.push(...records.sort(compare).map(item => item.row), entry.row);
+            records = [];
+        } else records.push(entry);
+    }
+    return [...result, ...records.sort(compare).map(entry => entry.row)];
 }

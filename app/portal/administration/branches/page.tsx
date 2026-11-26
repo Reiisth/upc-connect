@@ -98,7 +98,7 @@ async function BranchesContent() {
           description="Create your first church branch to start organizing members and staff by location."
         />
       ) : (
-        <Table>
+        <Table mobileCards mobileLabels={["Branch", "Code", "Location", "Status", "Actions"]}>
           <TableHeader>
             <TableRow>
               <TableHead>Branch</TableHead>
@@ -121,7 +121,7 @@ async function BranchesContent() {
                 .join(", ");
 
               return (
-                <TableRow key={branch.id}>
+                <TableRow key={branch.id} mobile={{ title: branch.name }}>
                   <TableCell>
                     <div>
                       <p className="font-medium text-slate-900">

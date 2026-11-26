@@ -4,7 +4,8 @@ import { useEffect, useId, useState, useTransition, type ReactNode } from "react
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "@/components/ui/intent-link";
-import { ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, UserRound } from "lucide-react";
+import { Building2, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, UserRound } from "lucide-react";
+import { LoadingOverlay } from "@/components/ui/loading-overlay";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -29,8 +30,10 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
       try{
         const result=await selectPortalBranch(value);
         if(result.error){setError(result.error);return;}
-        router.replace(portalBranchSwitchUrl(window.location.href),{scroll:false});
-        router.refresh();
+        startTransition(() => {
+          router.replace(portalBranchSwitchUrl(window.location.href),{scroll:false});
+          router.refresh();
+        });
       }catch{setError("Unable to change branch. Try again.");}
     });
   }
@@ -51,9 +54,9 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
             </Link>
             <Button type="button" variant="ghost" size="icon" className="hidden shrink-0 md:inline-flex" onClick={toggleSidebar} aria-controls={`${id}-sidebar`} aria-expanded={!collapsed} aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} title={collapsed?"Expand sidebar":"Collapse sidebar"}>{collapsed?<PanelLeftOpen aria-hidden="true"/>:<PanelLeftClose aria-hidden="true"/>}</Button>
             <p className="col-start-1 row-start-2 min-w-0 break-words font-body text-xl font-semibold leading-tight text-[#203264] sm:row-start-1 sm:text-2xl md:col-start-2">{portalPageName(pathname)}</p>
-            <div className="col-start-2 row-start-2 flex items-center gap-2 sm:row-start-1 md:col-start-3">
-              <label className="sr-only shrink-0 text-xs font-medium text-slate-600 lg:not-sr-only" htmlFor={`${id}-branch`}>Branch</label>
-              <Select id={`${id}-branch`} aria-label="Current branch throughout the portal" value={branchId??"all"} disabled={pending||!branches.length} onChange={event=>changeBranch(event.target.value)} className="w-32 min-w-0 px-2 sm:w-36 lg:w-40">
+            <div className="col-start-2 row-start-2 flex items-center gap-1.5 sm:gap-2 sm:row-start-1 md:col-start-3">
+              <label className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-600" htmlFor={`${id}-branch`}><Building2 className="h-4 w-4 text-[#365FA6]" aria-hidden="true" /><span className="sr-only lg:not-sr-only">Branch</span></label>
+              <Select id={`${id}-branch`} aria-label="Current branch throughout the portal" value={branchId??"all"} disabled={pending||!branches.length} onChange={event=>changeBranch(event.target.value)} title={branchId ? branches.find(branch => branch.id === branchId)?.name : "All branches"} className="h-9 min-h-9 w-[6.5rem] min-w-0 gap-1 px-1.5 py-1 text-xs [&>svg]:h-3 [&>svg]:w-3 sm:h-11 sm:min-h-11 sm:w-36 sm:gap-2 sm:px-2 sm:py-2 sm:text-sm sm:[&>svg]:h-4 sm:[&>svg]:w-4 lg:w-40">
                 <option value="all">All branches</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}{branch.isActive?"":" (inactive)"}</option>)}
               </Select>
             </div>
@@ -70,11 +73,10 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
             </DropdownMenu>
           </div>
           {error&&<p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
-          {pending&&<p role="status" className="mt-2 text-xs text-slate-600">Switching branch...</p>}
         </header>
-        <main id="main-content" tabIndex={-1} className="portal-main relative min-w-0 md:pb-0" aria-busy={pending||undefined}>
-          {pending&&<div className="absolute inset-0 z-30 bg-[#EEF3FB]/70" aria-hidden="true"/>}
-          <div key={branchId??"all"} inert={pending} className="portal-page-padding px-3 py-4 sm:p-5 lg:p-6">{children}</div>
+        <main id="main-content" tabIndex={-1} className="portal-main relative isolate min-w-0 md:pb-0">
+          {pending && <LoadingOverlay page title="Switching branch..." description="Loading information for the selected branch. Please wait." />}
+          <div key={branchId??"all"} aria-busy={pending||undefined} inert={pending} className="portal-page-padding relative z-0 px-3 py-4 sm:p-5 lg:p-6">{children}</div>
         </main>
       </div>
       {mobileNavigation}

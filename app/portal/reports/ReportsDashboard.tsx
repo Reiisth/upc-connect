@@ -2,7 +2,7 @@ import { AnimatedNumber } from "@/components/ui/animated-number";
 import type { ReactNode } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { AnalyticsOverview, MemberStatusHistory, MostAttendedService } from "@/lib/analytics/types";
+import type { AnalyticsOverview, MemberStatusHistory, MostAttendedService, DepartmentMemberCount } from "@/lib/analytics/types";
 import { memberStatusSnapshot } from "@/lib/analytics/member-status-presentation";
 import { formatContributionType, formatPaymentMethod } from "@/app/portal/contributions/types";
 import { formatServiceType } from "@/app/portal/services/types";
@@ -37,7 +37,7 @@ function Section({ id, title, description, current, children }: { id: string; ti
   </section>;
 }
 
-export default function ReportsDashboard({ overview: data, previous = null, serviceTypeNames = {}, migration = null, statusHistory = null, previousStatusHistory = null, mostAttendedService }: { overview: AnalyticsOverview; previous?: AnalyticsOverview | null; serviceTypeNames?: Record<string, string>; migration?: MigrationAnalytics | null; statusHistory?: MemberStatusHistory | null; previousStatusHistory?: MemberStatusHistory | null; mostAttendedService?: MostAttendedService | null }) {
+export default function ReportsDashboard({ overview: data, previous = null, serviceTypeNames = {}, migration = null, statusHistory = null, previousStatusHistory = null, mostAttendedService, departmentCounts = null }: { overview: AnalyticsOverview; previous?: AnalyticsOverview | null; serviceTypeNames?: Record<string, string>; migration?: MigrationAnalytics | null; statusHistory?: MemberStatusHistory | null; previousStatusHistory?: MemberStatusHistory | null; mostAttendedService?: MostAttendedService | null; departmentCounts?: DepartmentMemberCount[] | null }) {
   const { membership, attendance, inactivity, followUps, contributions, baptisms, branches } = data;
   const mostAttendedType = attendance.byServiceType.filter(type => type.completedServices > 0).reduce<(typeof attendance.byServiceType)[number] | null>((best, type) => {
     const average = type.physicalCheckIns / type.completedServices;
@@ -116,6 +116,17 @@ export default function ReportsDashboard({ overview: data, previous = null, serv
         </div>
       </div>
     </Section>
+) },
+{ id: "departments", label: "Departments", content: (
+<Section id="departments" title="Departments">
+        {departmentCounts ? <ReportChart title="Members by Department" appearance="sparkline" kind="bar" horizontal compactHeader
+          plotHeight={Math.min(320, Math.max(160, departmentCounts.length * 30))}
+          description={`Current department assignments; registered by ${formatReportDate(data.range.to)}.`}
+          labels={departmentCounts.map(department => department.name)} valueUnit="members"
+          series={[{ label: "Members", values: departmentCounts.map(department => department.count), color: "#5D94E8" }]}
+          emptyMessage="No members assigned to departments in the selected branches." />
+          : <FeedbackMessage>Department member counts could not be loaded. Try applying the filters again.</FeedbackMessage>}
+</Section>
 ) },
 { id: "attendance", label: "Attendance", content: (
 <Section id="attendance" title="Attendance">

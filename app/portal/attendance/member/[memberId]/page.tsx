@@ -1,6 +1,6 @@
 import { selectPortalBranches } from "@/lib/portal-branch-server";
 import { Pagination } from "@/components/ui/pagination";
-import { MemberStatus } from "@/components/ui/member-status";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 import { cacheLife, cacheTag } from "next/cache";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { memberHistoryNavigation } from "@/lib/member-history-navigation";
@@ -72,7 +72,7 @@ async function Content({ params, searchParams }: Props) {
     <Card><CardContent className="space-y-4 p-5 sm:p-6">
       <div>
         <div className="flex items-center gap-3">
-          {showMemberStatus && <MemberStatus status={member.member_status} />}
+          {showMemberStatus && <MemberAvatar firstName={member.first_name} lastName={member.last_name} status={member.member_status} />}
           <h2 className="font-radio-canada text-2xl font-semibold text-[#203264] sm:text-3xl">{name}</h2>
         </div>
         <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-500"><MapPin className="h-4 w-4" aria-hidden="true" />{currentBranch?.name ?? "Outside your branch access"}{showMemberStatus && member.is_archived ? " ? Archived member" : ""}</p>

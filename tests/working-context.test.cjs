@@ -90,3 +90,15 @@ test('restored analytics ranges reload their summary and never show figures from
     assert.equal(data.from,'2026-10-01');assert.equal(data.to,'2026-10-31');
   }
 });
+
+
+test('setting an unchanged list control avoids URL writes and link refresh notifications',()=>{
+ const r=runtime('https://portal.test/portal/services');let writes=0,notifications=0;
+ const replace=r.window.history.replaceState;r.window.history.replaceState=(...args)=>{writes++;replace(...args);};
+ r.window.addEventListener('portal:list-state',()=>notifications++);
+ const {useListState}=loadTypeScript('lib/use-list-state.ts',{react:r.react},r.globals);
+ let state=r.render(()=>useListState('page',1));r.flush();state=r.render(()=>useListState('page',1));
+ state[1](1);assert.equal(writes,0);assert.equal(notifications,0);
+ state[1](2);assert.equal(writes,1);assert.equal(notifications,1);
+ state[1](2);assert.equal(writes,1);assert.equal(notifications,1);
+});

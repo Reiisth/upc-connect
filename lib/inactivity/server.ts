@@ -88,8 +88,9 @@ export async function getBranchMemberInactivity(branchId: string): Promise<Inact
     member.id,
     [member.first_name, member.middle_name, member.last_name].filter(Boolean).join(" ").trim() || "Unnamed member",
   ]));
+  const lastNames = new Map(members.map(member => [member.id, member.last_name]));
   const statuses = new Map(members.map((member) => [member.id, member.member_status]));
-  return summaries.map((summary) => ({ ...summary, memberName: names.get(summary.memberId)!, memberStatus: statuses.get(summary.memberId)! }));
+  return summaries.map((summary) => ({ ...summary, memberName: names.get(summary.memberId)!, memberLastName: lastNames.get(summary.memberId), memberStatus: statuses.get(summary.memberId)! }));
 }
 
 /** Branch choices and UI capabilities come from the current account, never roles in this module. */
