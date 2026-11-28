@@ -65,7 +65,7 @@ async function withGeminiEnv(overrides, work) {
 
 function aiServerHarness({ permissions = ['reports.view'], scopeIds = [id(1), id(2)], isSystemAdmin = false,
   rpcFailure = false, branchFailure = false, aggregates = emptyAnalyticsAggregates(), providerFailure = false, response, providerWork } = {}) {
-  const calls = { permissions: [], scope: [], reads: [], rpc: [], provider: [], sdk: 0 };
+  const calls = { permissions: [], scope: [], reads: [], rpc: [], monitoring: [], provider: [], sdk: 0 };
   const db = { church_branches: branchOptions.map((row) => ({ id: row.id, name: row.name, code: row.code, is_active: row.isActive, inactivity_threshold_weeks: row.inactivityThresholdWeeks })), members: [], departments: [], service_types: [{ key: 'prayer_meeting', name: 'Prayer Meeting' }] };
   class Query {
     constructor(table) { this.table = table; this.rows = [...db[table]]; }
@@ -80,7 +80,10 @@ function aiServerHarness({ permissions = ['reports.view'], scopeIds = [id(1), id
   }
   const admin = {
     from: (table) => { assert.ok(Object.hasOwn(db, table), `Unexpected raw source read: ${table}`); return new Query(table); },
-    rpc: async (name, args) => { calls.rpc.push({ name, args }); return { data: aggregates, error: rpcFailure ? { message: 'PRIVATE_ANALYTICS_ERROR' } : null }; },
+    rpc: async (name, args) => {
+      if (name === 'get_report_monitoring') { calls.monitoring.push(args); return { data: [], error: rpcFailure ? {message:'PRIVATE_ANALYTICS_ERROR'} : null }; }
+      calls.rpc.push({ name, args }); return { data: aggregates, error: rpcFailure ? { message: 'PRIVATE_ANALYTICS_ERROR' } : null };
+    },
   };
   const permissionBoundary = { requirePermission: async (key) => {
     calls.permissions.push(key);

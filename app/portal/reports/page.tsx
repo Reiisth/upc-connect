@@ -1,5 +1,4 @@
 import { getPortalBranchId } from "@/lib/portal-branch-server";
-import { cacheLife, cacheTag } from "next/cache";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -27,14 +26,10 @@ export default function ReportsPage(props: PageProps) {
 }
 
 async function ReportsContent({ searchParams }: PageProps) {
-  return CachedReportsContent({ searchParams: await searchParams });
+  return DashboardContent({ searchParams: await searchParams });
 }
 
-async function CachedReportsContent({ searchParams }: { searchParams: ReportSearchParams }) {
-  "use cache: private";
-  cacheLife({ stale: 30 });
-  cacheTag("portal:reports");
-  cacheTag("portal:services");
+async function DashboardContent({ searchParams }: { searchParams: ReportSearchParams }) {
   // This read requires reports.view before accessing request filters or branch metadata.
   // Its request-scoped context is reused by getAnalyticsOverview below.
   const branches = await getAnalyticsBranchOptions();

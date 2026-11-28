@@ -97,16 +97,20 @@ rollups are computed separately rather than summing branch unique-member counts.
 Only compact aggregates cross the API for membership, attendance reporting,
 follow-ups, contributions and baptisms.
 
-The explicit exception is existing TypeScript inactivity calculation: minimal
-non-archived member inputs are paginated, then paginated reads load
-home-branch completed services and qualifying participation at any branch for
-only those authorized home-member IDs. Foreign rosters are never loaded.
-History is bounded by the earliest valid UPC Connect registration date and today, never
-by an arbitrary last-eight-week/report window. There are no queries per member
-or per branch. The shared calculation function receives each branch threshold.
+Current monitoring uses `get_report_monitoring`, added by
+`20261128120000_report_monitoring_summary.sql`. PostgreSQL applies the existing
+registration, completed-week, cross-branch attendance, home-excuse and threshold
+rules and returns one compact summary per authorized non-archived member.
+The service-only RPC verifies the active reporting actor and every branch again.
+No raw attendance or service history is downloaded by the dashboard. The full
+absence history remains eligible; only the attendance-rate denominator uses the
+latest eight eligible weeks. Current and comparison periods share this read.
+It completes before the range aggregation queries begin, avoiding concurrent
+large scans on the hosted database. The dashboard renders at request time under
+Suspense, without wrapping the entire authenticated result in a cache fill.
 
 The RPC reads its aggregates in one database statement snapshot. Branch metadata
-and inactivity inputs are separate reads and may change during a concurrent
+and monitoring summaries are separate reads and may change during a concurrent
 correction/transfer/threshold edit; a subsequent request recalculates them. There
 are no persisted analytics snapshots or cross-request caches.
 

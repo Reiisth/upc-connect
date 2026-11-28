@@ -80,7 +80,7 @@ test('assembly preserves aggregate decimal strings, global distinct counts and s
 });
 
 function serverHarness({ permissions = ['reports.view'], branchIds = ['a', 'b'], rpcError = false, inactiveBranch = false, memberCount = 3, registrationDate = '2026-01-01T00:00:00Z', countError = false, selectedBranch = null } = {}) {
-  const calls = [], reads = [], countReads = [];
+  const calls = [], reads = [], countReads = [], monitoringCalls = [];
   const tables = {
     church_branches: [
       { id: 'a', name: 'Main', code: null, is_active: !inactiveBranch, inactivity_threshold_weeks: 3 },
@@ -112,7 +112,19 @@ function serverHarness({ permissions = ['reports.view'], branchIds = ['a', 'b'],
   }
   const admin = {
     from: (table) => { assert.ok(Object.hasOwn(tables, table), `Analytics must not fetch ${table} raw`); return new Query(table); },
-    rpc: async (name, args) => { calls.push({ name, args }); return { data: name === "get_member_status_history" ? {trackingStartedAt:"2026-11-18T00:00:00Z",points:[]} : emptyAnalyticsAggregates(), error: rpcError ? { message: 'INTERNAL DATABASE ERROR' } : null }; },
+    rpc: async (name, args) => {
+      if (name === 'get_report_monitoring') {
+        monitoringCalls.push(args);
+        const active = tables.church_branches.filter(b => b.is_active && args.p_branch_ids.includes(b.id));
+        return { data: calculateWeeklyInactivity({
+          members: tables.members.filter(m => !m.is_archived && active.some(b => b.id === m.church_branch_id)).map(m => ({id:m.id,branchId:m.church_branch_id,registrationDate:m.created_at ? require('../lib/inactivity/calculate.ts').manilaDateFromTimestamp(m.created_at) : null})),
+          services: tables.services.map(s => ({id:s.id,branchId:s.church_branch_id,serviceDate:s.service_date,status:s.status})),
+          attendance: tables.attendance_records.map(a => ({memberId:a.member_id,serviceId:a.service_id,status:a.attendance_status})),
+          thresholds: new Map(active.map(b => [b.id,b.inactivity_threshold_weeks])), today:args.p_today,
+        }), error:null };
+      }
+      calls.push({ name, args }); return { data: name === "get_member_status_history" ? {trackingStartedAt:"2026-11-18T00:00:00Z",points:[]} : emptyAnalyticsAggregates(), error: rpcError ? { message: 'INTERNAL DATABASE ERROR' } : null };
+    },
   };
   const api = loadTypeScript('lib/analytics/server.ts', {
     'server-only': {},
@@ -122,7 +134,7 @@ function serverHarness({ permissions = ['reports.view'], branchIds = ['a', 'b'],
     '@/lib/supabase/admin': { createAdminClient: () => admin },
     './date-range': { resolveAnalyticsDateRange, validateAnalyticsGrouping, validAnalyticsDate: loadTypeScript('lib/analytics/date-range.ts').validAnalyticsDate, analyticsToday: () => today },
   });
-  return { ...api, tables, calls, reads, countReads };
+  return { ...api, tables, calls, reads, countReads, monitoringCalls, admin };
 }
 
 test('sole server entry requires reports.view, honors selected scope, and does not need operational module permissions', async () => {
@@ -177,7 +189,7 @@ test('all accessible branches keep differing thresholds and never expand to fore
   assert.equal(result.inactivity.approachingFollowUpThreshold, 1);
   assert.equal(result.asOfDate, today);
   assert.equal(h.calls[0].args.p_branch_ids.length, 2);
-  assert.equal(h.reads.filter((table) => table === 'services').length, 1, 'No per-branch source query loop');
+  assert.equal(h.reads.filter((table) => table === 'services').length, 0, 'Monitoring stays in PostgreSQL');
 });
 
 test('dashboard comparison reads current monitoring once even without React request memoization', async () => {
@@ -188,9 +200,23 @@ test('dashboard comparison reads current monitoring once even without React requ
   );
   assert.equal(current.status, 'fulfilled');
   assert.equal(previous.status, 'fulfilled');
-  assert.equal(h.reads.filter(table => table === 'services').length, 1);
+  assert.equal(h.monitoringCalls.length, 1);
+  assert.equal(h.reads.filter(table => table === 'attendance_records').length, 0);
   assert.equal(h.calls.filter(call => call.name === 'get_reports_analytics').length, 2);
   assert.deepEqual(current.value.inactivity, previous.value.inactivity);
+});
+
+test('heavy range aggregations wait for shared monitoring instead of competing with it', async () => {
+  const h=serverHarness(),original=h.admin.rpc;
+  let release;
+  h.admin.rpc=(name,args)=>name==='get_report_monitoring'
+    ? new Promise(resolve=>{release=()=>original(name,args).then(resolve);})
+    : original(name,args);
+  const pending=h.getAnalyticsOverviewPair({},{});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(typeof release,'function');assert.equal(h.calls.length,0);
+  release();const results=await pending;assert(results.every(r=>r.status==='fulfilled'));
+  assert.equal(h.monitoringCalls.length,1);assert.equal(h.calls.length,2);
 });
 
 test('Reports inactivity and approaching-threshold metrics use registration date, independent of first attendance history', async () => {
@@ -213,13 +239,15 @@ test('empty access is safe, inactive branches retain historical aggregates but n
   await assert.rejects(broken.getAnalyticsOverview(), (error) => !error.message.includes('INTERNAL DATABASE ERROR') && /Unable to load reporting/.test(error.message));
 });
 
-test('minimal inactivity input streams paginate beyond API row caps and never query per member', async () => {
+test('monitoring summaries cover all members without downloading attendance or service history', async () => {
   const h = serverHarness({ memberCount: 507 });
   const result = await h.getAnalyticsOverview();
   assert.equal(result.inactivity.monitoredMembers, 507);
-  assert.equal(h.reads.filter((table) => table === 'members').length, 4, 'Two paginated monitoring reads plus two exact head counts');
+  assert.equal(h.reads.filter((table) => table === 'members').length, 2, 'Only two exact head counts');
   assert.equal(h.countReads.length, 2);
-  assert.equal(h.reads.filter((table) => table === 'services').length, 1);
+  assert.equal(h.reads.filter((table) => table === 'services').length, 0);
+  assert.equal(h.reads.filter((table) => table === 'attendance_records').length, 0);
+  assert.equal(h.monitoringCalls.length, 1);
   assert.equal(h.calls.length, 1);
 });
 

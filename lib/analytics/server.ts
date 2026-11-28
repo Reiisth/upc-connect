@@ -1,11 +1,10 @@
 import { getPortalBranchId } from "@/lib/portal-branch-server";
-import { loadMonitoringParticipation } from "@/lib/inactivity/participation";
 import "server-only";
 import { cache } from "react";
 import { requirePermission } from "@/lib/permissions-server";
 import { getUserBranchScope } from "@/lib/branch-access";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { calculateWeeklyInactivity, manilaDateFromTimestamp, type MemberInactivitySummary } from "@/lib/inactivity/calculate";
+import type { MemberInactivitySummary } from "@/lib/inactivity/calculate";
 import { analyticsToday, resolveAnalyticsDateRange, validateAnalyticsGrouping } from "./date-range";
 import { assembleAnalytics, emptyAnalyticsAggregates } from "./assemble";
 import type { AnalyticsAggregates, AnalyticsBranch, AnalyticsOverview, AnalyticsRequest, MemberStatusHistory, MostAttendedService, DepartmentMemberCount } from "./types";
@@ -56,27 +55,11 @@ const loadInactivityInputs = cache(async function loadInactivityInputs(actorId: 
   const { admin } = context;
   const ids = branches.filter((branch) => branch.isActive).map((branch) => branch.id);
   if (!ids.length) return [];
-  const members = await allRows((from, to) => admin.from("members").select("id, church_branch_id, created_at")
-    .in("church_branch_id", ids).eq("is_archived", false).order("id").range(from, to));
-  const registrationDates = members.map((row) => manilaDateFromTimestamp(row.created_at))
-    .filter((date): date is string => Boolean(date));
-  const earliest = registrationDates.sort()[0];
-  const [homeServices, attendance] = earliest ? await Promise.all([
-    allRows((from, to) => admin.from("services").select("id, church_branch_id, service_date, status")
-      .in("church_branch_id", ids).eq("status", "completed").gte("service_date", earliest).lte("service_date", today).order("id").range(from, to)),
-    loadMonitoringParticipation(admin, members.map(member => member.id), earliest, today),
-  ]) : [[], []];
-  const services = [...homeServices, ...attendance.map(record => {
-    const service = record.services as unknown as { church_branch_id: string; status: string; service_date: string };
-    if (!service) throw new Error("Missing participation service context.");
-    return { id: record.service_id, ...service };
-  })];
-  return calculateWeeklyInactivity({
-    members: members.map((row) => ({ id: row.id, branchId: row.church_branch_id, registrationDate: manilaDateFromTimestamp(row.created_at) })),
-    services: services.map((row) => ({ id: row.id, branchId: row.church_branch_id, serviceDate: row.service_date, status: row.status })),
-    attendance: attendance.map((row) => ({ memberId: row.member_id, serviceId: row.service_id, status: row.attendance_status })),
-    thresholds: new Map(branches.map((branch) => [branch.id, branch.inactivityThresholdWeeks])), today,
+  const { data, error } = await admin.rpc("get_report_monitoring", {
+    p_actor_id: actorId, p_branch_ids: ids, p_today: today,
   });
+  if (error || !Array.isArray(data)) throw new Error("Attendance monitoring summary is unavailable.");
+  return data as MemberInactivitySummary[];
 });
 
 type MonitoringReads = Map<string, Promise<MemberInactivitySummary[]>>;
@@ -116,9 +99,11 @@ async function loadAnalyticsOverview(request: AnalyticsRequest, monitoring: Moni
       monitoringRead = loadInactivityInputs(context.actorId, branchKey, asOfDate);
       monitoring.set(monitoringKey, monitoringRead);
     }
-    const [{ data, error }, inactivity, memberTotal, inactiveTotal] = await Promise.all([
+    // These are the two largest scans. Do not make monitoring compete with
+    // current/comparison aggregations for the hosted database's limited CPU.
+    const inactivity = await monitoringRead;
+    const [{ data, error }, memberTotal, inactiveTotal] = await Promise.all([
       admin.rpc("get_reports_analytics", { p_branch_ids: branches.map((branch) => branch.id), p_from: range.from, p_to: range.to, p_grouping: grouping, p_as_of: asOfDate }),
-      monitoringRead,
       admin.from("members").select("id", { count: "exact", head: true })
         .in("church_branch_id", branches.map(branch => branch.id))
         .lte("created_at", `${range.to}T23:59:59.999999+08:00`),
