@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { readAllPages } from "@/lib/supabase/read-all-pages";
+import { readAllPages, readIdBatches } from "@/lib/supabase/read-all-pages";
 
 import {
   getAccessibleActiveBranches,
@@ -128,20 +128,16 @@ export async function loadBaptismRecords(
   );
 
   const [memberResult, profileResult] = await Promise.all([
-    memberIds.length > 0
-      ? admin
+    readIdBatches(memberIds, ids => admin
         .from("members")
         .select(
           "id, first_name, middle_name, last_name, member_status, is_archived, church_branch_id",
         )
-        .in("id", memberIds)
-      : Promise.resolve({ data: [], error: null }),
-    recorderIds.length > 0
-      ? admin
+        .in("id", ids)),
+    readIdBatches(recorderIds, ids => admin
         .from("profiles")
         .select("id, display_name")
-        .in("id", recorderIds)
-      : Promise.resolve({ data: [], error: null }),
+        .in("id", ids)),
   ]);
 
   if (memberResult.error) {

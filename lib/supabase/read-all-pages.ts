@@ -6,6 +6,21 @@ type PageResult<T> = {
 };
 const PAGE_SIZE = 500;
 
+/** Primary-key lookups stay below URL-size and API row limits. */
+export async function readIdBatches<T>(
+  ids: readonly string[],
+  read: (batch: string[]) => PromiseLike<PageResult<T>>,
+): Promise<PageResult<T>> {
+  const unique = [...new Set(ids)];
+  const rows: T[] = [];
+  for (let from = 0; from < unique.length; from += 100) {
+    const { data, error } = await read(unique.slice(from, from + 100));
+    if (error) return { data: null, error };
+    rows.push(...data ?? []);
+  }
+  return { data: rows, error: null };
+}
+
 /** Read every row from an ordered PostgREST query without relying on its row cap. */
 export async function readAllPages<T>(
   page: (from: number, to: number) => PromiseLike<PageResult<T>>,

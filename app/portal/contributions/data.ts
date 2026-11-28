@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { readAllPages } from "@/lib/supabase/read-all-pages";
+import { readAllPages, readIdBatches } from "@/lib/supabase/read-all-pages";
 
 import {
   getAccessibleActiveBranches,
@@ -171,28 +171,22 @@ export async function loadContributionRecords(
 
   const [memberResult, serviceResult, profileResult] =
     await Promise.all([
-      memberIds.length > 0
-        ? admin
+      readIdBatches(memberIds, ids => admin
           .from("members")
           .select(
             "id, first_name, middle_name, last_name, church_branch_id, is_archived, church_branches(name)",
           )
-          .in("id", memberIds)
-        : Promise.resolve({ data: [], error: null }),
-      serviceIds.length > 0
-        ? admin
+          .in("id", ids)),
+      readIdBatches(serviceIds, ids => admin
           .from("services")
           .select(
             "id, name, service_date, church_branch_id, status",
           )
-          .in("id", serviceIds)
-        : Promise.resolve({ data: [], error: null }),
-      recorderIds.length > 0
-        ? admin
+          .in("id", ids)),
+      readIdBatches(recorderIds, ids => admin
           .from("profiles")
           .select("id, display_name")
-          .in("id", recorderIds)
-        : Promise.resolve({ data: [], error: null }),
+          .in("id", ids)),
     ]);
 
   if (memberResult.error) {
@@ -207,13 +201,17 @@ export async function loadContributionRecords(
     throw new Error(profileResult.error.message);
   }
 
+  // The untyped Supabase client infers embedded relations as arrays, while
+  // this members -> church_branches foreign key is a single-object relation.
+  const memberRows = (memberResult.data ?? []) as unknown as MemberRow[];
   const members = new Map(
-    ((memberResult.data ?? []) as MemberRow[]).map((member) => [
+    memberRows.map((member) => [
       member.id,
       formatMemberName(member),
     ]),
   );
-  const memberLastNames = new Map(((memberResult.data ?? []) as MemberRow[]).map(member => [member.id, member.last_name]));
+  const memberLastNames = new Map(memberRows.map(member => [member.id, member.last_name]));
+  const memberHomeBranches = new Map(memberRows.map(member => [member.id, member.church_branches?.name]));
   const services = new Map(
     ((serviceResult.data ?? []) as ServiceRow[]).map((service) => [
       service.id,
@@ -235,7 +233,7 @@ export async function loadContributionRecords(
     memberId: row.member_id,
     contributorType: row.contributor_type,
     visitorName: row.visitor_name,
-    memberHomeBranchName: ((memberResult.data ?? []) as MemberRow[]).find(m => m.id === row.member_id)?.church_branches?.name,
+    memberHomeBranchName: row.member_id ? memberHomeBranches.get(row.member_id) : undefined,
     memberLastName: row.member_id ? memberLastNames.get(row.member_id) ?? null : null,
     memberName: row.member_id
       ? members.get(row.member_id) ?? "Unknown member"

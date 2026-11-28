@@ -1,7 +1,15 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {loadTypeScript}=require('./helpers/load-typescript.cjs');
-const {readAllPages}=loadTypeScript('lib/supabase/read-all-pages.ts',{'server-only':{}});
+const {readAllPages,readIdBatches}=loadTypeScript('lib/supabase/read-all-pages.ts',{'server-only':{}});
+test('related primary-key lookups split large lists and never lose identities to API caps',async()=>{
+  const ids=Array.from({length:1307},(_,i)=>`member-${i}`),batches=[];
+  const result=await readIdBatches([...ids,ids[0]],async batch=>{batches.push(batch);return{data:batch.map(id=>({id})),error:null};});
+  assert.equal(result.error,null);assert.deepEqual(Array.from(result.data,row=>row.id),ids);
+  assert.equal(batches.length,14);assert(batches.every(batch=>batch.length<=100));
+  const failure=await readIdBatches(ids,async()=>({data:null,error:{message:'lookup failed'}}));
+  assert.equal(failure.data,null);assert.equal(failure.error.message,'lookup failed');
+});
 test('parallel pagination preserves every row in order and bounds in-flight requests',async()=>{
   const source=Array.from({length:4823},(_,id)=>id);
   let active=0,maximum=0;
