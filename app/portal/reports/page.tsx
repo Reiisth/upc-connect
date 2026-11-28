@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
 import { analyticsToday, validAnalyticsDate, resolveAnalyticsDateRange } from "@/lib/analytics/date-range";
-import { getAnalyticsBranchOptions, getAnalyticsOverview, getMemberStatusHistory, getMostAttendedService, getDepartmentMemberCounts } from "@/lib/analytics/server";
+import { getAnalyticsBranchOptions, getAnalyticsOverviewPair, getMemberStatusHistory, getMostAttendedService, getDepartmentMemberCounts } from "@/lib/analytics/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMigrationAnalytics, type MigrationAnalytics } from "@/lib/member-migrations/server";
 import type { AnalyticsOverview, MemberStatusHistory, MostAttendedService, DepartmentMemberCount } from "@/lib/analytics/types";
@@ -56,11 +56,10 @@ async function CachedReportsContent({ searchParams }: { searchParams: ReportSear
     const duration = Date.parse(`${range.to}T00:00:00Z`) - start + 86400000;
     const from = new Date(start - duration).toISOString().slice(0, 10);
     const to = new Date(start - 86400000).toISOString().slice(0, 10);
-    const [currentResult, previousResult, typesResult, migrationResult, statusResult, previousStatusResult, mostAttendedResult, departmentsResult] = await Promise.allSettled([
-      getAnalyticsOverview(parsed.request),
-      validAnalyticsDate(from) && validAnalyticsDate(to)
-        ? getAnalyticsOverview({ ...parsed.request, range: { preset: "custom", from, to } })
-        : Promise.resolve(null),
+    const comparison = getAnalyticsOverviewPair(parsed.request, validAnalyticsDate(from) && validAnalyticsDate(to)
+      ? { ...parsed.request, range: { preset: "custom", from, to } } : null);
+    const [comparisonResult, typesResult, migrationResult, statusResult, previousStatusResult, mostAttendedResult, departmentsResult] = await Promise.allSettled([
+      comparison,
       createAdminClient().from("service_types").select("key,name"),
       getMigrationAnalytics({ ...parsed.request, range: { preset: "custom", from: range.from, to: range.to } }),
       getMemberStatusHistory(parsed.request),
@@ -68,9 +67,10 @@ async function CachedReportsContent({ searchParams }: { searchParams: ReportSear
       getMostAttendedService(parsed.request),
       getDepartmentMemberCounts(parsed.request),
     ]);
-    if (currentResult.status === "fulfilled") overview = currentResult.value;
+    const [currentResult, previousResult] = comparisonResult.status === "fulfilled" ? comparisonResult.value : [];
+    if (currentResult?.status === "fulfilled") overview = currentResult.value;
     else loadFailed = true;
-    if (previousResult.status === "fulfilled") previous = previousResult.value;
+    if (previousResult?.status === "fulfilled") previous = previousResult.value;
     if (typesResult.status === "fulfilled") serviceTypeNames = Object.fromEntries((typesResult.value.data ?? []).map(row => [row.key, row.name]));
     if (migrationResult.status === "fulfilled") migration = migrationResult.value;
     if (departmentsResult.status === "fulfilled") departmentCounts = departmentsResult.value;

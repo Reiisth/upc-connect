@@ -104,6 +104,7 @@ if(receipt.phase==='core-created') {
   receipt.phase='records-created';save();
 }
 if(receipt.phase==='records-created') {
+  query(ctx,'ANALYZE public.members; ANALYZE public.services; ANALYZE public.attendance_records; ANALYZE public.financial_contributions; ANALYZE public.baptism_records;','refresh-planner-statistics',true);
   // No account gains portal access until the complete dataset exists.
   transact(insert('user_branch_access',receipt.accounts.flatMap(a=>data.branches.map(b=>({user_id:a.id,church_branch_id:b.id}))))+
     insert('user_roles',receipt.accounts.flatMap(a=>[a.role,'member'].map(key=>({user_id:a.id,role_id:roles.find(r=>r.key===key).id}))))+

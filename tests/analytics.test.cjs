@@ -180,6 +180,19 @@ test('all accessible branches keep differing thresholds and never expand to fore
   assert.equal(h.reads.filter((table) => table === 'services').length, 1, 'No per-branch source query loop');
 });
 
+test('dashboard comparison reads current monitoring once even without React request memoization', async () => {
+  const h = serverHarness();
+  const [current, previous] = await h.getAnalyticsOverviewPair(
+    { range: { preset: 'custom', from: '2026-10-01', to: today } },
+    { range: { preset: 'custom', from: '2026-09-01', to: '2026-09-30' } },
+  );
+  assert.equal(current.status, 'fulfilled');
+  assert.equal(previous.status, 'fulfilled');
+  assert.equal(h.reads.filter(table => table === 'services').length, 1);
+  assert.equal(h.calls.filter(call => call.name === 'get_reports_analytics').length, 2);
+  assert.deepEqual(current.value.inactivity, previous.value.inactivity);
+});
+
 test('Reports inactivity and approaching-threshold metrics use registration date, independent of first attendance history', async () => {
   const h = serverHarness({ registrationDate: '2026-10-14T00:00:00Z' });
   const result = await h.getAnalyticsOverview({ branchId: 'a' });

@@ -75,8 +75,8 @@ changed by attendance calculations or follow-up outcomes.
 The loader reads members first, then home-branch completed services and qualifying
 physical participation from the oldest valid registration date. The shared
 participation loader batches authorized home-member IDs (100 per batch), processes
-four batches concurrently, and reads up to four 500-row pages concurrently per
-batch. The maximum is 16 in-flight reads; all history is still loaded in order.
+two batches concurrently, and reads up to four 500-row pages concurrently per
+batch. The maximum is eight in-flight reads; all history is still loaded in order.
 This includes attended foreign Services without loading foreign
 rosters or profiles. Service reads also paginate 500 rows. It does not query per member or truncate old
 post-registration absence history. The calculator groups services by branch/week

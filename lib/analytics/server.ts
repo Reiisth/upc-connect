@@ -47,7 +47,13 @@ export async function getAnalyticsBranchOptions(): Promise<readonly AnalyticsBra
 }
 
 /** No module-specific permission gates: Reports permission and scope are validated by the public entry points. */
-const loadInactivityInputs = cache(async function loadInactivityInputs(admin: ReturnType<typeof createAdminClient>, branches: readonly AnalyticsBranch[], today: string): Promise<MemberInactivitySummary[]> {
+const loadInactivityInputs = cache(async function loadInactivityInputs(actorId: string, branchKey: string, today: string): Promise<MemberInactivitySummary[]> {
+  const context = await getAnalyticsContext();
+  if (context.actorId !== actorId) throw new Error("Reporting account changed.");
+  const selected = new Set(branchKey.split(","));
+  const branches = context.branches.filter(branch => selected.has(branch.id));
+  if (branches.length !== selected.size) throw new Error("Reporting branch access changed.");
+  const { admin } = context;
   const ids = branches.filter((branch) => branch.isActive).map((branch) => branch.id);
   if (!ids.length) return [];
   const members = await allRows((from, to) => admin.from("members").select("id, church_branch_id, created_at")
@@ -73,7 +79,22 @@ const loadInactivityInputs = cache(async function loadInactivityInputs(admin: Re
   });
 });
 
-export async function getAnalyticsOverview(request: AnalyticsRequest = {}): Promise<AnalyticsOverview> {
+type MonitoringReads = Map<string, Promise<MemberInactivitySummary[]>>;
+
+export function getAnalyticsOverview(request: AnalyticsRequest = {}): Promise<AnalyticsOverview> {
+  return loadAnalyticsOverview(request, new Map());
+}
+
+/** A dashboard comparison must not download the same current attendance twice. */
+export function getAnalyticsOverviewPair(current: AnalyticsRequest, previous: AnalyticsRequest | null) {
+  const monitoring: MonitoringReads = new Map();
+  return Promise.allSettled([
+    loadAnalyticsOverview(current, monitoring),
+    previous ? loadAnalyticsOverview(previous, monitoring) : Promise.resolve(null),
+  ]);
+}
+
+async function loadAnalyticsOverview(request: AnalyticsRequest, monitoring: MonitoringReads): Promise<AnalyticsOverview> {
   const context = await getAnalyticsContext();
   const selectedBranch = await getPortalBranchId();
   if (selectedBranch && request.branchId && selectedBranch !== request.branchId) throw new Error("The current branch has changed. Refresh and try again.");
@@ -88,9 +109,16 @@ export async function getAnalyticsOverview(request: AnalyticsRequest = {}): Prom
     const branches = request.branchId ? context.branches.filter((branch) => branch.id === request.branchId) : context.branches;
     if (request.branchId && !branches.length) throw new Error("Reporting branch no longer exists.");
     if (!branches.length) return assembleAnalytics({ aggregates: emptyAnalyticsAggregates(), branches, inactivity: [], range, grouping, asOfDate, inactiveMembers: 0 });
+    const branchKey = branches.map(branch => branch.id).sort().join(",");
+    const monitoringKey = `${context.actorId}:${branchKey}:${asOfDate}`;
+    let monitoringRead = monitoring.get(monitoringKey);
+    if (!monitoringRead) {
+      monitoringRead = loadInactivityInputs(context.actorId, branchKey, asOfDate);
+      monitoring.set(monitoringKey, monitoringRead);
+    }
     const [{ data, error }, inactivity, memberTotal, inactiveTotal] = await Promise.all([
       admin.rpc("get_reports_analytics", { p_branch_ids: branches.map((branch) => branch.id), p_from: range.from, p_to: range.to, p_grouping: grouping, p_as_of: asOfDate }),
-      loadInactivityInputs(admin, branches, asOfDate),
+      monitoringRead,
       admin.from("members").select("id", { count: "exact", head: true })
         .in("church_branch_id", branches.map(branch => branch.id))
         .lte("created_at", `${range.to}T23:59:59.999999+08:00`),
