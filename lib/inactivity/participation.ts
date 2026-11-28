@@ -11,13 +11,17 @@ export async function loadMonitoringParticipation(
     services: { church_branch_id: string; status: string; service_date: string };
   };
   const rows: Row[] = [];
-  for (let offset = 0; offset < memberIds.length; offset += 100) {
-    const page = await readAllPages((start, end) => admin.from("attendance_records")
+  // Bound both dimensions: four authorized member groups, four pages each.
+  // Keep the conservative 500-row page size so API row caps cannot lose history.
+  for (let offset = 0; offset < memberIds.length; offset += 400) {
+    const groups = Array.from({ length: Math.min(4, Math.ceil((memberIds.length - offset) / 100)) }, (_, index) =>
+      memberIds.slice(offset + index * 100, offset + (index + 1) * 100));
+    const pages = await Promise.all(groups.map(ids => readAllPages((start, end) => admin.from("attendance_records")
       .select("id, member_id, service_id, attendance_status, services!inner(church_branch_id, status, service_date)")
-      .in("member_id", memberIds.slice(offset, offset + 100))
+      .in("member_id", ids)
       .eq("services.status", "completed").gte("services.service_date", from).lte("services.service_date", to)
-      .in("attendance_status", ["present", "excused"]).order("id").range(start, end));
-    rows.push(...page as unknown as Row[]);
+      .in("attendance_status", ["present", "excused"]).order("id").range(start, end), 4)));
+    for (const page of pages) rows.push(...page as unknown as Row[]);
   }
   return rows;
 }
