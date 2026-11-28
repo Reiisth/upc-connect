@@ -1,6 +1,6 @@
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { Suspense } from "react";
-import { Building2, Network, CalendarDays, SlidersHorizontal, ShieldCheck } from "lucide-react";
+import { Building2, Network, CalendarDays, SlidersHorizontal, ShieldCheck, FileUp } from "lucide-react";
 
 import { hasPermission } from "@/lib/permissions";
 import { getAdministrationHubPermissions } from "./access";
@@ -39,6 +39,9 @@ async function AdministrationContent() {
       />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {hasPermission(permissions, "administration.import_data") && <ClickableCard href="/portal/administration/imports">
+          <div className="flex items-start gap-4"><div className="rounded-xl bg-[#EEF3FB] p-3 text-[#203264]"><FileUp className="h-5 w-5" /></div><div><h2 className="font-semibold text-[#203264]">Historical Imports</h2><p className="mt-1 text-sm text-slate-500">Preview and import members, services, attendance, baptisms, and contributions from Excel or CSV.</p></div></div>
+        </ClickableCard>}
         {canViewBranches && (
           <ClickableCard href="/portal/administration/branches">
             <div className="flex items-start gap-4">

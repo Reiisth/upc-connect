@@ -13,6 +13,7 @@ export const PERMISSION_KEYS = [
   "accounts.restore",
   "accounts.update_display_name",
   "accounts.view",
+  "administration.import_data",
   "administration.view",
   "attendance.correct",
   "attendance.record",

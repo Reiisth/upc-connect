@@ -18,6 +18,7 @@ export async function getAdministrationHubPermissions() {
   const permissions = await getCurrentUserPermissions(user.id);
   const canReachHub = hasAnyPermission(permissions, [
     "administration.view",
+    "administration.import_data",
     "branches.view",
     "roles.view",
     "departments.view",
