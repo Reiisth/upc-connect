@@ -30,10 +30,14 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
       try{
         const result=await selectPortalBranch(value);
         if(result.error){setError(result.error);return;}
-        startTransition(() => {
-          router.replace(portalBranchSwitchUrl(window.location.href),{scroll:false});
-          router.refresh();
-        });
+        // The cookie-setting Server Action already returns the updated page.
+        // Navigate again only when legacy branch/pagination parameters need
+        // removing; refreshing here would run the dashboard a second time.
+        const current = new URL(window.location.href);
+        const next = portalBranchSwitchUrl(current.href);
+        if (next !== current.pathname + current.search) {
+          startTransition(() => router.replace(next,{scroll:false}));
+        }
       }catch{setError("Unable to change branch. Try again.");}
     });
   }

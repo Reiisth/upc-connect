@@ -61,11 +61,23 @@ test('responsive shell exposes page, account and accessible collapse controls an
  assert.ok(findElement(tree,e=>e.props['aria-label']==='Account menu for Ana Cruz'));
  findElement(tree,e=>e.props['aria-label']==='Collapse sidebar').props.onClick();
  tree=h.render(props);assert.ok(findElement(tree,e=>e.props['aria-label']==='Expand sidebar'));
- // Successful switching clears old branch/page URLs and refreshes the server context.
+ // The cookie action updates context; only obsolete URL filters need navigation.
  findElement(tree,e=>e.props['aria-label']==='Current branch throughout the portal').props.onChange({target:{value:'b'}});
  await h.settle();assert.equal(calls[0],'b');
- assert.equal(calls[1][0],'/portal/reports?range=last_7_days');assert.equal(calls[2],'refresh');
+ assert.equal(calls[1][0],'/portal/reports?range=last_7_days');assert.equal(calls.length,2);
  tree=h.render(props);assert.equal(findElement(tree,e=>e.props.role==='alert'),undefined);
+});
+
+test('a clean branch-switch URL relies on the cookie action without duplicate dashboard requests',async()=>{
+ const calls=[];
+ const h=clientHooks('app/portal/PortalFrame.tsx',{
+  '@/components/portal-branch-context':{PortalBranchContext:React.createContext({})},
+  'next/navigation':{usePathname:()=>'/portal/reports',useRouter:()=>({replace:()=>calls.push('navigate'),refresh:()=>calls.push('refresh')})},
+  './actions':{selectPortalBranch:async value=>{calls.push(value);return {error:null};},logoutPortal:async()=>{}},
+ },'default',{window:{location:{href:'http://test/portal/reports?range=last_30_days'}}});
+ const tree=h.render({userId:'user',identity:{displayName:'Ana',roles:[]},branches,branchId:null,children:'Page data'});
+ findElement(tree,e=>e.props['aria-label']==='Current branch throughout the portal').props.onChange({target:{value:'b'}});
+ await h.settle();assert.deepEqual(calls,['b']);
 });
 
 test('switching branches displays a loading notice and blocks stale content until completion',async()=>{
