@@ -169,12 +169,14 @@ export function formatContributionAmount(
   return formatContributionCents(contributionAmountToCents(value));
 }
 
+const contributionCurrency = new Intl.NumberFormat("en-PH", {
+  style: "currency",
+  currency: "PHP",
+  minimumFractionDigits: 2,
+});
+
 export function formatContributionCents(cents: number) {
-  return new Intl.NumberFormat("en-PH", {
-    style: "currency",
-    currency: "PHP",
-    minimumFractionDigits: 2,
-  }).format(cents / 100);
+  return contributionCurrency.format(cents / 100);
 }
 
 export function getContributionSummary(

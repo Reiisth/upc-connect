@@ -5,7 +5,6 @@ import { TableSortMenu } from "@/components/ui/table-sort-menu";
 import { memberNameSortKey } from "@/lib/member-name";
 import type { ReactNode } from "react";
 import { BranchCard } from "@/components/ui/branch-card";
-import { compareTableValues } from "@/lib/table-values";
 import { TableFilters } from "@/components/ui/table-filters";
 
 import { usePortalBranch } from "@/components/portal-branch-context";
@@ -17,17 +16,17 @@ import { Pagination } from "@/components/ui/pagination";
 import { SearchInput, TableToolbar } from "@/components/ui/table-toolbar";
 
 import Link from "@/components/ui/intent-link";
-import { filteredModuleSummary } from "@/lib/filtered-module-summary";
-import ModuleMiniDashboard, { type ModuleSummary } from "@/components/module-summary";
+import ModuleMiniDashboard from "@/components/module-summary";
 
 import {
   ExternalLink,
   Pencil,
   SearchX,
 } from "lucide-react";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 
-import { refreshContributionSummary } from "./dashboard-actions";
+import { refreshContributionList } from "./list-actions";
+import { contributionListKey, normalizeContributionListQuery, CONTRIBUTION_PAGE_SIZE, CONTRIBUTION_SORT_COLUMNS, type ContributionListPage } from "./list-query";
 import { resolveAnalyticsDateRange, validAnalyticsDate } from "@/lib/analytics/date-range";
 import { FormField } from "@/components/ui/form-field";
 import { Button } from "@/components/ui/button";
@@ -59,8 +58,7 @@ import {
 } from "./types";
 
 type ContributionsTableProps = {
-  dashboard?: ModuleSummary;
-  records: ContributionRecord[];
+  initialPage: ContributionListPage;
   branches: ContributionBranch[];
   canUpdate: boolean;
 };
@@ -75,94 +73,73 @@ const contributionTypeVariants: Record<
 };
 
 export default function ContributionsTable({
-  dashboard,
-  records,
+  initialPage,
   branches,
   canUpdate,
   actions,
   introduction,
 }: ContributionsTableProps & { actions?: ReactNode; introduction?: ReactNode }) {
-  const [page,setPage]=useListState("page", 1);
+  const dashboard = initialPage.summary;
+  const [page, setPage] = useListState("page", 1);
   const [sortBy] = useListState("sortBy", "newest");
   const [search, setSearch] = useListState("search", "");
   const branchFilter = usePortalBranch().branchId ?? "all";
   const [typeFilter, setTypeFilter] = useListState("typeFilter", "all");
   const [paymentFilter, setPaymentFilter] = useListState("paymentFilter", "all");
-  const [dateFrom, setDateFrom] = useListState("dateFrom", dashboard?.from??"");
-  const [dateTo, setDateTo] = useListState("dateTo", dashboard?.to??"");
-  const [range,setRange]=useListState("range", {from:dashboard?.from??"",to:dashboard?.to??""});
-  const [summary,setSummary]=useState(dashboard);
-  const [rangeError,setRangeError]=useState("");
-  const [pending,startTransition]=useTransition();
-  const [preset,setPreset]=useListState("preset", "recent");
+  const [dateFrom, setDateFrom] = useListState("dateFrom", dashboard.from);
+  const [dateTo, setDateTo] = useListState("dateTo", dashboard.to);
+  const [range, setRange] = useListState("range", {from: dashboard.from, to: dashboard.to});
+  const [rangeError, setRangeError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [preset, setPreset] = useListState("preset", "recent");
+  const [loaded, setLoaded] = useState(initialPage);
+  const columnLabels = ["Date","Contributor","Type","Branch","Service","Payment Method","Amount","Recorded By","Actions"];
+  const tableSort = useTableSort(columnLabels, () => setPage(1));
+  const sort = tableSort.sort ? `${CONTRIBUTION_SORT_COLUMNS[tableSort.sort.column]}_${tableSort.sort.direction}` : sortBy;
+  let query = initialPage.query;
+  let invalidQuery = false;
+  try {
+    query = normalizeContributionListQuery({page, search, typeFilter, paymentFilter, from: range.from, to: range.to, sort});
+  } catch { invalidQuery = true; }
+  const requestKey = contributionListKey(query, branchFilter);
+  const initialKey = contributionListKey(initialPage.query, initialPage.branchId);
+  const current = requestKey === initialKey ? initialPage : loaded;
+  const matchesRequest = !invalidQuery && requestKey === contributionListKey(current.query, current.branchId);
+  const pending = !invalidQuery && !matchesRequest && !loadError;
+  // Debounce typing, restore URL controls after hydration, and ignore superseded requests.
   useEffect(() => {
-    if (!dashboard || !validAnalyticsDate(range.from) || !validAnalyticsDate(range.to) || range.from > range.to || (summary?.from === range.from && summary?.to === range.to)) return;
+    if (invalidQuery || requestKey === initialKey) return;
     let cancelled = false;
-    refreshContributionSummary(range.from, range.to).then(next => {
-      if (!cancelled) { setSummary(next); setRangeError(""); }
-    }).catch(() => { if (!cancelled) setRangeError("Unable to restore date-range analytics. Apply the range to try again."); });
-    return () => { cancelled = true; };
-  }, [dashboard, range.from, range.to, summary?.from, summary?.to]);
-  function applyRange(event:React.FormEvent<HTMLFormElement>){
-    event.preventDefault();setRangeError("");
-    if(!validAnalyticsDate(dateFrom)||!validAnalyticsDate(dateTo)||dateFrom>dateTo){setRangeError("Choose a valid start and end date, with From on or before To.");return;}
-    startTransition(async()=>{try{
-      const next=await refreshContributionSummary(dateFrom,dateTo);
-      setSummary(next);setRange({from:dateFrom,to:dateTo});setPage(1);
-    }catch{setRangeError("Unable to apply date range. Try again.");}});
+    setLoadError("");
+    const timer = setTimeout(() => {
+      refreshContributionList(query).then(next => {
+        if (!cancelled) setLoaded(next);
+      }).catch(() => { if (!cancelled) setLoadError("Unable to update contributions. Try again."); });
+    }, 200);
+    return () => { cancelled = true; clearTimeout(timer); };
+  // query's contents are fully represented by requestKey.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestKey, initialKey, initialPage, invalidQuery, retry]);
+  const records = current.records;
+  const summary = current.summary;
+  const currentPage = current.page;
+  const pageSize = CONTRIBUTION_PAGE_SIZE;
+  function applyRange(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!validAnalyticsDate(dateFrom) || !validAnalyticsDate(dateTo) || dateFrom > dateTo) {
+      setRangeError("Choose a valid start and end date, with From on or before To."); return;
+    }
+    setRangeError(""); setLoadError(""); setRange({from: dateFrom, to: dateTo}); setPage(1);
   }
   function choosePreset(value:string){
     setPreset(value);setRangeError("");
     const today=dashboard?.to??new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Manila"});
     if(value==="recent"){setDateFrom(dashboard?.from??`${today.slice(0,7)}-01`);setDateTo(today);}
     else if(value==="month"){setDateFrom(`${today.slice(0,7)}-01`);setDateTo(today);}
-    else if(value==="all"){const dates=records.map(record=>record.contributionDate).sort(),last=dates[dates.length-1]??today;setDateFrom(dates[0]??today);setDateTo(last>today?last:today);}
+    else if(value==="all"){const bounds=current.dateBounds;setDateFrom(bounds.from??today);setDateTo(bounds.to&&bounds.to>today?bounds.to:today);}
     else if(value!=="custom"){const next=resolveAnalyticsDateRange({preset:value as "last_30_days"|"year_to_date"},today);setDateFrom(next.from);setDateTo(next.to);}
   }
-
-  const contextRecords = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
-    return records.filter(record => {
-        const name = contributorName(record);
-        const matchesSearch =
-          !normalizedSearch ||
-          name.toLowerCase().includes(normalizedSearch);
-        const matchesBranch =
-          branchFilter === "all" ||
-          record.churchBranchId === branchFilter;
-        const matchesType =
-          typeFilter === "all" ||
-          record.contributionType === typeFilter;
-        const matchesPayment =
-          paymentFilter === "all" ||
-          record.paymentMethod === paymentFilter;
-
-      return matchesSearch && matchesBranch && matchesType && matchesPayment;
-    });
-  }, [records, search, branchFilter, typeFilter, paymentFilter]);
-  const filteredSummary = useMemo(() => summary && summary.from === range.from && summary.to === range.to ? filteredModuleSummary(summary, contextRecords) : undefined, [summary, contextRecords, range.from, range.to]);
-
-  const filteredRecords = useMemo(() => {
-    return [...contextRecords]
-      .filter((record) => {
-        const matchesDateFrom =
-          !range.from || record.contributionDate >= range.from;
-        const matchesDateTo =
-          !range.to || record.contributionDate <= range.to;
-
-        return matchesDateFrom && matchesDateTo;
-      })
-      .sort((a, b) => {
-        if (sortBy === "name_asc" || sortBy === "name_desc") return (sortBy === "name_desc" ? -1 : 1) * contributorName(a).localeCompare(contributorName(b)) || a.id.localeCompare(b.id);
-        if (sortBy === "amount_asc" || sortBy === "amount_desc") return (sortBy === "amount_desc" ? -1 : 1) * compareTableValues(String(a.amount), String(b.amount)) || compareContributions(a, b) || a.id.localeCompare(b.id);
-        return (sortBy === "oldest" ? -1 : 1) * compareContributions(a, b) || a.id.localeCompare(b.id);
-      });
-  }, [contextRecords, range, sortBy]);
-
-  const pageSize=10;
-  const totalPages=Math.max(1,Math.ceil(filteredRecords.length/pageSize));
-  const currentPage=Math.min(page,totalPages);
-  const pageRecords=filteredRecords;
 
   const hasFilters =
     search.trim() !== "" ||
@@ -180,8 +157,6 @@ export default function ContributionsTable({
     setPaymentFilter("all");
   }
 
-  const columnLabels = ["Date","Contributor","Type","Branch","Service","Payment Method","Amount","Recorded By","Actions"];
-  const tableSort = useTableSort(columnLabels, () => setPage(1));
   return (
     <div className="space-y-4">
       <BranchCard range={{...range,controls:(<form onSubmit={applyRange} noValidate aria-label="Contribution date range">
@@ -196,11 +171,11 @@ export default function ContributionsTable({
           {rangeError&&<FeedbackMessage className="mt-2">{rangeError}</FeedbackMessage>}
         </fieldset>
       </form>)}} />
-      <ListLoadingBoundary busy={pending || Boolean(summary && !filteredSummary && !rangeError)} title="Updating contributions...">
+      <ListLoadingBoundary busy={pending} title="Updating contributions...">
       {introduction}
 
-      {summary && !filteredSummary && !rangeError && <p role="status" className="text-sm text-slate-500">Restoring date-range analytics...</p>}
-      {filteredSummary && <ModuleMiniDashboard data={filteredSummary} branchId="all" branchName={branchFilter === "all" ? "All accessible branches" : branches.find(b => b.id === branchFilter)?.name ?? "Selected branch"} />}
+      {(loadError || invalidQuery) && <FeedbackMessage>{invalidQuery ? "Choose valid contribution filters and dates." : loadError}{!invalidQuery && <Button type="button" variant="outline" onClick={() => {setLoadError("");setRetry(value => value + 1);}}>Retry</Button>}</FeedbackMessage>}
+      {matchesRequest && <ModuleMiniDashboard data={summary} branchId="all" branchName={branchFilter === "all" ? "All accessible branches" : branches.find(b => b.id === branchFilter)?.name ?? "Selected branch"} />}
       <TableToolbar actions={actions}>
         <SearchInput
             value={search}
@@ -220,7 +195,7 @@ export default function ContributionsTable({
 {hasClearableFilters && <ClearFiltersButton onClick={clearFilters} />}
 </TableToolbar>
 
-      {records.length === 0 ? (
+      {current.dateBounds.from === null ? (
         <EmptyState
           icon={<SearchX className="h-5 w-5" />}
           title={hasFilters ? "No matching contributions" : "No contributions found"}
@@ -231,7 +206,7 @@ export default function ContributionsTable({
           }
         />
       ) : (
-        <Table  pagination={{page:currentPage,pageSize}}  stickyColumn={1} mobileCards className="min-w-[1280px]" sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
+        <Table serverSorted  stickyColumn={1} mobileCards className="min-w-[1280px]" sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
           <TableHeader>
             <TableRow>
               <TableHead>Date</TableHead>
@@ -247,9 +222,9 @@ export default function ContributionsTable({
           </TableHeader>
 
           <TableBody>
-            {filteredRecords.length === 0 ? (
+            {records.length === 0 ? (
               <TableRow><TableCell colSpan={9}><p role="status" className="py-3 text-center text-sm text-slate-500">No contributions match the current filters.</p></TableCell></TableRow>
-            ) : pageRecords.map((record) => (
+            ) : records.map((record) => (
               <TableRow key={record.id} mobile={{title:contributorName(record),avatarName:record.contributorType === "member" ? contributorName(record) : undefined,subtitle:`${record.branch?.name ?? "Unknown branch"} | ${formatContributionDate(record.contributionDate)}`,href:record.memberId ? `/portal/contributions/member/${record.memberId}?returnTo=/portal/contributions` : undefined,linkLabel:"View History",details:record.notes ? <p className="break-words text-xs text-slate-600">{record.notes}</p> : null}}>
                 <TableCell data-sort-value={record.contributionDate ?? ""} data-label="Date" className="whitespace-nowrap">
                   {formatContributionDate(record.contributionDate)}
@@ -340,18 +315,9 @@ export default function ContributionsTable({
           </TableBody>
         </Table>
       )}
-      {filteredRecords.length>0&&<Pagination label="Contributions pagination" page={currentPage} pageSize={10} total={filteredRecords.length} noun="contributions" onPageChange={setPage} />}
+      {current.total>0&&<Pagination label="Contributions pagination" page={currentPage} pageSize={pageSize} total={current.total} noun="contributions" onPageChange={setPage} />}
     </ListLoadingBoundary>
     </div>
-  );
-}
-
-function compareContributions(
-  first: ContributionRecord,
-  second: ContributionRecord,
-) {
-  return second.contributionDate.localeCompare(
-    first.contributionDate,
   );
 }
 
@@ -359,17 +325,14 @@ export function formatAmount(value: string | number) {
   return formatContributionAmount(value);
 }
 
+const contributionDate = new Intl.DateTimeFormat("en-PH", {
+  month: "short", day: "numeric", year: "numeric",
+});
+
 function formatContributionDate(value: string) {
   const [year, month, day] = value.split("-").map(Number);
 
   if (!year || !month || !day) return "—";
 
-  return new Date(year, month - 1, day).toLocaleDateString(
-    "en-PH",
-    {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    },
-  );
+  return contributionDate.format(new Date(year, month - 1, day));
 }

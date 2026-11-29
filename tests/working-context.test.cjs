@@ -74,7 +74,7 @@ test('member and migration histories retain filtered list sources across paginat
 
 test('restored analytics ranges reload their summary and never show figures from the default period',async()=>{
   const {findElement}=require('./helpers/client-hooks.cjs');
-  for(const [module,component,refresh] of [['contributions','ContributionsTable','refreshContributionSummary'],['baptisms','BaptismsTable','refreshBaptismSummary']]){
+  for(const [module,component,refresh] of [['baptisms','BaptismsTable','refreshBaptismSummary']]){
     const range={from:'2026-10-01',to:'2026-10-31',...(module==='baptisms'?{includeUndated:false}:{})};
     const r=runtime(`https://portal.test/portal/${module}?view.range=${encodeURIComponent(JSON.stringify(range))}`);
     let resolveSummary;const calls=[];
@@ -101,4 +101,21 @@ test('setting an unchanged list control avoids URL writes and link refresh notif
  state[1](1);assert.equal(writes,0);assert.equal(notifications,0);
  state[1](2);assert.equal(writes,1);assert.equal(notifications,1);
  state[1](2);assert.equal(writes,1);assert.equal(notifications,1);
+});
+
+test('restored contribution ranges fetch a bounded page, hiding the previous summary until it arrives',async()=>{
+ const {findElement}=require('./helpers/client-hooks.cjs');
+ const range={from:'2026-10-01',to:'2026-10-31'};
+ const r=runtime(`https://portal.test/portal/contributions?view.range=${encodeURIComponent(JSON.stringify(range))}`);
+ let resolvePage;const calls=[];
+ const Component=loadTypeScript('app/portal/contributions/ContributionsTable.tsx',{react:r.react,'./list-actions':{refreshContributionList:query=>{calls.push(query);return new Promise(resolve=>{resolvePage=resolve;});}}},r.globals).default;
+ const initialPage=require('./helpers/contribution-page.cjs').contributionPage();
+ const render=()=>r.render(()=>Component({initialPage,branches:[],canUpdate:false}));
+ render();r.flush();let tree=render();r.flush();
+ assert.equal(findElement(tree,e=>e.type.name==='ModuleMiniDashboard'),undefined);
+ assert.equal(findElement(tree,e=>e.type.name==='ListLoadingBoundary').props.busy,true);
+ await new Promise(resolve=>setTimeout(resolve,230));
+ assert.equal(calls.length,1);assert.equal(calls[0].from,range.from);assert.equal(calls[0].to,range.to);
+ resolvePage({...initialPage,query:calls[0],summary:{...initialPage.summary,...range}});await Promise.resolve();
+ tree=render();assert.equal(findElement(tree,e=>e.type.name==='ModuleMiniDashboard').props.data.from,range.from);
 });

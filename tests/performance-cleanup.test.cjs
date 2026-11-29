@@ -113,7 +113,9 @@ function permissionHarness({ activeAccount = { user: { id: 'user-a' } }, userRol
     'server-only': {},
     react: { cache },
     'next/navigation': { redirect: (path) => { throw new Error(`redirect:${path}`); } },
-    '@/lib/auth': { getActiveAccount: async () => activeAccount, getCurrentUser: async () => activeAccount?.user ?? null, requireActiveAccount: async () => activeAccount },
+    '@/lib/auth': { getActiveAccount: async () => activeAccount, getCurrentUser: async () => activeAccount?.user ?? null, requireActiveAccount: async () => activeAccount,
+      getCurrentUserRoleLinks: async userId => {reads.push('user_roles');return userRoles.filter(link=>link.user_id===userId&&link.roles.is_active).map(link=>({roleId:link.role_id}));},
+    },
     '@/lib/permissions': {
       PERMISSION_KEYS: ['members.view', 'reports.view'],
       isPermissionKey: (key) => ['members.view', 'reports.view'].includes(key),
@@ -161,7 +163,9 @@ test('permission resolution reuses same-user results and keeps users isolated', 
   const permissionsModule = loadTypeScript('lib/permissions-server.ts', {
     'server-only': {}, react: { cache },
     'next/navigation': { redirect: (path) => { throw new Error(`redirect:${path}`); } },
-    '@/lib/auth': { getActiveAccount: async () => activeAccount },
+    '@/lib/auth': { getActiveAccount: async () => activeAccount,
+      getCurrentUserRoleLinks: async userId => {reads.push('user_roles');return roleLinks.filter(link=>link.user_id===userId&&link.roles.is_active).map(link=>({roleId:link.role_id}));},
+    },
     '@/lib/permissions': {
       PERMISSION_KEYS: ['members.view', 'reports.view'],
       isPermissionKey: (key) => ['members.view', 'reports.view'].includes(key),

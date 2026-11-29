@@ -32,9 +32,8 @@ async function PortalShell({
 }) {
   const { user } = await requireActiveAccount();
 
-  const permissions = await getCurrentUserPermissions(user.id);
   const metadataName = user.user_metadata?.display_name ?? user.user_metadata?.full_name;
-  const [identity, branchContext] = await Promise.all([getPortalUserContext(
+  const [permissions, identity, branchContext] = await Promise.all([getCurrentUserPermissions(user.id), getPortalUserContext(
     user.id,
     typeof metadataName === "string" && metadataName.trim()
       ? metadataName.trim()

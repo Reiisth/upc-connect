@@ -20,6 +20,7 @@ import ServiceLifecycleActions from "./ServiceLifecycleActions";
 import ServiceStatusIcon from "./ServiceStatusIcon";
 
 import { serviceTimestamp } from "@/lib/manila-time";
+import { formatServiceDate, formatStartTime } from "@/lib/service-formatting";
 
 import { CalendarDays, CheckCircle2, Clock3, ExternalLink, SearchX } from "lucide-react";
 import { useMemo } from "react";
@@ -252,39 +253,6 @@ function compareServices(
 
 function getServiceTimestamp(service: ServiceRecord) {
   return serviceTimestamp(service.serviceDate, service.startTime);
-}
-
-function formatServiceDate(value: string) {
-  const [year, month, day] = value.split("-").map(Number);
-
-  if (!year || !month || !day) return "—";
-
-  return new Date(year, month - 1, day).toLocaleDateString(
-    "en-PH",
-    {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    },
-  );
-}
-
-function formatStartTime(value: string | null) {
-  if (!value) return "—";
-
-  const [hour, minute] = value.split(":").map(Number);
-
-  if (!Number.isFinite(hour) || !Number.isFinite(minute)) {
-    return value;
-  }
-
-  return new Date(2000, 0, 1, hour, minute).toLocaleTimeString(
-    "en-PH",
-    {
-      hour: "numeric",
-      minute: "2-digit",
-    },
-  );
 }
 
 function ServiceSummaryCard({

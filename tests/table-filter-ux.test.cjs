@@ -81,12 +81,12 @@ test('Phase 2F tables retain headers when their nonempty source dataset filters 
     ['app/portal/attendance/AttendanceServicesTable.tsx', 'services', 2, 'filteredServices'],
     ['app/portal/attendance/AttendanceView.tsx', 'rows', 6, 'filteredRows'],
     ['app/portal/follow-ups/FollowUpsTable.tsx', 'rows', 7, 'filtered'],
-    ['app/portal/contributions/ContributionsTable.tsx', 'records', 9, 'filteredRecords'],
+    ['app/portal/contributions/ContributionsTable.tsx', 'current.dateBounds.from', 9, 'records'],
     ['app/portal/baptisms/BaptismsTable.tsx', 'records', 7, 'filteredRecords'],
   ];
   for (const [file, dataset, columns, filtered] of cases) {
     const text = source(file);
-    assert.ok(text.includes(`${dataset}.length === 0`) || text.includes(`!${dataset}.length`) || text.includes(`!${dataset}.some(service => service.status === group)`), `${file} must branch on its source dataset`);
+    assert.ok(text.includes(`${dataset}.length === 0`) || text.includes(`${dataset} === null`) || text.includes(`!${dataset}.length`) || text.includes(`!${dataset}.some(service => service.status === group)`), `${file} must branch on its source dataset`);
     assert.ok(text.includes(`${filtered}.length === 0`) || text.includes(`!${filtered}.length`) || text.includes(`${filtered}.filter(service => service.status === group).length === 0`), `${file} must render the filtered empty row`);
     assert.ok(text.includes(`colSpan={${columns}}`), `${file} must span its table columns`);
   }

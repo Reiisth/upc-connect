@@ -1,7 +1,5 @@
-import { selectPortalBranches } from "@/lib/portal-branch-server";
-import { cacheLife, cacheTag } from "next/cache";
+import { getPortalBranchId, selectPortalBranches } from "@/lib/portal-branch-server";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
-import { loadModuleSummary } from "@/lib/module-summary";
 import Link from "@/components/ui/intent-link";
 import { Suspense } from "react";
 import { HandCoins, Plus } from "lucide-react";
@@ -18,7 +16,8 @@ import {
   requireContributionsPermission,
 } from "./access";
 import { hasPermission } from "@/lib/permissions";
-import { loadContributionRecords } from "./data";
+import { loadContributionListPage } from "./list-data";
+import { defaultContributionListQuery } from "./list-query";
 import ContributionsTable from "./ContributionsTable";
 
 export default function ContributionsPage() {
@@ -30,18 +29,13 @@ export default function ContributionsPage() {
 }
 
 async function ContributionsContent() {
-  "use cache: private";
-  cacheLife({ stale: 30 });
-  cacheTag("portal:contributions");
   const access = await requireContributionsPermission(
     "contributions.view",
   );
   const admin = createAdminClient();
   const branches = await selectPortalBranches(await getHistoricalRecordBranches(access, admin));
-  const [records, dashboard] = await Promise.all([
-    loadContributionRecords(admin, branches),
-    loadModuleSummary(admin, "contributions", branches.map(branch => branch.id)),
-  ]);
+  const initialPage = branches.length ? await loadContributionListPage(admin, access, branches,
+    defaultContributionListQuery(), (await getPortalBranchId()) ?? "all") : null;
   const canCreate = hasPermission(
     access.permissions,
     "contributions.create",
@@ -58,7 +52,7 @@ async function ContributionsContent() {
 
       />
 
-      {branches.length === 0 ? (
+      {!initialPage ? (
         <EmptyState
           icon={<HandCoins className="h-5 w-5" />}
           title="No branch access"
@@ -73,8 +67,7 @@ async function ContributionsContent() {
               </Link>
             </Button>
           ) : undefined}
-          dashboard={dashboard}
-          records={records}
+          initialPage={initialPage}
           branches={branches}
           canUpdate={canUpdate}
         />

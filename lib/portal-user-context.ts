@@ -1,7 +1,8 @@
 import "server-only";
 
 import { cache } from "react";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { getActiveAccount, getCurrentUserRoleLinks } from "@/lib/auth";
+import { getPortalBranchContext } from "@/lib/portal-branch-server";
 
 export type PortalUserContext = {
   displayName: string;
@@ -14,40 +15,24 @@ const loadPortalUserContext = cache(async (
   userId: string,
   fallbackName: string,
 ): Promise<PortalUserContext> => {
-  const admin = createAdminClient();
-  const [{ data: profile, error: profileError }, { data: roleLinks, error: roleError }] = await Promise.all([
-    admin.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
-    admin.from("user_roles").select("roles!inner(key, display_name, is_active)").eq("user_id", userId),
-  ]);
-  if (profileError || roleError) throw new Error("Unable to load account context.");
+  const account = await getActiveAccount();
+  if (!account || account.user.id !== userId) throw new Error("Unable to load account context.");
+  const roleLinks = await getCurrentUserRoleLinks(userId);
 
   const roleMap = new Map<string, string>();
-  for (const link of roleLinks ?? []) {
-    const relation = link.roles;
-    const role = Array.isArray(relation) ? relation[0] : relation;
-    if (!role?.is_active || !role.key) continue;
-    roleMap.set(role.key, role.display_name?.trim() || formatRole(role.key));
+  for (const role of roleLinks) {
+    roleMap.set(role.key, role.displayName?.trim() || formatRole(role.key));
   }
   const roles = [...roleMap].map(([key, displayName]) => ({ key, displayName }));
   const hasAllBranches = roles.some((role) => role.key === "system_admin");
 
-  let branches: string[] = [];
-  if (!hasAllBranches) {
-    const { data, error } = await admin
-      .from("user_branch_access")
-      .select("church_branch:church_branches!inner(name, is_active)")
-      .eq("user_id", userId)
-      .eq("church_branch.is_active", true);
-    if (error) throw new Error("Unable to load branch access.");
-    branches = [...new Set((data ?? []).flatMap((assignment) => {
-      const relation = assignment.church_branch;
-      const branch = Array.isArray(relation) ? relation[0] : relation;
-      return branch?.is_active && branch.name ? [branch.name] : [];
-    }))].sort((a, b) => a.localeCompare(b));
-  }
+  // The shell already resolves this request-local scope for its branch picker.
+  // Reuse it instead of fetching the same assignments again for identity text.
+  const branches = hasAllBranches ? [] : [...new Set((await getPortalBranchContext()).branches
+    .filter(branch => branch.isActive).map(branch => branch.name))].sort((a,b) => a.localeCompare(b));
 
   return {
-    displayName: profile?.display_name?.trim() || fallbackName,
+    displayName: account.profile.display_name?.trim() || fallbackName,
     roles,
     branches,
     hasAllBranches,

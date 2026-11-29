@@ -28,7 +28,7 @@ export const getActiveAccount = cache(async function getActiveAccount() {
 
   const { data: profile, error } = await createAdminClient()
     .from("profiles")
-    .select("id, archived_at")
+    .select("id, archived_at, display_name")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -43,42 +43,39 @@ export async function requireActiveAccount() {
   return account;
 }
 
-export async function getCurrentUserRoles(userId?: string) {
+type ActiveAccountRole = {
+  roleId: string;
+  key: string;
+  name: string | null;
+  displayName: string | null;
+};
+
+// Permissions, branch scope and portal identity share role metadata within one
+// request. The exported entry validates the active actor before cache reuse.
+const loadActiveAccountRoles = cache(async (userId: string): Promise<ActiveAccountRole[]> => {
+  const { data, error } = await createAdminClient()
+    .from("user_roles")
+    .select("role_id, roles!inner(key, name, display_name, is_active)")
+    .eq("user_id", userId);
+  if (error) throw new Error("Unable to verify account roles.");
+  return (data ?? []).flatMap(link => {
+    const role = Array.isArray(link.roles) ? link.roles[0] : link.roles;
+    return role?.is_active === true && role.key && link.role_id
+      ? [{ roleId: link.role_id as string, key: role.key as string,
+          name: role.name as string | null, displayName: role.display_name as string | null }]
+      : [];
+  });
+});
+
+export async function getCurrentUserRoleLinks(userId?: string): Promise<ActiveAccountRole[]> {
   const account = await getActiveAccount();
   if (!account || (userId && userId !== account.user.id)) return [];
-  const targetUserId = account.user.id;
+  return loadActiveAccountRoles(account.user.id);
+}
 
-  const supabase = await createClient();
-
-  const { data, error } = await supabase
-    .from("user_roles")
-    .select(`
-      roles (
-        name,
-        is_active
-      )
-    `)
-    .eq("user_id", targetUserId);
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return (
-    data
-      ?.map((item) => {
-        const roles = item.roles as
-          | { name: string; is_active: boolean }
-          | { name: string; is_active: boolean }[]
-          | null;
-
-        if (!roles) return null;
-
-        const role = Array.isArray(roles) ? roles[0] : roles;
-        return role?.is_active === true ? role.name : null;
-      })
-      .filter((role): role is string => Boolean(role)) ?? []
-  );
+export async function getCurrentUserRoles(userId?: string) {
+  return (await getCurrentUserRoleLinks(userId))
+    .map(role => role.name).filter((name): name is string => Boolean(name));
 }
 
 export async function requireStaff() {

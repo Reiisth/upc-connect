@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 
 import { createClient } from "@/lib/supabase/server";
+import { getActiveAccount, getCurrentUserRoleLinks } from "@/lib/auth";
 
 export type BranchScope = {
   branchIds: string[];
@@ -19,29 +20,10 @@ export type BranchScope = {
 export const getUserBranchScope = cache(async function getUserBranchScope(
   userId: string,
 ): Promise<BranchScope> {
+  const account = await getActiveAccount();
+  if (!account || account.user.id !== userId) return { branchIds: [], isSystemAdmin: false };
   const supabase = await createClient();
-
-  const { data: roleLinks, error: roleError } = await supabase
-    .from("user_roles")
-    .select(`
-      roles!inner (
-        key,
-        is_active
-      )
-    `)
-    .eq("user_id", userId);
-
-  if (roleError) {
-    throw new Error(roleError.message);
-  }
-
-  const isSystemAdmin = (roleLinks ?? []).some((link) => {
-    const role = Array.isArray(link.roles)
-      ? link.roles[0] ?? null
-      : link.roles;
-
-    return role?.is_active === true && role.key === "system_admin";
-  });
+  const isSystemAdmin = (await getCurrentUserRoleLinks(userId)).some(role => role.key === "system_admin");
 
   if (isSystemAdmin) {
     const { data: branches, error: branchError } = await supabase

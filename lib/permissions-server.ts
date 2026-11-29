@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 
-import { getActiveAccount, getCurrentUser, requireActiveAccount } from "@/lib/auth";
+import { getActiveAccount, getCurrentUser, getCurrentUserRoleLinks, requireActiveAccount } from "@/lib/auth";
 import {
   hasPermission,
   isPermissionKey,
@@ -13,14 +13,6 @@ import {
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type RelatedRecord<T> = T | T[] | null | undefined;
-
-type UserRoleRow = {
-  role_id: string | null;
-  roles: RelatedRecord<{
-    key: string | null;
-    is_active: boolean | null;
-  }>;
-};
 
 type RolePermissionRow = {
   role_id: string | null;
@@ -51,27 +43,7 @@ const loadPermissionsForUser = cache(async function loadPermissionsForUser(
   // the admin helper after the caller has authenticated the current user.
   const supabase = createAdminClient();
 
-  const { data: roleLinks, error: roleLinksError } = await supabase
-    .from("user_roles")
-    .select(`
-      role_id,
-      roles!inner (
-        key,
-        is_active
-      )
-    `)
-    .eq("user_id", userId);
-
-  if (roleLinksError) {
-    throw permissionLoadError(roleLinksError);
-  }
-
-  const activeRoleIds = (roleLinks as UserRoleRow[] | null ?? [])
-    .filter((link) => {
-      const role = firstRelatedRecord(link.roles);
-      return Boolean(role?.is_active && link.role_id);
-    })
-    .map((link) => link.role_id as string);
+  const activeRoleIds = (await getCurrentUserRoleLinks(userId)).map(role => role.roleId);
 
   if (activeRoleIds.length === 0) {
     return [];

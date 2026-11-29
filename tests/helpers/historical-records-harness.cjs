@@ -90,6 +90,13 @@ exports.historicalHarness = function historicalHarness(options = {}) {
     '@/lib/supabase/server': { createClient: async () => admin },
   };
   const load = (file) => loadTypeScript(file, stubs);
+  admin.rpc = async (name, args) => {
+    if (name !== 'get_contribution_list_page') return {data:{totals:[],trend:[],breakdown:[]},error:null};
+    const records = await load('app/portal/contributions/data.ts').loadContributionRecords(admin,
+      db.church_branches.filter(branch => args.p_branch_ids.includes(branch.id)).map(branch => ({id:branch.id,name:branch.name,code:branch.code,isActive:branch.is_active})));
+    const summary = {module:'contributions',from:args.p_from,to:args.p_to,totals:[],trend:[],breakdown:[]};
+    return {data:require('./contribution-page.cjs').contributionPage(records,summary),error:null};
+  };
   const form = (values) => { const data = new FormData(); for (const [key, value] of Object.entries(values)) data.set(key, value ?? ''); return data; };
   const contributionForm = (overrides = {}) => form({ contributor_type: (overrides.member_id === '' || overrides.member_id === null) ? 'anonymous' : 'member', visitor_name: '', church_branch_id: 'a', member_id: 'historical', service_id: 'service', contribution_type: 'tithe', amount: '123.45', contribution_date: '2026-10-21', payment_method: 'gcash', notes: 'Corrected', ...overrides });
   const baptismForm = (overrides = {}) => form({ church_branch_id: 'a', member_id: 'historical', baptism_type: 'water', baptism_date: '2026-10-21', officiated_by: 'Corrected Pastor', location: 'River', notes: 'Corrected', ...overrides });

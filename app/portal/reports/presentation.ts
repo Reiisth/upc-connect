@@ -1,13 +1,16 @@
 import { validAnalyticsDate } from "@/lib/analytics/date-range";
 
+const reportDate = new Intl.DateTimeFormat("en-PH", {month:"short",day:"numeric",year:"numeric",timeZone:"Asia/Manila"});
+const reportNumbers = [0,1,2].map(maximumFractionDigits => new Intl.NumberFormat("en-PH", {maximumFractionDigits}));
+
 export function formatReportNumber(value: number | null, maximumFractionDigits = 2): string {
-  return value === null || !Number.isFinite(value) ? "Unavailable" : value.toLocaleString("en-PH", { maximumFractionDigits });
+  return value === null || !Number.isFinite(value) ? "Unavailable" : (reportNumbers[maximumFractionDigits] ?? new Intl.NumberFormat("en-PH", { maximumFractionDigits })).format(value);
 }
 export function formatReportPercent(value: number | null): string {
   return value === null || !Number.isFinite(value) ? "Unavailable" : `${formatReportNumber(value, 1)}%`;
 }
 export function formatReportDate(value: string): string {
-  return validAnalyticsDate(value) ? new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "Asia/Manila" })
+  return validAnalyticsDate(value) ? reportDate
     .format(new Date(`${value}T00:00:00+08:00`)) : "Unavailable";
 }
 

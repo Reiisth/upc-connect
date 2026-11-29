@@ -5,8 +5,9 @@ const {loadTypeScript}=require('./helpers/load-typescript.cjs');
 const {clientHooks,findElement}=require('./helpers/client-hooks.cjs');
 
 test('mobile records retain one semantic table, all labels, filters and authorized actions',()=>{
-  const h=clientHooks('app/portal/contributions/ContributionsTable.tsx',{'./dashboard-actions':{}});
+  const h=clientHooks('app/portal/contributions/ContributionsTable.tsx',{'./list-actions':{}});
   const props={records:[{id:'record-1',contributorType:'member',memberName:'Ana With A Very Long Name',memberId:'member-1',churchBranchId:'north',contributionType:'tithe',paymentMethod:'cash',amount:'123.45',contributionDate:'2026-11-03',branch:{name:'North'}}],branches:[],canUpdate:true};
+  props.initialPage=require('./helpers/contribution-page.cjs').contributionPage(props.records);delete props.records;
   const tree=h.render(props),table=findElement(tree,e=>e.type.displayName==='Table');
   assert.equal(table.props.mobileCards,true);
   const row=findElement(tree,e=>e.type.displayName==='TableBody').props.children[0];

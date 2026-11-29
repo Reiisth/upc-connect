@@ -81,7 +81,7 @@ function aiServerHarness({ permissions = ['reports.view'], scopeIds = [id(1), id
   const admin = {
     from: (table) => { assert.ok(Object.hasOwn(db, table), `Unexpected raw source read: ${table}`); return new Query(table); },
     rpc: async (name, args) => {
-      if (name === 'get_report_monitoring') { calls.monitoring.push(args); return { data: [], error: rpcFailure ? {message:'PRIVATE_ANALYTICS_ERROR'} : null }; }
+      if (name === 'get_report_monitoring_totals') { calls.monitoring.push(args); return { data: [], error: rpcFailure ? {message:'PRIVATE_ANALYTICS_ERROR'} : null }; }
       calls.rpc.push({ name, args }); return { data: aggregates, error: rpcFailure ? { message: 'PRIVATE_ANALYTICS_ERROR' } : null };
     },
   };

@@ -48,19 +48,16 @@ test('member status distinguishes unknown values and feedback announces error/su
   assert.match(renderToStaticMarkup(React.createElement(FeedbackMessage,{variant:'success'},'Saved')),/role="status"/);
 });
 
-test('Contributions cards, chart and comparisons follow combined filters across all pages', () => {
-  const h=clientHooks('app/portal/contributions/ContributionsTable.tsx',{'./dashboard-actions':{}});
-  const records=Array.from({length:24},(_,i)=>({id:String(i),contributorType:'member',memberName:i<22?'Ana':'Ben',memberId:String(i),churchBranchId:i%2?'b':'a',contributionType:i%2?'other':'tithe',paymentMethod:'cash',amount:'0.10',contributionDate:i<20?'2026-11-05':'2026-10-05'}));
-  const props={records,branches:[],canUpdate:false,dashboard:{module:'contributions',from:'2026-11-01',to:'2026-11-30',totals:[],trend:[],breakdown:[],comparison:{from:'2026-10-01',to:'2026-10-31',totals:[]}}};
-  const render=()=>h.render(props);
-  const summary=tree=>findElement(tree,e=>e.type.name==='ModuleMiniDashboard').props.data;
-  let tree=render();assert.equal(summary(tree).totals[0].count,20);assert.equal(summary(tree).totals[0].amount,'2.00');
-  findElement(tree,e=>e.props['aria-label']==='Search contributions by contributor name').props.onChange({target:{value:'Ana'}});
-  tree=render();findElement(tree,e=>e.props.label==='Contribution Type').props.onChange('tithe');
-  tree=render();assert.equal(summary(tree).totals[0].count,10);assert.equal(summary(tree).totals[0].amount,'1.00');assert.equal(summary(tree).comparison.totals[0].amount,'0.10');
-  assert.equal(summary(tree).trend[0].value,'1.00');
-  findElement(tree,e=>e.props['aria-label']==='Search contributions by contributor name').props.onChange({target:{value:'Missing'}});
-  assert.equal(summary(render()).totals[0].count,0);
+test('Contributions render the complete server summary alongside a bounded page', () => {
+  const h=clientHooks('app/portal/contributions/ContributionsTable.tsx',{'./list-actions':{}});
+  const records=Array.from({length:10},(_,i)=>({id:String(i),contributorType:'member',memberName:'Ana',memberId:String(i),churchBranchId:'a',contributionType:'tithe',paymentMethod:'cash',amount:'0.10',contributionDate:'2026-11-05'}));
+  const summary={module:'contributions',from:'2026-11-01',to:'2026-11-30',totals:[{branchId:null,count:24,amount:'2.40',average:'0.10'}],trend:[],breakdown:[]};
+  const initialPage={...require('./helpers/contribution-page.cjs').contributionPage(records,summary),total:24};
+  const tree=h.render({initialPage,branches:[],canUpdate:false});
+  assert.equal(findElement(tree,e=>e.type.name==='ModuleMiniDashboard').props.data.totals[0].count,24);
+  assert.equal(findElement(tree,e=>e.type.displayName==='TableBody').props.children.length,10);
+  assert.equal(findElement(tree,e=>e.props.label==='Contributions pagination').props.total,24);
+  assert.equal(findElement(tree,e=>e.type.displayName==='Table').props.serverSorted,true);
 });
 
 test('Baptism cards follow type/search and keep undated records separate from dated metrics', () => {

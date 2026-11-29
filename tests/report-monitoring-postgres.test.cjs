@@ -1,6 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {spawnSync}=require('node:child_process'),{randomUUID}=require('node:crypto'),{readFileSync,readdirSync}=require('node:fs');
 const {calculateWeeklyInactivity,manilaDateFromTimestamp}=require('../lib/inactivity/calculate.ts');
+const {summarizeInactivity}=require('./helpers/load-typescript.cjs').loadTypeScript('lib/analytics/assemble.ts');
 test('database monitoring matches the existing calculator for edge cases and four years of attendance', {skip:!process.env.UPC_AUTHZ_TEST_PG_PORT},async()=>{
  const database='upc_monitor_'+randomUUID().replaceAll('-','');
  function sql(source,db=database,fail=false){const r=spawnSync('psql',['-X','-w','-qAt','-h','127.0.0.1','-p',process.env.UPC_AUTHZ_TEST_PG_PORT,'-U','postgres','-d',db,'-v','ON_ERROR_STOP=1'],{input:source,encoding:'utf8',maxBuffer:8*1024*1024});if(r.error)throw r.error;if(fail){assert.notEqual(r.status,0);return r.stderr;}assert.equal(r.status,0,r.stderr);return r.stdout.trim();}
@@ -25,12 +26,23 @@ test('database monitoring matches the existing calculator for edge cases and fou
    assert.equal(actual.length,expected.length);
    assert(actual.find(m=>m.memberId===neverAttended).consecutiveAbsentWeeks>8,'Absence history must never be truncated to the recent-rate window');
    for(let i=0;i<actual.length;i++){if(expected[i].recentAttendanceRate!==null){assert(Math.abs(actual[i].recentAttendanceRate-expected[i].recentAttendanceRate)<1e-10);actual[i].recentAttendanceRate=expected[i].recentAttendanceRate;}assert.deepEqual(actual[i],expected[i]);}
-   console.log(JSON.stringify({members:actual.length,attendance:d.attendance.length,milliseconds:Math.round(performance.now()-started)}));
+   const oldMilliseconds=Math.round(performance.now()-started),totalsStarted=performance.now();
+   const totals=JSON.parse(sql(`SET ROLE service_role; SELECT get_report_monitoring_totals('${actor}',${array(ids)},'${d.anchor}');`));
+   const totalsBytes=Buffer.byteLength(JSON.stringify(totals));
+   for(const group of [null,...ids]){
+    const reference=JSON.parse(JSON.stringify(summarizeInactivity(group===null?expected:expected.filter(m=>m.branchId===group))));
+    const result=totals.find(t=>t.branchId===group);assert(result);delete result.branchId;
+    for(const field of ['needsFollowUpPercent','averageConsecutiveAbsentWeeks'])if(reference[field]!==null){assert(Math.abs(result[field]-reference[field])<1e-10);result[field]=reference[field];}
+    assert.deepEqual(result,reference);
+   }
+   console.log(JSON.stringify({members:actual.length,attendance:d.attendance.length,oldMilliseconds,totalsMilliseconds:Math.round(performance.now()-totalsStarted),oldBytes:Buffer.byteLength(JSON.stringify(actual)),totalsBytes}));
   }
   for(const r of ['anon','authenticated'])assert.match(sql(`SET ROLE ${r}; SELECT get_report_monitoring('${actor}',${array(d.branches.map(b=>b.id))},'${d.anchor}');`,database,true),/permission denied/);
+  for(const r of ['anon','authenticated'])assert.match(sql(`SET ROLE ${r}; SELECT get_report_monitoring_totals('${actor}',${array(d.branches.map(b=>b.id))},'${d.anchor}');`,database,true),/permission denied/);
   sql(`UPDATE church_branches SET is_active=false WHERE id='${d.branches[1].id}';`);
   assert.deepEqual(JSON.parse(sql(`SET ROLE service_role; SELECT get_report_monitoring('${actor}',${array([d.branches[1].id])},'${d.anchor}');`)),[]);
   assert.match(sql(`SET ROLE service_role; SELECT get_report_monitoring('${other}',${array([d.branches[0].id])},'${d.anchor}');`,database,true),/outside your access/);
+  assert.match(sql(`SET ROLE service_role; SELECT get_report_monitoring_totals('${other}',${array([d.branches[0].id])},'${d.anchor}');`,database,true),/outside your access/);
   sql(`DELETE FROM user_branch_access WHERE user_id='${actor}' AND church_branch_id='${d.branches[1].id}';`);
   assert.match(sql(`SET ROLE service_role; SELECT get_report_monitoring('${actor}',${array(d.branches.map(b=>b.id))},'${d.anchor}');`,database,true),/outside your access/);
   sql(`UPDATE profiles SET archived_at=now() WHERE id='${actor}';`);

@@ -1,5 +1,5 @@
 import type { MemberInactivitySummary } from "../inactivity/calculate";
-import type { AnalyticsAggregates, AnalyticsBranch, AnalyticsDateRange, AnalyticsGrouping, AnalyticsMetrics, AnalyticsOverview, InactivityMetrics } from "./types";
+import type { AnalyticsAggregates, AnalyticsBranch, AnalyticsDateRange, AnalyticsGrouping, AnalyticsMetrics, AnalyticsOverview, InactivityMetrics, InactivityTotals } from "./types";
 
 export function summarizeInactivity(rows: readonly MemberInactivitySummary[]): InactivityMetrics {
   const calculable = rows.filter((row) => row.calculationStatus === "evaluated");
@@ -22,7 +22,8 @@ export function emptyAnalyticsAggregates(): AnalyticsAggregates {
 
 /** Assemble already aggregated database results and existing inactivity results; no source-data recalculation. */
 export function assembleAnalytics(input: {
-  aggregates: AnalyticsAggregates; branches: readonly AnalyticsBranch[]; inactivity: readonly MemberInactivitySummary[];
+  aggregates: AnalyticsAggregates; branches: readonly AnalyticsBranch[]; inactivity?: readonly MemberInactivitySummary[];
+  inactivityTotals?: readonly InactivityTotals[];
   range: AnalyticsDateRange; grouping: AnalyticsGrouping; asOfDate: string;
   membersAtEndDate?: number;
   inactiveMembers?: number;
@@ -45,7 +46,9 @@ export function assembleAnalytics(input: {
       },
       attendance: { ...attendance, byServiceType: group(data.attendanceByType, id), trend: group(data.attendanceTrend, id), weekly,
         eligibleCompletedServiceWeeks: weekly.filter((week) => week.isFinished && !week.isPartialRange).length },
-      inactivity: summarizeInactivity(id === null ? input.inactivity : input.inactivity.filter((row) => row.branchId === id)),
+      inactivity: input.inactivityTotals
+        ? group(input.inactivityTotals,id)[0] ?? summarizeInactivity([])
+        : summarizeInactivity(id === null ? input.inactivity ?? [] : (input.inactivity ?? []).filter((row) => row.branchId === id)),
       followUps: { ...group(data.followUps, id)[0] ?? { total: 0, uniqueMembers: 0 },
         ...group(data.followUpLatest, id)[0] ?? { latestMembers: 0, latestNeedsFollowUpMembers: 0, overdueLatestNextFollowUps: 0 },
         byMethod: group(data.followUpByMethod, id), byOutcome: group(data.followUpByOutcome, id),

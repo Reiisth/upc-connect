@@ -1,64 +1,20 @@
-# Cookie-authenticated k6 tests
+# Isolated authenticated load validation
 
-The endpoint is disabled by default. It uses the existing Supabase SSR server
-client and its Next.js cookie adapter; it returns only `{ success: true }`.
-The exact endpoint is exempted from the proxy login redirect so its own gates can
-run. Portal authentication, RBAC, active-account checks and RLS remain unchanged.
-Only POST is implemented (GET returns 405). Disabled POST requests return 404.
-No shared request-rate limiter exists; no new dependency was added.
+Use a disposable local application and local Supabase backend. The scripts reject non-loopback targets (Docker host.docker.internal is accepted) and require the login response's isolated backend marker. A local app pointing at production cannot pass. Never seed or reset production or ordinary development data for these tests.
 
-## Temporary configuration
+The login route is disabled by default. On the isolated app only, set ENABLE_LOAD_TEST_AUTH=true, LOAD_TEST_ISOLATED=true, LOAD_TEST_SECRET to a random server-only secret, and LOAD_TEST_EMAILS to comma-separated exact dedicated account emails. The legacy LOAD_TEST_EMAIL single-account option remains supported. The isolated marker requires an explicitly marked loopback Supabase URL. Never enable these flags on production. Protected pages/actions still enforce authentication, RBAC, branch scope and RLS.
 
-Provision a dedicated active account with the minimum scoped read permissions for
-members, attendance and reports (`members.view`, `attendance.view`, `reports.view`).
-Do not use a system administrator. Supply its password to k6 at runtime.
-
-In the target server/Vercel environment temporarily set:
-
-```dotenv
-ENABLE_LOAD_TEST_AUTH=true
-LOAD_TEST_SECRET=<random high-entropy server-only secret>
-LOAD_TEST_EMAIL=<exact dedicated account email>
-```
-
-Redeploy if needed. Never prefix these with NEXT_PUBLIC_, commit real values,
-or log credentials/cookies. After testing set ENABLE_LOAD_TEST_AUTH=false (or
-remove these variables), redeploy, and confirm POST returns 404 again.
-
-## Run manually (PowerShell)
-
-Set these environment variables in the shell using your secret manager or local
-untracked environment: BASE_URL, LOAD_TEST_SECRET, TEST_EMAIL, TEST_PASSWORD.
-BASE_URL defaults to https://www.upc-connect.org. TEST_EMAIL must exactly match
-the server's LOAD_TEST_EMAIL. Use the canonical URL to avoid hostname redirects.
+Each VU signs in once with an independent persistent SSR cookie jar. Provision several scoped readers and ushers, rather than sharing a system administrator. Fixtures contain accounts [{kind,email,password,branchIds}] and secret. Writes also require memberIds, branch-keyed writeServices and the deployed build's recordQrAttendance Server Action ID. Generate fresh ongoing Services per write run to keep member/service pairs unique. Keep fixtures and passwords outside Git.
 
 ```powershell
-k6 run tests/load/authenticated.js
-k6 run -e LOAD_PROFILE=5 tests/load/authenticated.js
+k6 run -e BASE_URL=http://127.0.0.1:3340 -e FIXTURE_FILE=<private-file> -e LOAD_PROFILE=smoke tests/load/authenticated.js
+k6 run -e BASE_URL=http://127.0.0.1:3340 -e FIXTURE_FILE=<private-file> -e LOAD_PROFILE=read-10 -e TEST_DURATION=30s tests/load/authenticated.js
 ```
 
-The first command is 1 VU / 1 iteration. The second is 5 VUs / 30 seconds.
-Only after reviewing results, manually select LOAD_PROFILE=10 (1 minute),
-25 (2 minutes), or 50 (2 minutes). No load test runs automatically.
+Progressive gates: smoke, read-10, read-20, read-50, read-100; write-smoke, write-10, write-20, write-50; mixed-100-20, mixed-100-50; then sustained (five minutes by default). Review latency, failures, correctness, database integrity and host pressure after each gate. Stop escalation on failure. Do not claim unexecuted tiers as verified.
 
-Each VU logs in separately and retains its own cookie jar across iterations.
-Requests use no bearer tokens, redirects are disabled, and read-only page visits
-include 1–2 seconds of thinking time. Failures log only page labels and statuses.
-The summary includes request count, error rate, median (p50), p90, p95, p99, and
-page-tagged duration submetrics. Failed checks also fail the run.
+Readers rotate evenly through Dashboard, Members, Services, Attendance and the session endpoint. Checks require protected content and reject streamed Next.js errors, login and access-denied pages. /portal may use Next's streamed same-origin workspace redirect. Writers invoke the existing QR Server Action and require a newly recorded outcome, not a duplicate or generic HTTP 200. No test-only write endpoint exists. Thinking time defaults to 1-1.5 seconds.
 
-**Portal entry behavior:** /portal is intentionally a redirecting workspace
-selector, not a dashboard returning 200. The test accepts only an explicit
-same-origin redirect to reports, members or attendance, then requires 200 from
-that destination. Members, attendance and reports each require 200; login or
-access-denied redirects fail validation. This preserves the existing app flow.
+JSON summaries include p50, p90, p95, p99, throughput, semantic checks, authentication failures and read/dashboard/write budgets. Verify actual database writes, duplicate pairs, unauthorized branches and invalid records independently after writes. HTTP latency does not establish browser readiness, INP or field Core Web Vitals. Local Docker results do not establish production capacity.
 
-## Deployment verification
-
-Before increasing load, use the 1-VU command to confirm the real response sets
-SSR cookies and the same jar reaches protected pages. Also verify missing/false
-flag (404), absent/wrong secret (404), wrong email/password (401), GET (405),
-normal browser /login sign-in, and a fresh unauthenticated /portal request
-redirecting to /login. Do not print response bodies, cookie values or secrets.
-Unit tests exercise server gates with a stubbed auth boundary; they do not prove
-real hosted Supabase cookie issuance or deployed authorization.
+Stop the isolated app or remove its flags after testing; disabled POST must return 404. Do not log response bodies, cookies, credentials or tokens.

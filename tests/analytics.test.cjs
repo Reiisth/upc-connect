@@ -113,15 +113,16 @@ function serverHarness({ permissions = ['reports.view'], branchIds = ['a', 'b'],
   const admin = {
     from: (table) => { assert.ok(Object.hasOwn(tables, table), `Analytics must not fetch ${table} raw`); return new Query(table); },
     rpc: async (name, args) => {
-      if (name === 'get_report_monitoring') {
+      if (name === 'get_report_monitoring_totals') {
         monitoringCalls.push(args);
         const active = tables.church_branches.filter(b => b.is_active && args.p_branch_ids.includes(b.id));
-        return { data: calculateWeeklyInactivity({
+        const summaries = calculateWeeklyInactivity({
           members: tables.members.filter(m => !m.is_archived && active.some(b => b.id === m.church_branch_id)).map(m => ({id:m.id,branchId:m.church_branch_id,registrationDate:m.created_at ? require('../lib/inactivity/calculate.ts').manilaDateFromTimestamp(m.created_at) : null})),
           services: tables.services.map(s => ({id:s.id,branchId:s.church_branch_id,serviceDate:s.service_date,status:s.status})),
           attendance: tables.attendance_records.map(a => ({memberId:a.member_id,serviceId:a.service_id,status:a.attendance_status})),
           thresholds: new Map(active.map(b => [b.id,b.inactivity_threshold_weeks])), today:args.p_today,
-        }), error:null };
+        });
+        return {data:[{branchId:null,...summarizeInactivity(summaries)},...active.map(b=>({branchId:b.id,...summarizeInactivity(summaries.filter(s=>s.branchId===b.id))}))],error:null};
       }
       calls.push({ name, args }); return { data: name === "get_member_status_history" ? {trackingStartedAt:"2026-11-18T00:00:00Z",points:[]} : emptyAnalyticsAggregates(), error: rpcError ? { message: 'INTERNAL DATABASE ERROR' } : null };
     },
@@ -209,7 +210,7 @@ test('dashboard comparison reads current monitoring once even without React requ
 test('heavy range aggregations wait for shared monitoring instead of competing with it', async () => {
   const h=serverHarness(),original=h.admin.rpc;
   let release;
-  h.admin.rpc=(name,args)=>name==='get_report_monitoring'
+  h.admin.rpc=(name,args)=>name==='get_report_monitoring_totals'
     ? new Promise(resolve=>{release=()=>original(name,args).then(resolve);})
     : original(name,args);
   const pending=h.getAnalyticsOverviewPair({},{});

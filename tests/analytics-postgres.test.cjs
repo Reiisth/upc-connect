@@ -28,6 +28,13 @@ test('analytics RPC against disposable PostgreSQL', { skip: !enabled }, async (t
   try {
     sql(readFileSync(path.join(__dirname, 'fixtures/analytics.sql'), 'utf8'));
     sql(readFileSync(path.join(__dirname, '../supabase/archive/pre_baseline/20261029090000_add_reports_analytics.sql'), 'utf8'));
+    const baselineCases=[[[a,b],'2026-10-01','2026-10-25','week'],[[a],'2026-10-01','2026-10-25','day'],[[a,b],'2026-10-01','2026-10-25','month'],[[],'2026-10-01','2026-10-25','week'],[[a],'2000-01-01','2000-01-02','month']];
+    const baseline=baselineCases.map(args=>report(...args));
+    sql(readFileSync(path.join(__dirname,'../supabase/migrations/20261129101000_dashboard_attendance_rollups.sql'),'utf8'));
+    const normalize=value=>Array.isArray(value)?value.map(normalize).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([key,value])=>[key,normalize(value)])):value;
+    await t.test('optimized service and physical rollups match previous analytics for scope/date/grouping boundaries',()=>{
+      baselineCases.forEach((args,index)=>assert.deepEqual(normalize(report(...args)),normalize(baseline[index])));
+    });
     await t.test('physical attendance deduplicates member/service, includes Present, excludes excused and unfinished services', () => {
       const data = report();
       assert.deepEqual(overall(data.attendance), { branchId: null, completedServices: 4, physicalCheckIns: 3, uniqueMembers: 2, averagePerService: 0.75 });

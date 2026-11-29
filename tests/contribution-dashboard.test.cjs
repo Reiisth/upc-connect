@@ -50,7 +50,7 @@ test('cards compare total/count/average in selected branch and both charts use a
  const empty=renderToStaticMarkup(React.createElement(Dashboard,{data:{...data,totals:[],comparison:{...data.comparison,totals:[]}},branchId:'all',branchName:'All'}));assert.equal((empty.match(/No previous comparison<\/p>/g)||[]).length,3);
 });
 test('Contributions range has visible fieldset/labels/presets/apply and contributor identities have no dollar icon',()=>{
- const Table=loadTypeScript('app/portal/contributions/ContributionsTable.tsx',{'./dashboard-actions':{}}).default;
- const html=renderToStaticMarkup(React.createElement(Table,{records:[],branches:[],canUpdate:false}));
+ const Table=loadTypeScript('app/portal/contributions/ContributionsTable.tsx',{'./list-actions':{}}).default;
+ const html=renderToStaticMarkup(React.createElement(Table,{initialPage:require('./helpers/contribution-page.cjs').contributionPage(),branches:[],canUpdate:false}));
  assert.match(html,/<h2 id="contribution-range-title"[^>]*>Date range/);assert.match(html,/for="contributions-from"/);assert.match(html,/for="contributions-to"/);assert.match(html,/Apply range/);assert.match(html,/Custom range/);assert.match(html,/Recent 6 months/);assert.doesNotMatch(html,/dollar-sign/i);
 });

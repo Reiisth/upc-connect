@@ -5,11 +5,12 @@ const headers = { "Cache-Control": "private, no-store" };
 
 export async function POST(request: Request) {
   const secret = process.env.LOAD_TEST_SECRET;
-  const email = process.env.LOAD_TEST_EMAIL;
+  const allowedEmails = [process.env.LOAD_TEST_EMAIL ?? "", ...(process.env.LOAD_TEST_EMAILS ?? "").split(",")]
+    .map(email => email.trim()).filter(Boolean);
   const suppliedSecret = request.headers.get("x-load-test-secret");
   if (
     process.env.ENABLE_LOAD_TEST_AUTH !== "true" ||
-    !secret || !email || !suppliedSecret ||
+    !secret || !allowedEmails.length || !suppliedSecret ||
     !timingSafeEqual(
       createHash("sha256").update(secret).digest(),
       createHash("sha256").update(suppliedSecret).digest(),
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
   }
   if (
     !body || typeof body !== "object" ||
-    !("email" in body) || body.email !== email ||
+    !("email" in body) || typeof body.email !== "string" || !allowedEmails.includes(body.email) ||
     !("password" in body) || typeof body.password !== "string" || !body.password
   ) {
     return new Response("Unauthorized", { status: 401, headers });
@@ -34,10 +35,12 @@ export async function POST(request: Request) {
 
   try {
     const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password: body.password });
+    const { error } = await supabase.auth.signInWithPassword({ email: body.email, password: body.password });
     if (error) return new Response("Unauthorized", { status: 401, headers });
     // The shared SSR client's cookie adapter writes through next/headers.
-    return Response.json({ success: true }, { headers });
+    const isolated = process.env.LOAD_TEST_ISOLATED === "true" &&
+      /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\/?$/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+    return Response.json({ success: true, ...(isolated ? { isolated: true } : {}) }, { headers });
   } catch {
     return new Response("Authentication unavailable", { status: 503, headers });
   }

@@ -4,10 +4,9 @@ import { cache } from "react";
 import { requirePermission } from "@/lib/permissions-server";
 import { getUserBranchScope } from "@/lib/branch-access";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { MemberInactivitySummary } from "@/lib/inactivity/calculate";
 import { analyticsToday, resolveAnalyticsDateRange, validateAnalyticsGrouping } from "./date-range";
 import { assembleAnalytics, emptyAnalyticsAggregates } from "./assemble";
-import type { AnalyticsAggregates, AnalyticsBranch, AnalyticsOverview, AnalyticsRequest, MemberStatusHistory, MostAttendedService, DepartmentMemberCount } from "./types";
+import type { AnalyticsAggregates, AnalyticsBranch, AnalyticsOverview, AnalyticsRequest, MemberStatusHistory, MostAttendedService, DepartmentMemberCount, InactivityTotals } from "./types";
 
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 async function allRows<T>(page: (from: number, to: number) => Page<T>): Promise<T[]> {
@@ -46,7 +45,7 @@ export async function getAnalyticsBranchOptions(): Promise<readonly AnalyticsBra
 }
 
 /** No module-specific permission gates: Reports permission and scope are validated by the public entry points. */
-const loadInactivityInputs = cache(async function loadInactivityInputs(actorId: string, branchKey: string, today: string): Promise<MemberInactivitySummary[]> {
+const loadInactivityTotals = cache(async function loadInactivityTotals(actorId: string, branchKey: string, today: string): Promise<InactivityTotals[]> {
   const context = await getAnalyticsContext();
   if (context.actorId !== actorId) throw new Error("Reporting account changed.");
   const selected = new Set(branchKey.split(","));
@@ -55,14 +54,14 @@ const loadInactivityInputs = cache(async function loadInactivityInputs(actorId: 
   const { admin } = context;
   const ids = branches.filter((branch) => branch.isActive).map((branch) => branch.id);
   if (!ids.length) return [];
-  const { data, error } = await admin.rpc("get_report_monitoring", {
+  const { data, error } = await admin.rpc("get_report_monitoring_totals", {
     p_actor_id: actorId, p_branch_ids: ids, p_today: today,
   });
   if (error || !Array.isArray(data)) throw new Error("Attendance monitoring summary is unavailable.");
-  return data as MemberInactivitySummary[];
+  return data as InactivityTotals[];
 });
 
-type MonitoringReads = Map<string, Promise<MemberInactivitySummary[]>>;
+type MonitoringReads = Map<string, Promise<InactivityTotals[]>>;
 
 export function getAnalyticsOverview(request: AnalyticsRequest = {}): Promise<AnalyticsOverview> {
   return loadAnalyticsOverview(request, new Map());
@@ -96,12 +95,12 @@ async function loadAnalyticsOverview(request: AnalyticsRequest, monitoring: Moni
     const monitoringKey = `${context.actorId}:${branchKey}:${asOfDate}`;
     let monitoringRead = monitoring.get(monitoringKey);
     if (!monitoringRead) {
-      monitoringRead = loadInactivityInputs(context.actorId, branchKey, asOfDate);
+      monitoringRead = loadInactivityTotals(context.actorId, branchKey, asOfDate);
       monitoring.set(monitoringKey, monitoringRead);
     }
     // These are the two largest scans. Do not make monitoring compete with
     // current/comparison aggregations for the hosted database's limited CPU.
-    const inactivity = await monitoringRead;
+    const inactivityTotals = await monitoringRead;
     const [{ data, error }, memberTotal, inactiveTotal] = await Promise.all([
       admin.rpc("get_reports_analytics", { p_branch_ids: branches.map((branch) => branch.id), p_from: range.from, p_to: range.to, p_grouping: grouping, p_as_of: asOfDate }),
       admin.from("members").select("id", { count: "exact", head: true })
@@ -116,7 +115,7 @@ async function loadAnalyticsOverview(request: AnalyticsRequest, monitoring: Moni
     if (typeof inactiveTotal.count !== "number" || !Number.isSafeInteger(inactiveTotal.count) || inactiveTotal.count < 0) throw new Error("Inactive membership total is unavailable.");
     if (typeof memberTotal.count !== "number" || !Number.isSafeInteger(memberTotal.count) || memberTotal.count < 0) throw new Error("Membership total is unavailable.");
     if (!data || data.version !== 1) throw new Error("Analytics aggregation migration is unavailable or incompatible.");
-    return assembleAnalytics({ aggregates: data as AnalyticsAggregates, branches, inactivity, range, grouping, asOfDate, membersAtEndDate: memberTotal.count, inactiveMembers: inactiveTotal.count });
+    return assembleAnalytics({ aggregates: data as AnalyticsAggregates, branches, inactivityTotals, range, grouping, asOfDate, membersAtEndDate: memberTotal.count, inactiveMembers: inactiveTotal.count });
   } catch (error) {
     console.error("Analytics load failed", error);
     throw new Error("Unable to load reporting data. Verify the analytics migration is applied and try again.");

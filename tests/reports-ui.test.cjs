@@ -209,7 +209,7 @@ function pageHarness({ permissions = ['reports.view'], scopeIds = [id(1), id(2)]
   }
   const admin = {
     from: (table) => { assert.ok(Object.hasOwn(db, table), `No per-chart source fetch: ${table}`); return new Query(table); },
-    rpc: async (name, args) => { calls.rpc.push({ name, args }); return { data: emptyAnalyticsAggregates(), error: rpcFailure ? { message: 'PRIVATE_RPC_ERROR' } : null }; },
+    rpc: async (name, args) => { calls.rpc.push({ name, args }); return { data: name === 'get_report_monitoring_totals' ? [] : emptyAnalyticsAggregates(), error: rpcFailure ? { message: 'PRIVATE_RPC_ERROR' } : null }; },
   };
   const api = loadTypeScript('lib/analytics/server.ts', {
     'server-only': {},
@@ -260,8 +260,9 @@ test('reports.view is required and a custom Reports-only account can use the act
   assert.ok(html.includes('Dashboard'));
   assert.ok(html.includes('AI Decision Support') && html.includes('Generate AI Insights'));
   assert.ok(custom.calls.permission.every((key) => key === 'reports.view'));
-  assert.equal(custom.calls.rpc.length, 2, 'One current aggregation and one previous-period aggregation supply all cards');
-  const [current, previous] = custom.calls.rpc.map(call => call.args);
+  assert.equal(custom.calls.rpc.filter(call=>call.name==='get_report_monitoring_totals').length,1,'Current monitoring is shared by the comparison pair');
+  assert.equal(custom.calls.rpc.filter(call=>call.name==='get_reports_analytics').length, 2, 'One current aggregation and one previous-period aggregation supply all cards');
+  const [current, previous] = custom.calls.rpc.filter(call=>call.name==='get_reports_analytics').map(call => call.args);
   const time = date => Date.parse(`${date}T00:00:00Z`);
   assert.equal(time(current.p_from) - time(previous.p_to), 86400000);
   assert.equal(time(current.p_to) - time(current.p_from), time(previous.p_to) - time(previous.p_from));
@@ -306,12 +307,13 @@ test('selected and all-branch requests use only scope IDs; system administrator 
   const h = pageHarness({selectedBranch:id(1)});
   const html = await h.html({ branch: id(1), range: 'last_7_days', grouping: 'day' });
   assert.deepEqual(Array.from(h.calls.rpc[0].args.p_branch_ids), [id(1)]);
-  assert.equal(h.calls.rpc[0].args.p_from, '2026-10-23');
-  assert.equal(h.calls.rpc[0].args.p_grouping, 'day');
+  const rangeCall=h.calls.rpc.find(call=>call.name==='get_reports_analytics');
+  assert.equal(rangeCall.args.p_from, '2026-10-23');
+  assert.equal(rangeCall.args.p_grouping, 'day');
   assert.equal(h.calls.insightFilters.branchId, id(1));
   assert.equal(h.calls.insightFilters.range.preset, 'custom', 'Generation freezes the dates actually shown by Reports');
-  assert.equal(h.calls.insightFilters.range.from, h.calls.rpc[0].args.p_from);
-  assert.equal(h.calls.insightFilters.range.to, h.calls.rpc[0].args.p_to);
+  assert.equal(h.calls.insightFilters.range.from, rangeCall.args.p_from);
+  assert.equal(h.calls.insightFilters.range.to, rangeCall.args.p_to);
   assert.equal(h.calls.insightFilters.grouping, 'day');
   assert.ok(!html.includes('name="branch"'), 'Branch selection belongs to the top bar');
   assert.ok(!html.includes('Branch Comparison'));

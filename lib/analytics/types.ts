@@ -40,6 +40,7 @@ export type InactivityMetrics = {
   monitoredMembers: number; calculableMembers: number; needsFollowUpMembers: number; monitoringMembers: number;
   unknownMembers: number; needsFollowUpPercent: number | null; averageConsecutiveAbsentWeeks: number | null; approachingFollowUpThreshold: number;
 };
+export type InactivityTotals = InactivityMetrics & { branchId: string | null };
 export type FollowUpMetrics = {
   total: number; uniqueMembers: number;
   byMethod: { method: string; count: number }[];

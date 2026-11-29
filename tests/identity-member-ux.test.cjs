@@ -34,6 +34,11 @@ function identityHarness({ systemAdmin = false } = {}) {
   } };
   const api = loadTypeScript('lib/portal-user-context.ts', {
     'server-only': {}, react: { cache: (fn) => fn }, '@/lib/supabase/admin': { createAdminClient: () => admin },
+    '@/lib/auth': {
+      getActiveAccount: async () => ({user:{id:'actor'},profile:rows.profiles[0]}),
+      getCurrentUserRoleLinks: async () => rows.user_roles.filter(link=>link.roles.is_active).map(link=>({key:link.roles.key,displayName:link.roles.display_name})),
+    },
+    '@/lib/portal-branch-server': { getPortalBranchContext: async () => ({branches:rows.user_branch_access.map(link=>({name:link.church_branch.name,isActive:link.church_branch.is_active}))}) },
   });
   return { api, reads };
 }
@@ -45,6 +50,7 @@ test('portal identity shows active display-name roles and only assigned active b
   assert.equal(JSON.stringify(context.roles.map((role) => role.displayName)), JSON.stringify(['Pastor', 'Care Coordinator']));
   assert.equal(JSON.stringify(context.branches), JSON.stringify(['Branch A']));
   assert.equal(context.hasAllBranches, false);
+  assert.equal(h.reads.includes('user_branch_access'),false,'Identity reuses the resolved branch context');
   const Summary = loadTypeScript('app/portal/PortalIdentitySummary.tsx').PortalIdentitySummary;
   const html = renderToStaticMarkup(React.createElement(Summary, { context }));
   for (const value of ['Jaspher', 'Pastor', 'Care Coordinator', 'Branch A']) assert.ok(html.includes(value));
