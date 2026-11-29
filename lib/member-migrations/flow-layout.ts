@@ -4,7 +4,7 @@ export type FlowKind = "transfer" | "departure" | "return";
 export type FlowNode = { id: string; label: string; category: "branch" | "church" | "restricted"; color: string };
 export type MigrationFlow = { id: string; source: string; destination: string; count: number; kind: FlowKind; color: string };
 export type MigrationFlowModel = { nodes: FlowNode[]; flows: MigrationFlow[] };
-const colors = ["#61988C", "#A35B38", "#8B5CB5", "#7683AC", "#5D94E8"];
+const colors = ["#9EE493", "#EF798A", "#4B4A67", "#DAF7DC", "#5D94E8"];
 
 export function migrationFlowModel(data: MigrationAnalytics, includeExternal: boolean): MigrationFlowModel {
   const nodes = new Map<string, FlowNode>();
@@ -21,7 +21,7 @@ export function migrationFlowModel(data: MigrationAnalytics, includeExternal: bo
   function add(source: string, destination: string, count: number, kind: FlowKind) {
     if (!Number.isSafeInteger(count) || count <= 0) return;
     const id = JSON.stringify([source, destination, kind]);
-    const color = kind === "departure" ? "#B7791F" : kind === "return" ? "#61988C" : nodes.get(source)!.color;
+    const color = kind === "departure" ? "#FFA69E" : kind === "return" ? "#9EE493" : nodes.get(source)!.color;
     const existing = flows.get(id);
     if (existing) existing.count += count;
     else flows.set(id, { id, source, destination, count, kind, color });

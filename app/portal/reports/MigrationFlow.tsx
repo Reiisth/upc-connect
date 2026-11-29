@@ -25,7 +25,7 @@ export default function MigrationFlow({ data, compact = false, range }: { data: 
   const svg=useRef<SVGSVGElement>(null);
   const closeTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   const [anchor,setAnchor]=useState<ChartTooltipAnchor|null>(null);
-  const flowKinds=[{key:"transfer",label:"Transfers",color:"#5D94E8"},{key:"departure",label:"Departures",color:"#B7791F"},{key:"return",label:"Returns",color:"#61988C"}];
+  const flowKinds=[{key:"transfer",label:"Transfers",color:"#5D94E8"},{key:"departure",label:"Departures",color:"#FFA69E"},{key:"return",label:"Returns",color:"#9EE493"}];
   const [inspected, setInspected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const model = useMemo(() => {const all=migrationFlowModel(data,true);return {...all,flows:all.flows.filter(flow=>visibleKinds.includes(flow.kind)).map(flow=>({...flow,color:flow.kind==="transfer"?"#5D94E8":flow.color}))};},[data,visibleKinds]);

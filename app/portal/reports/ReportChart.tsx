@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { AnimatedDisclosure } from "@/components/ui/animated-disclosure";
 import { ChevronDown } from "lucide-react";
+import { CHART_COLORS as COLORS } from "@/lib/chart-colors";
 import { ChartLegend } from "@/components/ui/chart-legend";
 import { ChartTooltip } from "@/components/ui/chart-tooltip";
 import type { ChartTooltipAnchor } from "@/lib/chart-tooltip-position";
@@ -18,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatReportMoney, formatReportNumber, relativeMoneyCoordinates } from "./presentation";
 
 ChartJS.register(Filler, ArcElement, DoughnutController, BarController, BarElement, CategoryScale, LinearScale, LineController, LineElement, PointElement, Legend, Tooltip);
-const COLORS = ["#5D94E8", "#61988C", "#B7791F", "#8B5CB5"];
+
 export type ReportChartSeries = { label: string; values: (number | string | null)[]; color?: string };
 export type ReportChartProps = {
   headerActions?: ReactNode;
