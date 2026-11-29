@@ -13,7 +13,7 @@ fifty readers exceeded latency budgets despite zero application errors.
 Hundred-reader, required mixed and sustained target workloads have not passed
 their prerequisite gates and are unverified. The user authorized production release on 2026-11-29. All four database
 migrations are applied with counts/reference data preserved; application
-deployment is in progress. See PROGRESS.md for the release ledger.
+revision `5550bf7` is live and verified. See PROGRESS.md for the release ledger.
 
 ## Confirmed findings and changes
 
@@ -218,3 +218,29 @@ fixes, but does not justify claiming the full system capacity target is met.
 Temporary isolated app and its four test containers were stopped after validation;
 fixtures and artifacts were retained. Private test-auth flags were disabled.
 The ordinary development stack was left running.
+
+## Production release verification (2026-11-29)
+
+Application revision `5550bf7` was pushed to GitHub master; Vercel reported
+success and the live application passed real-login and protected-page checks.
+The four SQL migrations were applied atomically with ledger entries, before
+the app release. Operational counts/reference data were preserved and browser
+RPC grants remain closed. Monitoring aggregate totals matched the previous
+calculation on actual production data. Contribution filtering/sorting and its
+bounded page passed in the browser. No browser runtime errors were observed.
+An unauthenticated load-test-login POST returned 404; local test flags/credentials
+were not published as hosting configuration.
+
+Single low-volume RPC observations: old monitoring 5,064 ms / 337,584 B;
+new totals 2,913 ms / 837 B; 30-day analytics 1,274 ms; full-history contribution
+page 2,457 ms / 11,470 B. These overlapped browser verification and are not
+controlled speedup or p95 measurements. In a quiet follow-up browser run,
+login-through-Dashboard took 8,052 ms, Members 1,036 ms, Services 895 ms,
+Contributions 842 ms, and a Dashboard revisit 1,579 ms. The initial login while
+RPC checks ran took 16,442 ms. First-load latency remains an open concern; this
+release does not certify the overall performance targets.
+
+No production domain records were created for testing and no production load
+test was run. Function rollback definitions and detailed deployment receipts
+are retained privately. The application code revision above is followed by a
+separate documentation commit recording verification.

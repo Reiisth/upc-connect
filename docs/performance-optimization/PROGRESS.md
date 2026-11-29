@@ -58,7 +58,7 @@ representative local measurements will be recorded before further major changes.
 
 Implementation and isolated validation are complete for the documented fixes.
 Production release was authorized on 2026-11-29. The four database migrations
-are applied; application deployment is in progress.
+are applied, and application revision `5550bf7` is live and verified.
 
 ## Current measured work (2026-11-29)
 
@@ -159,7 +159,7 @@ fields. Its 18 request/identity/branch tests, TypeScript and lint pass; final
 integrated build and browser recheck pass. Final fifty-reader recheck: 553
 successful operations, zero failures, ordinary p95 2,444 ms (failed), Dashboard
 p95 2,299 ms (passed). Reader capacity escalation remains stopped. Production migrations were released
-on 2026-11-29; application deployment is in progress.
+on 2026-11-29; application revision `5550bf7` is live and verified.
 
 Detailed findings, measurements, load tables, risks and deployment/rollback:
 [REPORT.md](REPORT.md). Remaining required work is reader-capacity diagnosis and
@@ -185,5 +185,27 @@ checks confirm unchanged operational/reference counts and closed browser RPC
 execution grants. Existing production records remain intact.
 
 Pre-push full regression suite: 590 passed, 15 environment-dependent skips,
-zero failures. GitHub production push and Vercel verification are in progress.
+zero failures. GitHub master received `5550bf7`; Vercel reported a successful production
+deployment and live browser/RPC verification passed.
 The higher reader-capacity and field-metric limitations remain unchanged.
+
+Production verification completed on 2026-11-29:
+
+- GitHub application commit: `5550bf7`; Vercel status: success.
+- Real login and Dashboard, Members, Services, Contributions passed; contribution
+  search/sort and bounded ten-record rendering passed with zero runtime errors.
+- New production monitoring totals matched the previous per-member calculation;
+  aggregate reports and contribution paging returned valid results.
+- An unauthenticated POST to the load-test login route returned 404. No temporary
+  local test flags or credentials were pushed to hosting configuration.
+- Quiet follow-up observations: login through Dashboard 8.052 s; Members 1.036 s,
+  Services 0.895 s, Contributions 0.842 s; Dashboard revisit 1.579 s. First login
+  during parallel database verification was 16.442 s. These are single-run
+  observations, not p95/field-capacity proof; first-load latency still needs work.
+- All four migrations and their ledger entries are present. Operational counts
+  and reference rows were unchanged by deployment; rollback definitions and
+  verification receipts are retained privately.
+
+Release documentation is committed separately from the application revision.
+The original capacity/field-metric gaps remain open; no production load or
+synthetic-domain-data test was performed.
