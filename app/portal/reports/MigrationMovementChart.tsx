@@ -12,8 +12,8 @@ import { formatReportDate } from "./presentation";
 const MOVEMENTS = [
   { key: "incoming", label: "Transfers In", color: "#5D94E8" },
   { key: "outgoing", label: "Transfers Out", color: "#94A3B8" },
-  { key: "departures", label: "Departures", color: "#FFA69E" },
-  { key: "returns", label: "Returns", color: "#9EE493" },
+  { key: "departures", label: "Departures", color: "#B96D63" },
+  { key: "returns", label: "Returns", color: "#82B685" },
 ] as const;
 
 export default function MigrationMovementChart({ trend, branches = [], range, grouping = "week" }: {
