@@ -26,6 +26,20 @@ export function createAdminClient() {
   }
 
   return createClient(supabaseUrl, supabaseSecretKey, {
+    global: { fetch: async (input, init) => {
+      const method=(init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+      if (["POST","PATCH","PUT","DELETE"].includes(method)) {
+        // Attribute privileged app writes to the authenticated request actor.
+        // Auth uses the public SSR client, so this does not recurse into admin.
+        const { getCurrentUser } = await import("@/lib/auth");
+        const actor=await getCurrentUser();
+        const headers=new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+        headers.delete("x-upc-actor");
+        if (actor) headers.set("x-upc-actor",actor.id);
+        return fetch(input,{...init,headers});
+      }
+      return fetch(input,init);
+    } },
     auth: {
       autoRefreshToken: false,
       persistSession: false,

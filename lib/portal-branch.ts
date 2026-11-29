@@ -21,6 +21,8 @@ export function portalBranchSwitchUrl(href: string) {
 }
 
 export function portalPageName(pathname: string) {
+  const nested:Record<string,string>={"/portal/administration/imports":"Historical Imports","/portal/administration/exports":"Data Exports","/portal/administration/logs":"System Activity"};
+  if(nested[pathname])return nested[pathname];
   const names: Record<string,string> = {reports:"Dashboard",services:"Services",attendance:"Attendance",members:"Members",inactivity:"Inactivity Monitoring","follow-ups":"Follow-ups",contributions:"Contributions",baptisms:"Baptisms",accounts:"Accounts",administration:"Administration",profile:"My Profiles",account:"My Account"};
   return names[pathname.split("/")[2]] ?? "UPC Connect";
 }

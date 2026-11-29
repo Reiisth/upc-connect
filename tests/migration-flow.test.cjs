@@ -53,7 +53,7 @@ test('branch keyboard selection, toggle, route details and mobile cards share th
   findElement(tree,e=>e.type==='g'&&e.props['aria-label']?.startsWith('From Batangas City')).props.onKeyDown({key:'Enter',preventDefault(){prevented=true;}});
   tree=render();assert.ok(prevented);assert.deepEqual(summary(tree),['7','3','+4']);
   const badge=findElement(tree,e=>e.props.role==='status');assert.match(badge.props.children,/Batangas City/);
-  findElement(tree,e=>String(e.props.id??'').endsWith('-external')).props.onCheckedChange(true);
+  findElement(tree,e=>e.type.name==='ChartLegend').props.onToggle('departure');findElement(tree,e=>e.type.name==='ChartLegend').props.onToggle('return');
   tree=render();assert.deepEqual(summary(tree),['8','5','+3']);
   const html=renderToStaticMarkup(tree);assert.match(html,/Outside the church/);assert.match(html,/Directional migration routes/);assert.match(html,/View routes and exact counts/);
   const path=findElement(tree,e=>e.type==='path'&&e.props['aria-label']?.startsWith('Batangas City → Bauan'));
@@ -69,7 +69,7 @@ test('departures-only and genuinely empty selections keep controls available wit
   const data={...fixture(),flows:[],branches:[{id:'a',name:'Batangas City',incoming:0,outgoing:0,departures:2,returns:0,net:-2}]};
   const h=clientHooks('app/portal/reports/MigrationFlow.tsx');let tree=h.render({data});
   assert.ok(findElement(tree,e=>e.props.title==='No transfers in this selection'));
-  findElement(tree,e=>String(e.props.id??'').endsWith('-external')).props.onCheckedChange(true);
+  findElement(tree,e=>e.type.name==='ChartLegend').props.onToggle('departure');findElement(tree,e=>e.type.name==='ChartLegend').props.onToggle('return');
   tree=h.render({data});assert.ok(findElement(tree,e=>e.type==='path'&&e.props['aria-label']?.includes('2 departures')));
 });
 

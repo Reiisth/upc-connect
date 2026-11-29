@@ -3,12 +3,13 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { initialPortalPrefetch, permitBackgroundPrefetch, portalFreshness, portalBackgroundFreshness } from "@/lib/navigation-performance";
 import { Button } from "@/components/ui/button";
+import { recordPortalPageView } from "./activity-actions";
 
 function pageIsLoading() {
   return [...document.querySelectorAll<HTMLElement>("[data-page-loading], #main-content [aria-busy='true']")]
     .some(element => element.getClientRects().length > 0);
 }
-export default function PortalRuntime({userId, revision, routes, children}: {userId: string; revision: string; routes: string[]; children: React.ReactNode}) {
+export default function PortalRuntime({userId, revision, routes, activityBranchIds = [], children}: {userId: string; revision: string; routes: string[]; activityBranchIds?: string[]; children: React.ReactNode}) {
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
@@ -75,6 +76,8 @@ export default function PortalRuntime({userId, revision, routes, children}: {use
     schedule();
     return () => { canceled = true; timers.forEach(clearTimeout); };
   }, [pathname, routes, warmRoute]);
+  const activityScope=activityBranchIds.join(',');
+  useEffect(() => {void recordPortalPageView(pathname,activityScope?activityScope.split(','):[]).catch(()=>{console.warn("Page activity could not be recorded.");});},[pathname,activityScope]);
   return <>
     {connectionError && <div role="status" className="flex items-center justify-center gap-3 bg-amber-50 px-4 py-2 text-sm text-amber-800">Connection interrupted. Updates may be delayed.<Button type="button" variant="link" size="sm" onClick={() => void verify(true, true)}>Retry</Button></div>}
     {pending && <p role="status" className="sr-only">Refreshing current page</p>}

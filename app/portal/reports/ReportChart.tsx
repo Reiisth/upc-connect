@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { AnimatedDisclosure } from "@/components/ui/animated-disclosure";
 import { ChevronDown } from "lucide-react";
+import { ChartLegend } from "@/components/ui/chart-legend";
+import { ChartTooltip } from "@/components/ui/chart-tooltip";
+import type { ChartTooltipAnchor } from "@/lib/chart-tooltip-position";
 import { Chart as ChartJS, Filler, ArcElement, DoughnutController, BarController, BarElement, CategoryScale, LinearScale, LineController, LineElement, PointElement, Legend, Tooltip, type ChartOptions, type Plugin } from "chart.js";
 import { Bar, Line, Doughnut } from "react-chartjs-2";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,22 +33,27 @@ export type ReportChartProps = {
 
 export default function ReportChart({ title, description, labels, series, headerActions, showLegend = true, plotHeight, compactHeader = false, className = "", showZeroData = false, compact = false, kind = "bar", stacked = false, cutout, centerValue, centerLabel = "Total records", valueUnit = "records", categoryColors, appearance, money = false, moneyScale="absolute", horizontal = false, emptyMessage }: ReportChartProps) {
   const id = useId();
-  const modern = appearance === "sparkline";
+  const modern = true;
   const chartWrapper = useRef<HTMLDivElement>(null);
-  const tooltipElement = useRef<HTMLDivElement>(null);
-  const [tooltipPosition, setTooltipPosition] = useState<{ left: number; top: number } | null>(null);
-  const followPointer = (event: React.PointerEvent<HTMLDivElement>) => {
-    if ((event.target as Element).closest('[role="tooltip"]')) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const width = tooltipElement.current?.getBoundingClientRect().width || Math.min(256, window.innerWidth - 48);
-    const height = tooltipElement.current?.getBoundingClientRect().height || 200;
-    const rightEdge = Math.min(bounds.right, window.innerWidth - 8);
-    const preferredLeft = event.clientX + 12 + width <= rightEdge ? event.clientX + 12 : event.clientX - width - 12;
-    const left = Math.max(8, Math.min(Math.max(bounds.left, preferredLeft), window.innerWidth - width - 8));
-    const preferredTop = event.clientY + 12 + height <= window.innerHeight - 8 ? event.clientY + 12 : event.clientY - height - 12;
-    const top = Math.max(8, Math.min(preferredTop, window.innerHeight - height - 8));
-    setTooltipPosition({ left: left - bounds.left, top: top - bounds.top });
-  };
+  const chartInstance = useRef<ChartJS | null>(null);
+  const [anchor, setAnchor] = useState<ChartTooltipAnchor | null>(null);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const categoryLegend = kind === "doughnut" || (kind === "bar" && series.length === 1 && Boolean(categoryColors));
+  const seriesKey = (index: number) => `series:${index}:${series[index]?.label}`;
+  const categoryKey = (index: number) => `category:${index}:${labels[index]}`;
+  const visibleSeries = series.map((_,index)=>index).filter(index=>!hidden.includes(seriesKey(index)));
+  const visibleCategories = labels.map((_,index)=>index).filter(index=>!categoryLegend || !hidden.includes(categoryKey(index)));
+  function positionAt(index: number, dataset: number) {
+    const chart=chartInstance.current;
+    if (!chart) return;
+    const bounds=chart.canvas.getBoundingClientRect(),area=chart.chartArea;
+    const element=chart.getDatasetMeta(dataset).data[index];
+    const point=(element as unknown as {getCenterPoint?:()=>{x:number;y:number}})?.getCenterPoint?.() ?? {x:area.left,y:area.top};
+    const next:ChartTooltipAnchor=horizontal && kind!=="doughnut"
+      ? {x:bounds.left+area.left*bounds.width/chart.width+12,y:bounds.top+point.y*bounds.height/chart.height,axis:"y"}
+      : {x:bounds.left+(kind==="doughnut"?point.x:chart.scales.x?.getPixelForValue(index)??point.x)*bounds.width/chart.width,y:bounds.top+area.top*bounds.height/chart.height+8,axis:"x"};
+    setAnchor(previous=>previous?.x===next.x&&previous?.y===next.y&&previous?.axis===next.axis?previous:next);
+  }
   const [fontFamily, setFontFamily] = useState('"Radio Canada", sans-serif');
   const chartFont = { family: fontFamily };
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -57,15 +65,24 @@ export default function ReportChart({ title, description, labels, series, header
   useEffect(() => () => clearTimeout(closeTimer.current), []);
   useEffect(() => {
     if (activeIndex === null) return;
-    const dismiss = (event: PointerEvent) => { if (!chartWrapper.current?.contains(event.target as Node)) setActiveIndex(null); };
+    const dismiss = (event: PointerEvent) => { if (!chartWrapper.current?.contains(event.target as Node) && !(event.target as Element).closest?.('[data-chart-tooltip]')) setActiveIndex(null); };
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
   }, [activeIndex]);
+  useEffect(() => {
+    if (activeIndex===null) return;
+    const update=()=>positionAt(activeIndex,activeDataset);
+    update();window.addEventListener("resize",update);window.addEventListener("scroll",update,true);
+    return()=>{window.removeEventListener("resize",update);window.removeEventListener("scroll",update,true);};
+  // Geometry is refreshed on resize, scroll and chart selection.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[activeIndex,activeDataset,horizontal,kind]);
   const refined=appearance==="attendance";
   const relativeMoney=money&&moneyScale==="relative";
   const coordinates = money && !relativeMoney ? series.map(item=>item.values.map(value=>typeof value==="string"&&/^\d+(?:\.\d{1,2})?$/.test(value)&&Number.isFinite(Number(value))?Number(value):null)) : money ? relativeMoneyCoordinates(series.map((item) => item.values.map((value) => typeof value === "string" ? value : null))) :
     series.map((item) => item.values.map((value) => typeof value === "number" && Number.isFinite(value) ? value : null));
-  const hasData = labels.length > 0 && coordinates.some((values) => values.some((value) => value !== null && (showZeroData || value !== 0)));
+  const shownCoordinates=coordinates.map((values,index)=>values.map((value,category)=>hidden.includes(seriesKey(index)) || (categoryLegend&&hidden.includes(categoryKey(category))) ? null : value));
+  const hasData = labels.length > 0 && shownCoordinates.some((values) => values.some((value) => value !== null && (showZeroData || value !== 0)));
   useEffect(() => {
     if (chartWrapper.current) setFontFamily(window.getComputedStyle(chartWrapper.current).fontFamily || '"Radio Canada", sans-serif');
   }, [hasData]);
@@ -76,7 +93,7 @@ export default function ReportChart({ title, description, labels, series, header
   const formatValue = (value: number | string | null) => money ? formatReportMoney(typeof value === "string" ? value : null) : formatReportNumber(typeof value === "number" ? value : null);
   const colors=series.map((item,index)=>{
     const color=item.color??COLORS[index%COLORS.length];
-    return !refined && color.toUpperCase()==="#365FA6" ? "#5D94E8" : color;
+    return color.toUpperCase()==="#365FA6" ? "#5D94E8" : color;
   });
   const fadingFill = (color: string) => ({ chart }: { chart: { ctx: CanvasRenderingContext2D; chartArea?: { top: number; bottom: number } } }) => {
     if (!chart.chartArea) return "transparent";
@@ -87,7 +104,7 @@ export default function ReportChart({ title, description, labels, series, header
   };
   const data = {
     labels: labels.map((label) => label.length > 26 ? `${label.slice(0, 25)}…` : label),
-    datasets: series.map((item, index) => ({ label: item.label, data: coordinates[index],
+    datasets: series.map((item, index) => ({ label: item.label, data: shownCoordinates[index], hidden:hidden.includes(seriesKey(index)),
       valueLabels: item.values.map(value => value === null ? null : formatValue(value)),
       backgroundColor: kind === "bar" && series.length === 1 && categoryColors ? categoryColors : modern && kind === "line" ? fadingFill(colors[index]) : refined && kind === "line" ? "rgba(93,148,232,0.10)" : colors[index], borderColor: colors[index],
       hoverBackgroundColor: kind === "bar" && series.length === 1 && categoryColors ? categoryColors : colors[index], hoverBorderColor: colors[index], pointHoverBackgroundColor: colors[index], pointHoverBorderColor: "#FFFFFF", pointHoverBorderWidth: 2,
@@ -143,10 +160,11 @@ export default function ReportChart({ title, description, labels, series, header
     indexAxis: horizontal ? "y" as const : "x" as const,
     interaction: { mode: kind === "bar" ? "nearest" as const : "index" as const, axis: kind === "bar" ? "xy" as const : horizontal ? "y" as const : "x" as const, intersect: kind === "bar" },
     plugins: {
-      legend: { display: showLegend && (series.length > 1 || Boolean(series[0]?.color)), position: "bottom" as const, labels: { font: chartFont, color: "#475569", boxWidth: 10, boxHeight: 10, padding: 16, usePointStyle:refined, pointStyle:"circle" as const } },
+      legend: { display: false, position: "bottom" as const, labels: { font: chartFont, color: "#475569", boxWidth: 10, boxHeight: 10, padding: 16, usePointStyle:refined, pointStyle:"circle" as const } },
       tooltip: { enabled: !modern, external: modern ? ({ tooltip }) => {
         if (!tooltip.opacity) { scheduleClose(); return; }
-        cancelClose(); setActiveIndex(tooltip.dataPoints?.[0]?.dataIndex ?? null); setActiveDataset(tooltip.dataPoints?.[0]?.datasetIndex ?? 0);
+        cancelClose(); const point=tooltip.dataPoints?.[0];setActiveIndex(point?.dataIndex??null);setActiveDataset(point?.datasetIndex??0);
+        if(point)positionAt(point.dataIndex,point.datasetIndex);
       } : undefined, bodyFont: chartFont, titleFont: chartFont, backgroundColor: "#FFFFFF", titleColor: "#203264", bodyColor: "#64748B", borderColor: "#E2E8F0", borderWidth: 1, cornerRadius:12, padding:12, callbacks: {
         title: (items: { dataIndex: number }[]) => labels[items[0]?.dataIndex] ?? "",
         label: (item: { dataIndex: number; datasetIndex: number }) => `${series[item.datasetIndex].label}: ${formatValue(series[item.datasetIndex].values[item.dataIndex])}`,
@@ -155,10 +173,10 @@ export default function ReportChart({ title, description, labels, series, header
     scales: { x: horizontal ? numericAxis : categoryAxis, y: horizontal ? categoryAxis : numericAxis },
   } satisfies ChartOptions<"line" | "bar">;
 
-  const doughnutData = {labels, datasets:[{label:series[0]?.label ?? "Records",data:coordinates[0] ?? [],backgroundColor:categoryColors ?? COLORS,hoverBackgroundColor:categoryColors ?? COLORS,borderColor:refined || modern?"#FFFFFF":"#64748B",hoverBorderColor:refined || modern?"#FFFFFF":"#64748B",borderWidth:refined || modern?3:1,borderRadius:modern?5:0,spacing:modern?2:0,hoverOffset:refined || modern?3:0}]};
+  const doughnutData = {labels, datasets:[{label:series[0]?.label ?? "Records",data:shownCoordinates[0] ?? [],backgroundColor:categoryColors ?? COLORS,hoverBackgroundColor:categoryColors ?? COLORS,borderColor:refined || modern?"#FFFFFF":"#64748B",hoverBorderColor:refined || modern?"#FFFFFF":"#64748B",borderWidth:refined || modern?3:1,borderRadius:modern?5:0,spacing:modern?2:0,hoverOffset:refined || modern?3:0}]};
   const doughnutOptions: ChartOptions<"doughnut"> = {responsive:true,maintainAspectRatio:false,animation:reduceMotion?false:{duration:800,easing:"easeOutQuart",animateRotate:true,animateScale:true},cutout:cutout ?? (refined?"80%":modern?"78%":"72%"),
-    plugins:{legend:{display:showLegend,position:"bottom",labels:{font:chartFont,color:"#475569",boxWidth:10,padding:14,usePointStyle:refined || modern,pointStyle:"circle"}},tooltip:{enabled:!modern,external:modern?({tooltip})=>{
-      if(!tooltip.opacity){scheduleClose();return;}cancelClose();setActiveIndex(tooltip.dataPoints?.[0]?.dataIndex??null);
+    plugins:{legend:{display:false,position:"bottom",labels:{font:chartFont,color:"#475569",boxWidth:10,padding:14,usePointStyle:refined || modern,pointStyle:"circle"}},tooltip:{enabled:!modern,external:modern?({tooltip})=>{
+      if(!tooltip.opacity){scheduleClose();return;}cancelClose();const point=tooltip.dataPoints?.[0];setActiveIndex(point?.dataIndex??null);setActiveDataset(0);if(point)positionAt(point.dataIndex,0);
     }:undefined,bodyFont:chartFont,titleFont:chartFont,backgroundColor:"#FFFFFF",titleColor:"#203264",bodyColor:"#64748B",borderColor:"#E2E8F0",borderWidth:1,cornerRadius:12,padding:12,callbacks:{label:item=>`${item.label}: ${formatReportNumber(Number(item.raw),0)} ${valueUnit}`}}}};
   const scaleControls = (<div className={`${compactHeader ? "" : "mb-2"} flex flex-wrap items-center justify-between gap-x-3 gap-y-1`}>
         <p role="status" className="text-xs text-slate-500">Scale: 0–{money ? new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 2 }).format(scale.max) : formatReportNumber(scale.max, 0)}</p>
@@ -170,37 +188,40 @@ export default function ReportChart({ title, description, labels, series, header
     </CardHeader>
     <CardContent className="p-4 pb-0 pt-0">
       {stableScale && !compactHeader && scaleControls}
-      {!hasData ? <div style={plotHeight ? { minHeight: plotHeight } : undefined}><EmptyState title="No chart activity" description={emptyMessage} className={plotHeight ? "min-h-0 px-3 py-4" : compact ? "min-h-44 px-3 py-4" : "min-h-48 px-3 py-5"} /></div> : <>
+      {showLegend && <ChartLegend label={`${title} data visibility`} items={categoryLegend ? labels.map((label,index)=>({key:categoryKey(index),label,color:(categoryColors??COLORS)[index%(categoryColors??COLORS).length],visible:!hidden.includes(categoryKey(index))})) : series.map((item,index)=>({key:seriesKey(index),label:item.label,color:colors[index],visible:!hidden.includes(seriesKey(index))}))}
+        onToggle={key=>{setActiveIndex(null);setHidden(current=>current.includes(key)?current.filter(item=>item!==key):[...current,key]);}} />}
+      {!hasData ? <div style={plotHeight ? { minHeight: plotHeight } : undefined}><EmptyState title="No chart activity" description={hidden.length ? "Select data in the legend to display it." : emptyMessage} className={plotHeight ? "min-h-0 px-3 py-4" : compact ? "min-h-44 px-3 py-4" : "min-h-48 px-3 py-5"} /></div> : <>
         <div ref={chartWrapper} role={modern ? "group" : undefined} tabIndex={modern ? 0 : undefined} aria-label={modern ? `${title}. Use Left and Right arrow keys to browse${kind === "bar" && series.length > 1 ? ", Up and Down to change series" : ""}, Escape to close the tooltip.` : undefined} aria-describedby={modern && tooltipIndex !== null ? `${id}-tooltip` : undefined}
-          onPointerMove={modern ? followPointer : undefined} onPointerDown={modern ? followPointer : undefined}
-          onFocus={modern ? () => {cancelClose();setActiveDataset(0);setActiveIndex(labels.length-1);} : undefined}
-          onBlur={modern ? event => {if(!event.currentTarget.contains(event.relatedTarget)){cancelClose();setTooltipPosition(null);setActiveIndex(null);}} : undefined}
+
+          onFocus={modern ? () => {cancelClose();setActiveDataset(visibleSeries[0]??0);setActiveIndex(visibleCategories.at(-1)??null);} : undefined}
+          onBlur={modern ? event => {if(!event.currentTarget.contains(event.relatedTarget)){cancelClose();setActiveIndex(null);}} : undefined}
           onKeyDown={modern ? event => {
             if(event.key==="Escape"){cancelClose();setActiveIndex(null);return;}
             if(kind === "bar" && ["ArrowUp","ArrowDown"].includes(event.key)) {
-              event.preventDefault();cancelClose();setTooltipPosition(null);setActiveIndex(tooltipIndex??labels.length-1);
-              setActiveDataset(value => Math.max(0,Math.min(series.length-1,value+(event.key==="ArrowUp"?-1:1))));return;
+              event.preventDefault();cancelClose();setActiveIndex(tooltipIndex??visibleCategories.at(-1)??null);
+              setActiveDataset(value => visibleSeries[Math.max(0,Math.min(visibleSeries.length-1,visibleSeries.indexOf(value)+(event.key==="ArrowUp"?-1:1)))]??0);return;
             }
             if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
-            event.preventDefault();cancelClose();setTooltipPosition(null);setActiveIndex(event.key==="Home"?0:event.key==="End"?labels.length-1:Math.max(0,Math.min(labels.length-1,(tooltipIndex??labels.length-1)+(event.key==="ArrowLeft"?-1:1))));
+            event.preventDefault();cancelClose();
+            const current=visibleCategories.indexOf(tooltipIndex??visibleCategories.at(-1)??0);
+            const next=event.key==="Home"?0:event.key==="End"?visibleCategories.length-1:Math.max(0,Math.min(visibleCategories.length-1,current+(event.key==="ArrowLeft"?-1:1)));
+            setActiveIndex(visibleCategories[next]??null);
           } : undefined}
           className={`dashboard-chart-enter relative w-full min-w-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#5D94E8] ${refined?"px-1 pt-3":""}`} style={{ height: plotHeight ?? (compact ? 176 : horizontal ? Math.min(360, Math.max(192, labels.length * 30)) : 192) }}>
           {kind === "doughnut" ? <>
-            <Doughnut data={doughnutData} options={doughnutOptions} role="img" aria-labelledby={`${id}-title`} fallbackContent={title} />
-            {centerValue !== undefined && <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[43%] -translate-x-1/2 -translate-y-1/2 text-center"><AnimatedNumber as="p" className="text-2xl font-semibold tabular-nums text-[#203264]" value={typeof centerValue === "number" ? formatReportNumber(centerValue,0) : centerValue} /><p className="text-xs text-slate-500">{centerLabel}</p></div>}
-          </> : kind === "line" ? <Line data={data} options={options} role="img" aria-labelledby={`${id}-title`} fallbackContent={title} /> :
-            <Bar data={data} options={options} plugins={[barValueLabels]} role="img" aria-labelledby={`${id}-title`} fallbackContent={title} />}
-          {modern && tooltipIndex !== null && <div ref={tooltipElement} id={`${id}-tooltip`} role="tooltip" onPointerEnter={cancelClose} onPointerLeave={scheduleClose}
-            style={tooltipPosition ?? {right:0,top:0}}
-            className="absolute z-50 w-64 max-w-[calc(100vw-3rem)] rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-600 shadow-xl">
+            <Doughnut ref={instance=>{chartInstance.current=instance as unknown as ChartJS;}} data={doughnutData} options={doughnutOptions} role="img" aria-labelledby={`${id}-title`} fallbackContent={title} />
+            {centerValue !== undefined && !hidden.length && <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center"><AnimatedNumber as="p" className="text-2xl font-semibold tabular-nums text-[#203264]" value={typeof centerValue === "number" ? formatReportNumber(centerValue,0) : centerValue} /><p className="text-xs text-slate-500">{centerLabel}</p></div>}
+          </> : kind === "line" ? <Line ref={instance=>{chartInstance.current=instance as unknown as ChartJS;}} data={data} options={options} role="img" aria-labelledby={`${id}-title`} fallbackContent={title} /> :
+            <Bar ref={instance=>{chartInstance.current=instance as unknown as ChartJS;}} data={data} options={options} plugins={[barValueLabels]} role="img" aria-labelledby={`${id}-title`} fallbackContent={title} />}
+          {modern && tooltipIndex !== null && <ChartTooltip id={`${id}-tooltip`} anchor={anchor} onEnter={cancelClose} onLeave={scheduleClose}>
             <p className="font-semibold text-[#203264]">{labels[tooltipIndex]}</p>
-            {series.map((item,index) => ({item,index})).filter(({index}) => kind === "doughnut" ? index === 0 : kind === "bar" ? index === Math.min(activeDataset,series.length-1) : true).map(({item,index}) => {
+            {series.map((item,index) => ({item,index})).filter(({index}) => kind === "doughnut" ? index === 0 : kind === "bar" ? index === Math.min(activeDataset,series.length-1) && !hidden.includes(seriesKey(index)) : !hidden.includes(seriesKey(index))).map(({item,index}) => {
               const value = item.values[tooltipIndex] ?? null;
               const prior = tooltipIndex > 0 && kind === "line" ? item.values[tooltipIndex-1] : null;
               const difference = typeof value === "number" && typeof prior === "number" ? value - prior : null;
-              const total = kind === "doughnut" ? coordinates[0].reduce<number>((sum,value) => sum+(value??0),0) : 0;
+              const total = kind === "doughnut" ? shownCoordinates[0].reduce<number>((sum,value) => sum+(value??0),0) : 0;
               return <div key={item.label} className="mt-2 space-y-1 border-t border-slate-100 pt-2">
-                <p className="flex justify-between gap-3"><span>{kind === "doughnut" ? valueUnit : item.label}</span><strong className="tabular-nums" style={{color:kind === "doughnut" || (kind === "bar" && series.length === 1 && categoryColors) ? (categoryColors ?? COLORS)[tooltipIndex] : colors[index]}}>{formatValue(value)}</strong></p>
+                <p className="flex justify-between gap-3"><span>{kind === "doughnut" ? valueUnit : item.label}</span><strong className="tabular-nums" style={{color:kind === "doughnut" || (kind === "bar" && series.length === 1 && categoryColors) ? (categoryColors ?? COLORS)[tooltipIndex % (categoryColors ?? COLORS).length] : colors[index]}}>{formatValue(value)}</strong></p>
                 {kind === "doughnut" && total > 0 && typeof value === "number" && <p className="text-slate-500">{formatReportNumber(value/total*100,1)}% of {valueUnit}</p>}
                 {prior !== null && prior !== undefined && <>
                   <p className="flex justify-between gap-3 text-slate-500"><span>Previous point · {labels[tooltipIndex-1]}</span><strong className="tabular-nums">{formatValue(prior)}</strong></p>
@@ -208,7 +229,7 @@ export default function ReportChart({ title, description, labels, series, header
                 </>}
               </div>;
             })}
-          </div>}
+          </ChartTooltip>}
         </div>
         {relativeMoney && <p className="mt-2 text-xs text-slate-500">Relative to the largest amount. Hover or view data for exact peso values.</p>}
       </>}

@@ -16,6 +16,7 @@ const {AnimatedDisclosure}=loadTypeScript('components/ui/animated-disclosure.tsx
 const ComparisonTicker=loadTypeScript('app/portal/reports/ReportComparisonTicker.tsx',{}, {window:win}).default;
 const {Sparkline}=loadTypeScript('components/ui/sparkline.tsx',{'./use-chart-scale':{useChartScale:()=>({max:100})}}, {window:win,document:win.document});
 async function mount(component){const host=document.createElement('div');document.body.append(host);const root=createRoot(host);await act(async()=>root.render(component));return {host,async close(){await act(async()=>root.unmount());host.remove();}};}
+function chartCanvas(props){return React.createElement('canvas',{ref:canvas=>{if(!canvas)return;canvas.getBoundingClientRect=()=>({left:100,top:100,right:700,bottom:300,width:600,height:200});props.ref?.({canvas,width:600,height:200,chartArea:{left:0,top:0,right:600,bottom:200},scales:{x:{getPixelForValue:index=>40+index*100}},getDatasetMeta:()=>({data:Array.from({length:10},(_,index)=>({getCenterPoint:()=>({x:40+index*100,y:40+index*30})}))})});}});}
 async function frame(now){await act(async()=>{const callbacks=[...frames.values()];frames.clear();callbacks.forEach(callback=>callback(now));});}
 
 test('comparison ticker percentages count up while retaining their final accessible comparison',async()=>{
@@ -87,30 +88,30 @@ test('membership chart tooltips support pointer, keyboard, zero values, gaps and
  let captured;
  const Chart=loadTypeScript('app/portal/reports/ReportChart.tsx',{
   '@/components/ui/use-chart-scale':{useChartScale:()=>({max:100,fit(){}}),useChartReducedMotion:()=>true},
-  'react-chartjs-2':{Line:props=>{captured=props;return React.createElement('canvas');},Doughnut:props=>{captured=props;return React.createElement('canvas');}},
+  'react-chartjs-2':{Line:props=>{captured=props;return chartCanvas(props);},Doughnut:props=>{captured=props;return chartCanvas(props);}},
  },{window:win,document:win.document}).default;
  const ui=await mount(React.createElement(Chart,{title:'Statuses',appearance:'sparkline',kind:'line',showZeroData:true,labels:['Nov 17','Nov 18','Nov 19'],series:[{label:'Active',values:[null,10,15]},{label:'Inactive',values:[null,5,0],color:'#94A3B8'}],emptyMessage:'None'}));
  try{
-  const chart=ui.host.querySelector('[role=group]');await act(async()=>chart.focus());
-  let tip=ui.host.querySelector('[role=tooltip]');assert.match(tip.textContent,/Nov 19/);assert.match(tip.textContent,/15/);assert.match(tip.textContent,/Previous point/);assert.match(tip.textContent,/\+5 vs previous point/);assert.match(tip.textContent,/-5 vs previous point/);
+  const chart=ui.host.querySelector('[aria-label^="Statuses."]');await act(async()=>chart.focus());
+  let tip=document.body.querySelector('[data-chart-tooltip]');assert.match(tip.textContent,/Nov 19/);assert.match(tip.textContent,/15/);assert.match(tip.textContent,/Previous point/);assert.match(tip.textContent,/\+5 vs previous point/);assert.match(tip.textContent,/-5 vs previous point/);
   assert.ok(tip.querySelector('.text-emerald-700'));assert.ok(tip.querySelector('.text-red-700'));assert.ok(tip.className.includes('bg-white'));
-  chart.getBoundingClientRect=()=>({left:100,top:100,right:700,bottom:300,width:600,height:200});
+  assert.equal(tip.parentElement,document.body);assert.ok(tip.className.includes('fixed'));
   tip.getBoundingClientRect=()=>({width:256,height:180});
-  await act(async()=>chart.dispatchEvent(new win.MouseEvent('pointermove',{clientX:150,clientY:160,bubbles:true})));
-  tip=ui.host.querySelector('[role=tooltip]');const firstLeft=tip.style.left,firstTop=tip.style.top;
+  await act(async()=>captured.options.plugins.tooltip.external({tooltip:{opacity:1,dataPoints:[{dataIndex:0,datasetIndex:0}]}}));
+  const firstLeft=tip.style.left,firstTop=tip.style.top;
   await act(async()=>chart.dispatchEvent(new win.MouseEvent('pointermove',{clientX:250,clientY:190,bubbles:true})));
-  assert.notEqual(tip.style.left,firstLeft);assert.notEqual(tip.style.top,firstTop);
-  await act(async()=>chart.dispatchEvent(new win.MouseEvent('pointermove',{clientX:win.innerWidth-10,clientY:win.innerHeight-10,bubbles:true})));
-  assert.ok(parseFloat(tip.style.left)+100+256<=win.innerWidth-8);assert.ok(parseFloat(tip.style.top)+100+180<=win.innerHeight-8);
+  assert.equal(tip.style.left,firstLeft);assert.equal(tip.style.top,firstTop,'Free cursor movement must not reposition the tooltip');
+  await act(async()=>captured.options.plugins.tooltip.external({tooltip:{opacity:1,dataPoints:[{dataIndex:1,datasetIndex:0}]}}));
+  assert.notEqual(tip.style.left,firstLeft);assert.equal(tip.style.top,firstTop);
 
-  await act(async()=>chart.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Home',bubbles:true})));tip=ui.host.querySelector('[role=tooltip]');assert.match(tip.textContent,/Nov 17/);assert.match(tip.textContent,/Unavailable/);assert.doesNotMatch(tip.textContent,/vs previous point/);
-  await act(async()=>chart.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Escape',bubbles:true})));assert.equal(ui.host.querySelector('[role=tooltip]'),null);
-  await act(async()=>captured.options.plugins.tooltip.external({tooltip:{opacity:1,dataPoints:[{dataIndex:1}]}}));assert.match(ui.host.querySelector('[role=tooltip]').textContent,/Nov 18/);
-  await act(async()=>document.body.dispatchEvent(new win.Event('pointerdown',{bubbles:true})));assert.equal(ui.host.querySelector('[role=tooltip]'),null);
+  await act(async()=>chart.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Home',bubbles:true})));tip=document.body.querySelector('[data-chart-tooltip]');assert.match(tip.textContent,/Nov 17/);assert.match(tip.textContent,/Unavailable/);assert.doesNotMatch(tip.textContent,/vs previous point/);
+  await act(async()=>chart.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Escape',bubbles:true})));assert.equal(document.body.querySelector('[data-chart-tooltip]'),null);
+  await act(async()=>captured.options.plugins.tooltip.external({tooltip:{opacity:1,dataPoints:[{dataIndex:1}]}}));assert.match(document.body.querySelector('[data-chart-tooltip]').textContent,/Nov 18/);
+  await act(async()=>document.body.dispatchEvent(new win.Event('pointerdown',{bubbles:true})));assert.equal(document.body.querySelector('[data-chart-tooltip]'),null);
  }finally{await ui.close();}
  const donut=await mount(React.createElement(Chart,{title:'Distribution',appearance:'sparkline',kind:'doughnut',labels:['Active','Inactive'],series:[{label:'Members',values:[80,20]}],valueUnit:'members',centerValue:100,centerLabel:'Members',emptyMessage:'None'}));
  try{
-  await act(async()=>donut.host.querySelector('[role=group]').focus());const tip=donut.host.querySelector('[role=tooltip]');assert.match(tip.textContent,/Inactive/);assert.match(tip.textContent,/20% of members/);
+  await act(async()=>donut.host.querySelector('[aria-label^="Distribution."]').focus());const tip=document.body.querySelector('[data-chart-tooltip]');assert.match(tip.textContent,/Inactive/);assert.match(tip.textContent,/20% of members/);
  }finally{await donut.close();}
 });
 
@@ -119,17 +120,17 @@ test('bar tooltips target the hovered category and dataset for horizontal and ve
  let captured;
  const Chart=loadTypeScript('app/portal/reports/ReportChart.tsx',{
   '@/components/ui/use-chart-scale':{useChartScale:()=>({max:100,fit(){}}),useChartReducedMotion:()=>true},
-  'react-chartjs-2':{Bar:props=>{captured=props;return React.createElement('canvas');}},
+  'react-chartjs-2':{Bar:props=>{captured=props;return chartCanvas(props);}},
  },{window:win,document:win.document}).default;
  for(const horizontal of [false,true]){
   const ui=await mount(React.createElement(Chart,{title:'Service comparison',appearance:'sparkline',kind:'bar',horizontal,labels:['Sunday','Midweek'],series:[{label:'North',values:[10,30]},{label:'South',values:[20,40]}],emptyMessage:'None'}));
   try{
    assert.equal(captured.options.interaction.mode,'nearest');assert.equal(captured.options.interaction.intersect,true);assert.equal(captured.options.interaction.axis,'xy');
    await act(async()=>captured.options.plugins.tooltip.external({tooltip:{opacity:1,dataPoints:[{dataIndex:1,datasetIndex:1}]}}));
-   let tip=ui.host.querySelector('[role=tooltip]');assert.match(tip.textContent,/Midweek/);assert.match(tip.textContent,/South/);assert.match(tip.textContent,/40/);assert.doesNotMatch(tip.textContent,/North|Sunday|30/);
-   const chart=ui.host.querySelector('[role=group]');
+   let tip=document.body.querySelector('[data-chart-tooltip]');assert.match(tip.textContent,/Midweek/);assert.match(tip.textContent,/South/);assert.match(tip.textContent,/40/);assert.doesNotMatch(tip.textContent,/North|Sunday|30/);
+   const chart=ui.host.querySelector('[aria-label^="Service comparison."]');
    await act(async()=>chart.dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true})));
-   tip=ui.host.querySelector('[role=tooltip]');assert.match(tip.textContent,/North/);assert.match(tip.textContent,/30/);assert.doesNotMatch(tip.textContent,/South/);
+   tip=document.body.querySelector('[data-chart-tooltip]');assert.match(tip.textContent,/North/);assert.match(tip.textContent,/30/);assert.doesNotMatch(tip.textContent,/South/);
   }finally{await ui.close();}
  }
 });
@@ -150,21 +151,20 @@ test('service-type checkbox switches totals to averages per completed service an
 });
 
 
-test('migration movement switches independently select line series and recover from all-off',async()=>{
+test('migration movement series use the common legend and recover from all-off',async()=>{
  let chart;
- const MovementChart=loadTypeScript('app/portal/reports/MigrationMovementChart.tsx',{
-  './ReportChart':{__esModule:true,default:props=>{chart=props;return React.createElement('div',null,props.headerActions);}},
- }).default;
- const ui=await mount(React.createElement(MovementChart,{trend:[{periodStart:'2026-11-16',incoming:3,outgoing:2,departures:1,returns:4}]}));
+ const Component=loadTypeScript('app/portal/reports/MigrationMovementChart.tsx',{
+  '@/components/ui/use-chart-scale':{useChartScale:()=>({max:100,fit(){}}),useChartReducedMotion:()=>true},
+  'react-chartjs-2':{Line:props=>{chart=props;return React.createElement('canvas');}},
+ },{window:win,document:win.document}).default;
+ const ui=await mount(React.createElement(Component,{trend:[{periodStart:'2026-11-16',incoming:3,outgoing:2,departures:1,returns:4}]}));
  try{
-  assert.equal(chart.kind,'line');assert.equal(chart.appearance,'sparkline');assert.equal(chart.showLegend,false);assert.equal(chart.series.length,4);
-  const boxes=[...ui.host.querySelectorAll('[role=checkbox]')];assert.equal(boxes.length,4);
-  await act(async()=>boxes[0].click());assert.equal(chart.series.length,3);assert.ok(!chart.series.some(series=>series.label==='Transfers In'));assert.deepEqual(Array.from(chart.series.find(series=>series.label==='Departures').values),[1]);
-  await act(async()=>{boxes[1].click();boxes[2].click();boxes[3].click();});assert.equal(chart.series.length,0);assert.equal(chart.labels.length,0);assert.match(chart.emptyMessage,/Select a movement/);
-  await act(async()=>boxes[3].click());assert.equal(chart.series.length,1);assert.equal(chart.series[0].label,'Returns');assert.deepEqual(Array.from(chart.series[0].values),[4]);
+  const buttons=[...ui.host.querySelectorAll('[aria-pressed]')];assert.equal(buttons.length,4);assert.equal(chart.data.datasets.length,4);
+  await act(async()=>buttons[0].click());assert.equal(chart.data.datasets[0].hidden,true);assert.deepEqual(Array.from(chart.data.datasets[2].data),[1]);
+  await act(async()=>{buttons[1].click();buttons[2].click();buttons[3].click();});assert.match(ui.host.textContent,/Select data in the legend/);assert.equal(ui.host.querySelectorAll('[aria-pressed]').length,4);
+  await act(async()=>buttons[3].click());assert.equal(chart.data.datasets[3].hidden,false);assert.deepEqual(Array.from(chart.data.datasets[3].data),[4]);
  }finally{await ui.close();}
 });
-
 
 test('movement trend branch selector preserves filters and ignores stale responses',async()=>{
  let chart;const requests=[];
@@ -191,7 +191,7 @@ test('movement trend branch selector preserves filters and ignores stale respons
 });
 
 
-test('scoped analytics charts switch authorized branch aggregates and independently toggle baptism series',async()=>{
+test('scoped analytics charts switch authorized aggregates and delegate toggles to the shared legend',async()=>{
  let chart;
  const ScopedChart=loadTypeScript('app/portal/reports/ScopedReportChart.tsx',{
   './ReportChart':{__esModule:true,default:props=>{chart=props;return React.createElement('div',null,props.headerActions);}},
@@ -205,9 +205,7 @@ test('scoped analytics charts switch authorized branch aggregates and independen
  try{
   const select=ui.host.querySelector('select');assert.equal(chart.series[0].values[0],10);
   await act(async()=>{select.value='a';select.dispatchEvent(new win.Event('change',{bubbles:true}));});assert.equal(chart.series[0].values[0],3);assert.equal(chart.labels[0],'Nov 2');
-  const boxes=[...ui.host.querySelectorAll('[role=checkbox]')];await act(async()=>boxes[0].click());assert.equal(chart.series.length,1);assert.equal(chart.series[0].label,'Holy Ghost');assert.equal(chart.series[0].values[0],4);
-  await act(async()=>boxes[1].click());assert.equal(chart.series.length,0);assert.equal(chart.labels.length,0);assert.match(chart.emptyMessage,/Select a series/);
-  await act(async()=>boxes[0].click());assert.equal(chart.series[0].label,'Water');
+  assert.notEqual(chart.showLegend,false);assert.equal(ui.host.querySelectorAll('[role=checkbox]').length,0);
   await act(async()=>{select.value='';select.dispatchEvent(new win.Event('change',{bubbles:true}));});assert.equal(chart.series[0].values[0],10);
  }finally{await ui.close();}
  const money=await mount(React.createElement(ScopedChart,{title:'Contributions',money:true,labels:['Nov 1'],series:[{label:'Contributions',values:['99999999999900.01']}],branches:[{id:'a',name:'North',labels:['Nov 2'],series:[{label:'Contributions',values:['99999999999900.02']}]},{id:'b',name:'Closed',labels:[],series:[{label:'Contributions',values:[]}],unavailable:true}],emptyMessage:'None'}));

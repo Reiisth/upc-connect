@@ -1,9 +1,11 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowRight, ArrowRightLeft, RotateCcw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
+import { ChartLegend } from "@/components/ui/chart-legend";
+import { ChartTooltip } from "@/components/ui/chart-tooltip";
+import type { ChartTooltipAnchor } from "@/lib/chart-tooltip-position";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { MigrationAnalytics } from "@/lib/member-migrations/server";
@@ -18,10 +20,15 @@ const quantity = (flow: Flow) => `${number(flow.count)} ${kindLabel(flow)}${flow
 export default function MigrationFlow({ data, compact = false, range }: { data: MigrationAnalytics; compact?: boolean; range?: AnalyticsDateRange }) {
   const prefix = useId();
   const [selectedBranch, setSelectedBranch] = useState("all");
-  const [includeExternal, setIncludeExternal] = useState(false);
+  const [visibleKinds,setVisibleKinds]=useState<string[]>(["transfer"]);
+  const includeExternal=visibleKinds.some(kind=>kind!=="transfer");
+  const svg=useRef<SVGSVGElement>(null);
+  const closeTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  const [anchor,setAnchor]=useState<ChartTooltipAnchor|null>(null);
+  const flowKinds=[{key:"transfer",label:"Transfers",color:"#5D94E8"},{key:"departure",label:"Departures",color:"#B7791F"},{key:"return",label:"Returns",color:"#16836B"}];
   const [inspected, setInspected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
-  const model = useMemo(() => migrationFlowModel(data,includeExternal),[data,includeExternal]);
+  const model = useMemo(() => {const all=migrationFlowModel(data,true);return {...all,flows:all.flows.filter(flow=>visibleKinds.includes(flow.kind)).map(flow=>({...flow,color:flow.kind==="transfer"?"#5D94E8":flow.color}))};},[data,visibleKinds]);
   const layout = useMemo(() => layoutMigrationFlows(model,compact),[model,compact]);
   const nodes = new Map(model.nodes.map(node => [node.id,node]));
   const branches = model.nodes.filter(node => node.category === "branch");
@@ -33,6 +40,19 @@ export default function MigrationFlow({ data, compact = false, range }: { data: 
   const summary = migrationFlowSummary(model,selection);
   const routeLabel = (flow: Flow) => `${nodes.get(flow.source)!.label} → ${nodes.get(flow.destination)!.label}: ${quantity(flow)}`;
   const total = visible.reduce((sum,flow) => sum+flow.count,0);
+
+  const cancelClose=()=>clearTimeout(closeTimer.current);
+  const scheduleClose=()=>{cancelClose();closeTimer.current=setTimeout(()=>setHovered(null),150);};
+  function inspectRoute(flowId:string){
+    cancelClose();setHovered(flowId);
+    const link=layout.links.find(flow=>flow.id===flowId),bounds=svg.current?.getBoundingClientRect();
+    if(link&&bounds)setAnchor({x:bounds.left+bounds.width/2+12,y:bounds.top+link.labelY*bounds.height/layout.height,axis:"y"});
+  }
+  useEffect(()=>()=>clearTimeout(closeTimer.current),[]);
+  useEffect(()=>{if(!hovered)return;const update=()=>inspectRoute(hovered);window.addEventListener("scroll",update,true);window.addEventListener("resize",update);return()=>{window.removeEventListener("scroll",update,true);window.removeEventListener("resize",update);};
+  // Re-anchor the selected route as its SVG moves in a scroll container.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[hovered,layout]);
 
   function chooseBranch(value: string) {
     setSelectedBranch(value);setInspected(null);setHovered(null);
@@ -86,19 +106,13 @@ export default function MigrationFlow({ data, compact = false, range }: { data: 
       <span className="rounded-full bg-[#EEF3FB] px-3 py-1.5 text-sm font-semibold tabular-nums text-[#203264]">{number(total)} {includeExternal ? "movements" : "transfers"}</span>
     </div>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-1 text-sm text-slate-700" htmlFor={`${prefix}-external`}>
-        <Checkbox id={`${prefix}-external`} checked={includeExternal} onCheckedChange={checked => {setIncludeExternal(checked === true);setInspected(null);setHovered(null);}} />
-        Include departures and returns
-      </label>
+      <ChartLegend label="Member flow data visibility" items={flowKinds.map(kind=>({...kind,visible:visibleKinds.includes(kind.key)}))} onToggle={key=>{setVisibleKinds(current=>current.includes(key)?current.filter(value=>value!==key):[...current,key]);setHovered(null);setInspected(null);}} />
       {selection !== "all" && <Button type="button" variant="ghost" size="sm" onClick={() => chooseBranch("all")}><RotateCcw aria-hidden="true" />Show all branches</Button>}
     </div>
     <div className="rounded-xl bg-slate-50 p-3">
       <p className="mb-2 text-xs font-medium text-slate-600">{selection === "all" ? "All branches" : nodes.get(selection)!.label} · {includeExternal ? "All shown movements" : "Transfers only"}</p>
       <dl className="grid grid-cols-3 gap-3">{[[includeExternal ? "Incoming" : "Transfers in",summary.incoming],[includeExternal ? "Outgoing" : "Transfers out",summary.outgoing],[includeExternal ? "Net Movement" : "Net Transfers",summary.net]].map(([label,value]) => <div key={label} className="min-w-0"><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-1 break-words text-lg font-semibold tabular-nums text-[#203264]">{Number(value) > 0 && String(label).startsWith("Net ") ? "+" : ""}{number(Number(value))}</dd></div>)}</dl>
     </div>
-    {includeExternal && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
-      <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#B7791F]" aria-hidden="true" />Departures</span><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#16836B]" aria-hidden="true" />Returns</span>
-    </div>}
     <p role="status" aria-live="polite" className="min-h-6 text-sm font-medium text-[#203264]">{activeRoute ? routeLabel(activeRoute) : selection === "all" ? "Select a branch to highlight its routes." : `Showing routes involving ${nodes.get(selection)!.label}.`}</p>
     {!visible.length ? <EmptyState title={includeExternal ? "No movements in this selection" : "No transfers in this selection"} description={includeExternal ? "Try another branch or date range." : "Try another branch or date range, or include departures and returns."} /> : <>
       <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white xl:block">
@@ -107,15 +121,14 @@ export default function MigrationFlow({ data, compact = false, range }: { data: 
           <span className="text-right">To branch{range && <time dateTime={range.to} aria-label={`Period end: ${formatReportDate(range.to)}`} className="mt-1 block font-normal normal-case tracking-normal">{formatReportDate(range.to)}</time>}</span>
         </div>
         <div className={`${compact ? "max-h-80" : "max-h-[38rem]"} overflow-y-auto p-3`}>
-          <svg viewBox={`0 0 ${layout.width} ${layout.height}`} className="dashboard-chart-enter block h-auto w-full" role="group" aria-labelledby={`${prefix}-title`} aria-describedby={`${prefix}-description`}>
+          <svg ref={svg} viewBox={`0 0 ${layout.width} ${layout.height}`} className="dashboard-chart-enter block h-auto w-full" role="group" aria-labelledby={`${prefix}-title`} aria-describedby={`${prefix}-description`}>
             <desc id={`${prefix}-description`}>Recorded movements flow from left to right. Each band represents events, not distinct members. Select a branch or route using the keyboard or pointer.</desc>
             {layout.links.map(flow => <g key={flow.id}>
               <path d={flow.path} fill={flow.color} opacity={!matches(flow) ? 0.08 : activeRoute ? activeRoute.id === flow.id ? 0.85 : 0.18 : selection === "all" ? 0.45 : 0.7}
                 role="button" tabIndex={matches(flow) ? 0 : -1} aria-label={routeLabel(flow)} aria-pressed={inspected === flow.id}
-                onMouseEnter={() => {if(matches(flow))setHovered(flow.id);}} onMouseLeave={() => setHovered(null)} onFocus={() => setHovered(flow.id)} onBlur={() => setHovered(null)}
-                onClick={() => chooseRoute(flow)} onKeyDown={event => {if(event.key === "Enter" || event.key === " "){event.preventDefault();chooseRoute(flow);}}}
+                onMouseEnter={() => {if(matches(flow))inspectRoute(flow.id);}} onMouseLeave={scheduleClose} onFocus={() => inspectRoute(flow.id)} onBlur={scheduleClose}
+                onClick={() => chooseRoute(flow)} onKeyDown={event => {if(event.key === "Escape"){setHovered(null);return;}if(event.key === "Enter" || event.key === " "){event.preventDefault();chooseRoute(flow);}}}
                 className="cursor-pointer outline-none focus-visible:stroke-[#203264]" strokeWidth={2}>
-                <title>{routeLabel(flow)}</title>
               </path>
               {matches(flow) && (flow.thickness >= 18 || layout.links.length <= 8) && <g pointerEvents="none" aria-hidden="true" opacity={activeRoute && activeRoute.id !== flow.id ? 0.3 : 1}>
                 <rect x={flow.labelX-(number(flow.count).length*8+18)/2} y={flow.labelY-11} width={number(flow.count).length*8+18} height={22} rx={8} fill="white" stroke="#E2E8F0" />
@@ -132,5 +145,6 @@ export default function MigrationFlow({ data, compact = false, range }: { data: 
       </div>
       <details className="hidden xl:block"><summary className="inline-flex min-h-11 cursor-pointer items-center rounded-lg px-1 text-sm font-medium text-[#365FA6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6]">View routes and exact counts</summary><div className="mt-2">{routeCards()}</div></details>
     </>}
+    {hovered&&activeRoute&&<ChartTooltip id={`${prefix}-tooltip`} anchor={anchor} onEnter={cancelClose} onLeave={scheduleClose}><p className="font-semibold text-[#203264]">{nodes.get(activeRoute.source)?.label} to {nodes.get(activeRoute.destination)?.label}</p><p className="mt-2 flex items-center justify-between gap-3"><span>{kindLabel(activeRoute)}</span><strong className="tabular-nums" style={{color:activeRoute.color}}>{number(activeRoute.count)}</strong></p></ChartTooltip>}
   </CardContent></Card>;
 }

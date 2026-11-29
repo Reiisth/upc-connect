@@ -155,15 +155,15 @@ test('scanner page uses actual shared PageHeader and primary-blue guides without
  assert.match(html,/QR Attendance Scanner/);assert.match(html,/Attendance<\/span>/);assert.match(html,/Back to Service Attendance/);assert.match(html,/href="\/portal\/attendance\/current"/);assert.match(html,/font-radio-canada/);
 });
 
-test('Attendance-only chart appearance uses blue area, restrained grid and thinner donut while other charts keep defaults',()=>{
+test('Attendance and other pages share dashboard chart visuals and HTML legends',()=>{
  const React=require('react'),{renderToStaticMarkup}=require('react-dom/server');let captured;
  const capture=props=>{captured=props;return null;};
  const Chart=loadTypeScript('app/portal/reports/ReportChart.tsx',{'react-chartjs-2':{Line:capture,Bar:capture,Doughnut:capture}}).default;
  const base={compact:true,title:'Attendance',labels:['One','Two'],series:[{label:'Present',color:'#365FA6',values:[3,4]}],emptyMessage:'Empty'};
- renderToStaticMarkup(React.createElement(Chart,{...base,appearance:'attendance',kind:'line'}));assert.equal(captured.data.datasets[0].fill,true);assert.equal(captured.data.datasets[0].borderColor,'#365FA6');assert.match(captured.data.datasets[0].backgroundColor,/rgba/);assert.equal(captured.options.scales.y.grid.color,'#F0F4FA');
+ renderToStaticMarkup(React.createElement(Chart,{...base,appearance:'attendance',kind:'line'}));assert.equal(captured.data.datasets[0].fill,true);assert.equal(captured.data.datasets[0].borderColor,'#5D94E8');assert.equal(typeof captured.data.datasets[0].backgroundColor,'function');assert.equal(captured.options.scales.y.grid.color,'#CBD5E173');assert.equal(captured.options.plugins.legend.display,false);
  renderToStaticMarkup(React.createElement(Chart,{...base,appearance:'attendance',kind:'bar',stacked:true}));assert.equal(captured.options.scales.x.stacked,true);assert.equal(captured.data.datasets[0].borderRadius,6);
  renderToStaticMarkup(React.createElement(Chart,{...base,appearance:'attendance',kind:'doughnut',categoryColors:['#365FA6','#8BAFE5','#CBD5E1']}));assert.equal(captured.options.cutout,'80%');assert.equal(captured.data.datasets[0].backgroundColor[0],'#365FA6');
- renderToStaticMarkup(React.createElement(Chart,{...base,kind:'line'}));assert.equal(captured.data.datasets[0].fill,false);assert.equal(captured.options.scales.y.grid.color,'#E8EDF5');
+ renderToStaticMarkup(React.createElement(Chart,{...base,kind:'line'}));assert.equal(captured.data.datasets[0].fill,true);assert.equal(captured.options.scales.y.grid.color,'#CBD5E173');
 });
 
 test('Latest card and comparison count Present only, including a real Service with zero Present',async()=>{
