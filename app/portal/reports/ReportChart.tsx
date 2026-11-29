@@ -18,7 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatReportMoney, formatReportNumber, relativeMoneyCoordinates } from "./presentation";
 
 ChartJS.register(Filler, ArcElement, DoughnutController, BarController, BarElement, CategoryScale, LinearScale, LineController, LineElement, PointElement, Legend, Tooltip);
-const COLORS = ["#5D94E8", "#16836B", "#B7791F", "#8B5CB5"];
+const COLORS = ["#5D94E8", "#61988C", "#B7791F", "#8B5CB5"];
 export type ReportChartSeries = { label: string; values: (number | string | null)[]; color?: string };
 export type ReportChartProps = {
   headerActions?: ReactNode;

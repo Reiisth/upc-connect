@@ -1,3 +1,4 @@
+import { HOLY_GHOST_COLOR } from "@/lib/chart-colors";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import type { ReactNode } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,7 +19,7 @@ import type { MigrationAnalytics } from "@/lib/member-migrations/server";
 import { FeedbackMessage } from "@/components/ui/feedback-message";
 import { formatReportDate, formatReportMoney, formatReportNumber, formatReportPercent } from "./presentation";
 
-const HOLY_GHOST_COLOR = "#D97706";
+
 const count = (value: number | null) => formatReportNumber(value);
 function Stats({ items, comparisons }: { comparisons: Record<string, ReportComparison>; items: { label: string; value: string; detail?: { value: string; label: string }; animate?: boolean }[] }) {
   return <dl className={`grid gap-3 sm:grid-cols-2 ${items.length === 3 || items.length === 6 ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}>{items.map((item) => <div key={item.label} className="grid min-w-0 grid-cols-1 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-3">
@@ -39,6 +40,10 @@ function Section({ id, title, description, current, children }: { id: string; ti
 
 export default function ReportsDashboard({ overview: data, previous = null, serviceTypeNames = {}, migration = null, statusHistory = null, previousStatusHistory = null, mostAttendedService, departmentCounts = null }: { overview: AnalyticsOverview; previous?: AnalyticsOverview | null; serviceTypeNames?: Record<string, string>; migration?: MigrationAnalytics | null; statusHistory?: MemberStatusHistory | null; previousStatusHistory?: MemberStatusHistory | null; mostAttendedService?: MostAttendedService | null; departmentCounts?: DepartmentMemberCount[] | null }) {
   const { membership, attendance, inactivity, followUps, contributions, baptisms, branches } = data;
+  const attendanceTypes = attendance.byServiceType.map(({ serviceType }) => serviceType);
+  const attendanceTrendByType = new Map((attendance.trendByServiceType ?? []).map(
+    point => [JSON.stringify([point.serviceType, point.periodStart]), point.physicalCheckIns],
+  ));
   const mostAttendedType = attendance.byServiceType.filter(type => type.completedServices > 0).reduce<(typeof attendance.byServiceType)[number] | null>((best, type) => {
     const average = type.physicalCheckIns / type.completedServices;
     const bestAverage = best ? best.physicalCheckIns / best.completedServices : -1;
@@ -140,10 +145,19 @@ export default function ReportsDashboard({ overview: data, previous = null, serv
         <ReportChart title="Recorded First Attendances" appearance="sparkline" compactHeader plotHeight={160} labels={periodLabels(membership.firstAttendanceTrend)}
           series={[{ label: "First Attendances", values: membership.firstAttendanceTrend.map((point) => point.value) }]} kind="line" emptyMessage="No first-attendance dates were recorded in this period." />
         <ReportChart title="Attendance Trend" appearance="sparkline" compactHeader plotHeight={160} labels={periodLabels(attendance.trend)} kind="line"
-          series={[{ label: "Physical Check-ins", values: attendance.trend.map((point) => point.physicalCheckIns) }]} emptyMessage="No physical attendance was recorded at completed services in this period." />
+          series={[
+            { label: "Total", values: attendance.trend.map(point => point.physicalCheckIns) },
+            ...attendanceTypes.filter(() => attendance.trendByServiceType !== undefined).map(type => ({
+              label: formatServiceType(type, serviceTypeNames),
+              values: attendance.trend.map(point => attendanceTrendByType.get(JSON.stringify([type, point.periodStart])) ?? 0),
+            })),
+          ]} emptyMessage="No physical attendance was recorded at completed services in this period." />
         <ServiceTypeAttendanceChart types={attendance.byServiceType.map(point => ({label: formatServiceType(point.serviceType, serviceTypeNames), attendance: point.physicalCheckIns, completedServices: point.completedServices}))} />
-        {multiple && <ReportChart title="Attendance by Branch" appearance="sparkline" compactHeader labels={branches.map((row) => row.branch.name)} horizontal
-          series={[{ label: "Physical Check-ins", values: branches.map((row) => row.attendance.physicalCheckIns) }]} emptyMessage="No physical attendance was recorded in these branches during this period." />}
+        {multiple && <ReportChart title="Attendance by Branch" appearance="sparkline" compactHeader labels={branches.map((row) => row.branch.name)} horizontal stacked
+          series={attendanceTypes.map(type => ({
+            label: formatServiceType(type, serviceTypeNames),
+            values: branches.map(row => row.attendance.byServiceType.find(point => point.serviceType === type)?.physicalCheckIns ?? 0),
+          }))} emptyMessage="No physical attendance was recorded in these branches during this period." />}
       </div>
     </Section>
 ) },

@@ -12,7 +12,7 @@ assert(['activated','verified'].includes(receipt.phase));
 const actual=snapshot(ctx,'final-verification'),before=read(resolve(ctx.dir,'before.json'));
 assert.equal(actual.security,before.security);assert.equal(actual.migrations,before.migrations);
 for(const t of ['roles','permissions','role_permissions','departments','member_field_definitions'])assert.equal(actual.references[t],before.references[t]);
-for(const [t,n]of Object.entries({members:750,services:d.services.length,attendance_records:d.attendance.length,financial_contributions:d.contributions.length,baptism_records:d.baptisms.length,member_follow_ups:d.followUps.length,profiles:6,account_members:6,user_roles:12,user_branch_access:12,church_branches:2,service_types:3}))assert.equal(actual.counts[t],n,t);
+for(const [t,n]of Object.entries({members:d.members.length,services:d.services.length,attendance_records:d.attendance.length,financial_contributions:d.contributions.length,baptism_records:d.baptisms.length,member_follow_ups:d.followUps.length,profiles:6,account_members:6,user_roles:12,user_branch_access:12,church_branches:2,service_types:3}))assert.equal(actual.counts[t],n,t);
 const stats=query(ctx,`SELECT s.id,s.service_date::text date,s.service_type type,s.church_branch_id branch,
  (SELECT count(*)::int FROM public.attendance_records a WHERE a.service_id=s.id AND a.attendance_status='present') attendees,
  (SELECT sum(c.amount)::int FROM public.financial_contributions c WHERE c.service_id=s.id) collection,
@@ -58,7 +58,7 @@ for(const a of receipt.accounts) {
   await browser.auth.signOut({scope:'local'});accountResults.push({name:a.name,email:a.email,role:a.role,login:true,linked_member:d.staff[a.key],permissions_verified:true});console.log(`Verified login and linked profile: ${a.name}`);
 }
 const analytics=await ctx.client.rpc('get_reports_analytics',{p_branch_ids:d.branches.map(b=>b.id),p_from:d.start,p_to:d.anchor,p_grouping:'month',p_as_of:d.anchor});assert.ifError(analytics.error);
-assert.equal(analytics.data.membership.find(r=>r.branchId===null).nonArchivedMembers,750);
+assert.equal(analytics.data.membership.find(r=>r.branchId===null).nonArchivedMembers,d.members.length);
 const actualTotal=Number(analytics.data.contributions.find(r=>r.branchId===null).totalAmount);assert.equal(actualTotal,d.contributions.reduce((n,c)=>n+c.amount,0));
 const admin=receipt.accounts.find(a=>a.key==='admin');
 const history=await ctx.client.rpc('get_member_status_history',{p_actor_id:admin.id,p_branch_ids:d.branches.map(b=>b.id),p_from:d.start,p_to:d.anchor,p_grouping:'month'});assert.ifError(history.error);

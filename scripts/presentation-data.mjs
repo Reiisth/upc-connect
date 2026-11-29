@@ -37,6 +37,7 @@ export function generatePresentation(anchor, departments) {
   // Requested staff and their relatives share the same branch/household attendance.
   for(const branch of branches) {
     const branchStart=members.length;
+    const branchTarget=branch===branches[0]?455:303;
     if(branch===branches[0]) {
       for(const group of [[ACCOUNTS[1],ACCOUNTS[2]],[ACCOUNTS[0]],[ACCOUNTS[3],ACCOUNTS[5]],[ACCOUNTS[4]]]) {
         const h={id:households.length+1,branch:branch.id,members:[],registered:'2022-12-15'}; households.push(h);
@@ -58,8 +59,8 @@ export function generatePresentation(anchor, departments) {
         parents[m.id]=[father.id,mother.id];
       }
     }
-    while(members.length-branchStart<375) {
-      const registered=members.length-branchStart<350?between('2022-12-01','2022-12-28'):between('2023-01-01',anchor);
+    while(members.length-branchStart<branchTarget) {
+      const registered=members.length-branchStart<branchTarget-15?between('2022-12-01','2022-12-28'):between('2023-01-01',anchor);
       const h={id:households.length+1,branch:branch.id,members:[],registered};households.push(h);
       const last=pick(surnames);addMember(branch,h,random()<.5?'male':'female',integer(24,78),last,random()<.2?null:pick(surnames.filter(s=>s!==last)),registered);
     }
@@ -105,7 +106,8 @@ export function generatePresentation(anchor, departments) {
       const service={id:id(2,services.length+1),church_branch_id:branch.id,name:serviceTypes.find(t=>t.key===type).name,service_type:type,service_date:date,start_time:time,status:completed?'completed':'scheduled',ended_at:completed?`${date}T${type==='sunday_morning'?'11:00:00':type==='prayer_meeting'?'20:30:00':'20:00:00'}+08:00`:null};services.push(service);
       if(!completed)continue;
       const local=members.filter(m=>eligible(m,date)&&branchOn(m,date)===branch.id),month=Number(date.slice(5,7))-1;
-      const target=type==='candlelight_service'?Math.min(local.length-8,integer(326,355)):type==='sunday_morning'?Math.max(200,Math.min(300,Math.round(249+season[month]*175+integer(-22,22)+(Number(date.slice(0,4))-2023)*2))):Math.max(100,Math.round(140+season[month]*100+integer(-18,18)));
+      const main=branch===branches[0];
+      const target=type==='candlelight_service'?Math.min(local.length-8,(main?integer(350,390):integer(255,280))):type==='sunday_morning'?Math.max(200,Math.min(300,Math.round((main?270:228)+season[month]*175+integer(-22,22)+(Number(date.slice(0,4))-2023)*2))):Math.max(100,Math.round((main?160:123)+season[month]*100+integer(-18,18)));
       const present=new Set(),localIds=new Set(local.map(m=>m.id));
       const units=households.map(h=>({h,rows:h.members.map(m=>byMember.get(m)).filter(m=>localIds.has(m.id))})).filter(u=>u.rows.length);
       for(const {h,rows}of shuffled(units)) {
@@ -116,7 +118,7 @@ export function generatePresentation(anchor, departments) {
       assert(present.size>=target-3,`Insufficient roster ${date} ${branch.name}: ${present.size}/${target}`);
       const presentAdults=local.filter(m=>present.has(m.id)&&ageOn(m.birth_date,date)>=18&&!poverty.has(m.id));
       for(const m of local)attendance.push({id:id(3,attendance.length+1),service_id:service.id,member_id:m.id,attendance_status:present.has(m.id)?'present':random()<.06?'excused':'absent',method:'manual',check_in_time:present.has(m.id)?`${date}T${time}+08:00`:null});
-      let collection=0,targetCollection=Math.round((14500+season[month]*12000+integer(-1800,1800))/100)*100;
+      let collection=0,targetCollection=Math.round(((main?16200:12500)+season[month]*12000+integer(-1800,1800))/100)*100;
       targetCollection=Math.max(10500,Math.min(19000,targetCollection));
       const donors=shuffled(presentAdults);
       const largeGift=(type==='candlelight_service'||random()<.035)?donors.find(m=>wealthy.includes(m.id)):null;
@@ -144,7 +146,7 @@ export function generatePresentation(anchor, departments) {
   return {anchor,start:'2023-01-01',branches,serviceTypes,members,services,attendance,contributions,baptisms,followUps,migrations,statusChanges,staff,households,parents,poverty:[...poverty],wealthy,serviceStats};
 }
 export function validatePresentation(d) {
-  assert.equal(d.members.length,750);assert.equal(new Set(d.members.map(fullName)).size,750);
+  assert.equal(d.members.length,758);assert.equal(new Set(d.members.map(fullName)).size,758);
   assert.equal(d.baptisms.filter(b=>b.baptism_type==='water').length,705);
   assert.equal(new Set(d.baptisms.map(b=>`${b.member_id}/${b.baptism_type}`)).size,d.baptisms.length);
   assert(!/demo/i.test(JSON.stringify(d)),'Forbidden text in records');
@@ -161,7 +163,7 @@ export function validatePresentation(d) {
   for(const s of d.serviceStats) {
     if(s.type==='sunday_morning')assert(s.attendees>=200&&s.attendees<=300);
     if(s.type==='prayer_meeting')assert(s.attendees>=100);
-    if(s.type==='candlelight_service')assert(s.attendees>=320);
+    if(s.type==='candlelight_service')assert(s.attendees>=(s.branch===d.branches[0].id?320:245));
     assert(s.collection>=10000);
   }
   for(const c of d.contributions) {assert(!d.poverty.includes(c.member_id));assert(present.has(`${c.service_id}/${c.member_id}`));assert(ageOn(members.get(c.member_id).birth_date,c.contribution_date)>=18);assert(c.amount>=500&&(c.amount<=1000||d.wealthy.includes(c.member_id)));}
@@ -169,6 +171,12 @@ export function validatePresentation(d) {
   for(const b of d.branches) {
     const changes=d.statusChanges.filter(c=>c.branch_id===b.id);assert.equal(changes.reduce((n,c)=>n+c.active_delta,0),d.members.filter(m=>m.church_branch_id===b.id&&m.member_status==='active').length);assert.equal(changes.reduce((n,c)=>n+c.inactive_delta,0),d.members.filter(m=>m.church_branch_id===b.id&&m.member_status==='inactive').length);
   }
+  const [main, secondary]=d.branches.map(branch=>branch.id);
+  const count=(rows,branch)=>rows.filter(row=>row.church_branch_id===branch).length;
+  assert(count(d.members,main)>=d.members.length*.6);
+  for(const rows of [d.baptisms,d.contributions])assert(count(rows,main)>count(rows,secondary));
+  const sum=(branch,key)=>d.serviceStats.filter(service=>service.branch===branch).reduce((total,service)=>total+service[key],0);
+  for(const key of ['attendees','collection'])assert(sum(main,key)>sum(secondary,key));
   const cols=d.serviceStats.map(s=>s.collection),att=type=>d.serviceStats.filter(s=>s.type===type).map(s=>s.attendees);
-  return {members:750,water_baptisms:705,holy_ghost_baptisms:d.baptisms.filter(b=>b.baptism_type==='holy_ghost').length,history:[d.start,d.anchor],branches:d.branches.map(b=>b.name),services:d.services.length,completed_services:d.serviceStats.length,attendance_records:d.attendance.length,sunday_attendance:[Math.min(...att('sunday_morning')),Math.max(...att('sunday_morning'))],friday_attendance:[Math.min(...att('prayer_meeting')),Math.max(...att('prayer_meeting'))],candlelight_attendance:[Math.min(...att('candlelight_service')),Math.max(...att('candlelight_service'))],average_collection:Math.round(cols.reduce((a,b)=>a+b,0)/cols.length),typical_collections_share:cols.filter(c=>c>=10000&&c<=20000).length/cols.length,largest_gift:Math.max(...d.contributions.map(c=>c.amount)),contributions:d.contributions.length,poverty_members:d.poverty.length,children:d.members.filter(m=>ageOn(m.birth_date,d.anchor)<18).length,without_middle_name:d.members.filter(m=>!m.middle_name).length,migration_records:d.migrations.length,follow_ups:d.followUps.length};
+  return {members:d.members.length,water_baptisms:705,holy_ghost_baptisms:d.baptisms.filter(b=>b.baptism_type==='holy_ghost').length,history:[d.start,d.anchor],branches:d.branches.map(b=>b.name),services:d.services.length,completed_services:d.serviceStats.length,attendance_records:d.attendance.length,sunday_attendance:[Math.min(...att('sunday_morning')),Math.max(...att('sunday_morning'))],friday_attendance:[Math.min(...att('prayer_meeting')),Math.max(...att('prayer_meeting'))],candlelight_attendance:[Math.min(...att('candlelight_service')),Math.max(...att('candlelight_service'))],average_collection:Math.round(cols.reduce((a,b)=>a+b,0)/cols.length),typical_collections_share:cols.filter(c=>c>=10000&&c<=20000).length/cols.length,largest_gift:Math.max(...d.contributions.map(c=>c.amount)),contributions:d.contributions.length,poverty_members:d.poverty.length,children:d.members.filter(m=>ageOn(m.birth_date,d.anchor)<18).length,without_middle_name:d.members.filter(m=>!m.middle_name).length,migration_records:d.migrations.length,follow_ups:d.followUps.length};
 }

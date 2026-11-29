@@ -30,6 +30,7 @@ export type WeeklyAttendancePoint = AttendanceCounts & {
   eligibleMemberCount: null; participationRatePercent: null;
 };
 export type AttendanceMetrics = AttendanceCounts & {
+  trendByServiceType?: AttendanceTypePoint[];
   byServiceType: (AttendanceCounts & { serviceType: string })[];
   trend: AttendanceSeriesPoint[];
   weekly: WeeklyAttendancePoint[];
@@ -88,6 +89,7 @@ export type AnalyticsAggregates = {
   membershipTrend: Group<{ periodStart: string; recordsAdded: number; firstAttendances: number }>[];
   attendance: Group<AttendanceCounts>[];
   attendanceByType: Group<AttendanceCounts & { serviceType: string }>[];
+  attendanceTrendByType?: AttendanceTypePoint[];
   attendanceTrend: Group<AttendanceSeriesPoint>[];
   weeklyAttendance: Group<WeeklyAttendancePoint>[];
   followUps: Group<{ total: number; uniqueMembers: number }>[];
@@ -108,3 +110,5 @@ export type MemberStatusHistory = {
   trackingStartedAt: string;
   points: { periodStart: string; asOfDate: string; active: number | null; inactive: number | null }[];
 };
+
+export type AttendanceTypePoint = { serviceType: string; periodStart: string; physicalCheckIns: number };

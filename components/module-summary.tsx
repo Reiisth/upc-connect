@@ -1,4 +1,5 @@
 "use client";
+import { HOLY_GHOST_COLOR } from "@/lib/chart-colors";
 import { ArrowUpRight, ArrowDownRight, ArrowRight } from "lucide-react";
 import { contributionTicker } from "@/lib/contribution-comparison";
 import { useState } from "react";
@@ -46,11 +47,11 @@ export default function ModuleMiniDashboard({ data, branchId, branchName }: { da
     {data.module === "baptisms" && <p className="text-xs text-slate-500">{number("undated")} undated records in this branch scope are excluded from the dated period. Types count records, not distinct people.</p>}
     <div className="grid min-w-0 gap-3 lg:grid-cols-3">
       <div className="min-w-0 lg:col-span-2"><ReportChart compact title={title} kind={isMoney ? "bar" : "line"} money={isMoney} moneyScale={isMoney?"absolute":"relative"} labels={labels}
-        series={isBaptism?[{label:"Water",color:"#365FA6",values:months.map(period=>points.find(row=>row.period===period)?.water??0)},{label:"Holy Ghost",color:"#8B5CB5",values:months.map(period=>points.find(row=>row.period===period)?.holyGhost??0)}]:[{label:isMoney ? "Amount Received" : data.module === "attendance" ? "Physical Check-ins" : "Baptism Records",values:months.map(period => points.find(row => row.period === period)?.value ?? (isMoney ? "0.00" : 0))}]}
+        series={isBaptism?[{label:"Water",color:"#365FA6",values:months.map(period=>points.find(row=>row.period===period)?.water??0)},{label:"Holy Ghost",color:HOLY_GHOST_COLOR,values:months.map(period=>points.find(row=>row.period===period)?.holyGhost??0)}]:[{label:isMoney ? "Amount Received" : data.module === "attendance" ? "Physical Check-ins" : "Baptism Records",values:months.map(period => points.find(row => row.period === period)?.value ?? (isMoney ? "0.00" : 0))}]}
         description={data.module === "attendance" ? "Completed Services only. Present only; includes visiting and inactive Members." : "Monthly totals in the period above."}
         emptyMessage={`No ${data.module === "attendance" ? "physical attendance" : data.module} data for this period.`} /></div>
       <div className="min-w-0"><button type="button" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-[#365FA6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6] lg:hidden" onClick={() => setShowBreakdown(!showBreakdown)} aria-expanded={showBreakdown}>{showBreakdown ? "Hide" : "Show"} {breakdownTitle}</button>
-        <div className={`${showBreakdown ? "block" : "hidden"} mt-2 lg:mt-0 lg:block`}><ReportChart compact title={breakdownTitle} horizontal money={isMoney} moneyScale={isMoney?"absolute":"relative"} labels={categories.map(key=>names[key])}
+        <div className={`${showBreakdown ? "block" : "hidden"} mt-2 lg:mt-0 lg:block`}><ReportChart compact title={breakdownTitle} categoryColors={isBaptism ? ["#5D94E8", HOLY_GHOST_COLOR] : undefined} horizontal money={isMoney} moneyScale={isMoney?"absolute":"relative"} labels={categories.map(key=>names[key])}
           series={[{label:isMoney ? "Amount Received" : "Records", values:categories.map(label => data.breakdown.find(row=>row.branchId===id && row.label===label)?.value ?? (isMoney ? "0.00" : 0))}]}
           emptyMessage="No records for this period." /></div>
       </div>

@@ -44,7 +44,7 @@ export function assembleAnalytics(input: {
         recordCreationTrend: membershipTrend.map((point) => ({ periodStart: point.periodStart, value: point.recordsAdded })),
         firstAttendanceTrend: membershipTrend.map((point) => ({ periodStart: point.periodStart, value: point.firstAttendances })),
       },
-      attendance: { ...attendance, byServiceType: group(data.attendanceByType, id), trend: group(data.attendanceTrend, id), weekly,
+      attendance: { ...attendance, byServiceType: group(data.attendanceByType, id), trend: group(data.attendanceTrend, id), trendByServiceType: id === null ? data.attendanceTrendByType : undefined, weekly,
         eligibleCompletedServiceWeeks: weekly.filter((week) => week.isFinished && !week.isPartialRange).length },
       inactivity: input.inactivityTotals
         ? group(input.inactivityTotals,id)[0] ?? summarizeInactivity([])

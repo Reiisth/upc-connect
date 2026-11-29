@@ -87,7 +87,7 @@ if(receipt.phase==='new-accounts-created') {
     insert('baptism_records',data.baptisms.map(b=>({...b,recorded_by:accountId(b.baptism_type==='water'?'evangelism':'spiritualministries')})))+
     insert('member_follow_ups',data.followUps.map(f=>({...f,created_by:accountId('pastor')})))+
     insert('account_members',receipt.accounts.map(a=>({user_id:a.id,member_id:data.staff[a.key],relationship:'member',can_view:true,can_edit:true})));
-  transact(sql,'seed-core',()=>{const[r]=safeRead('SELECT (SELECT count(*) FROM public.members)::int members,(SELECT count(*) FROM public.baptism_records)::int baptisms;','core-recovery');return r.members===750&&r.baptisms===data.baptisms.length;});
+  transact(sql,'seed-core',()=>{const[r]=safeRead('SELECT (SELECT count(*) FROM public.members)::int members,(SELECT count(*) FROM public.baptism_records)::int baptisms;','core-recovery');return r.members===data.members.length&&r.baptisms===data.baptisms.length;});
   receipt.phase='core-created';save();console.log('Members, families, services, baptisms, migration history and profile links created.');
 }
 if(receipt.phase==='core-created') {
