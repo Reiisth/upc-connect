@@ -4,11 +4,20 @@ test('export route accepts the original portal host behind a proxy and blocks cr
  let calls=0;
  const {POST}=loadTypeScript('app/api/administration/exports/route.ts',{
   '@/lib/data-exports/server':{makeDataExport:async()=>{calls++;return{bytes:Buffer.from('id\r\n1'),fileName:'records.csv',rows:1,format:'csv'};}},
- },{Request,Response});
+ },{Request,Response,ReadableStream});
  const request=(origin,host='portal.example.test')=>{const form=new FormData();form.set('kind','members');form.set('format','csv');return new Request('http://0.0.0.0:3340/api/administration/exports',{method:'POST',headers:{origin,host},body:form});};
- const allowed=await POST(request('https://portal.example.test'));assert.equal(allowed.status,200);assert.match(allowed.headers.get('content-type'),/text\/csv/);assert.equal(calls,1);
+ const allowed=await POST(request('https://portal.example.test'));assert.equal(allowed.status,200);assert.match(allowed.headers.get('content-type'),/text\/csv/);assert.equal(await allowed.text(),'id\r\n1');assert.equal(calls,1);
  for(const origin of ['https://outside.example.test','null','not a URL']){assert.equal((await POST(request(origin))).status,403);}
  assert.equal(calls,1);
+});
+test('large completed export files stream every byte without a buffered payload',async()=>{
+ const bytes=Buffer.alloc(5*1024*1024,65),{POST}=loadTypeScript('app/api/administration/exports/route.ts',{
+  '@/lib/data-exports/server':{makeDataExport:async()=>({bytes,fileName:'records.csv',rows:20000,format:'csv'})},
+ },{Request,Response,ReadableStream});
+ const form=new FormData();form.set('kind','attendance');form.set('format','csv');const response=await POST(new Request('https://portal.example.test/api/administration/exports',{method:'POST',body:form}));
+ assert.equal(response.status,200);assert.equal(response.headers.get('content-length'),null);const reader=response.body.getReader();let total=0,chunks=0;
+ for(;;){const {done,value}=await reader.read();if(done)break;assert(value.length<=64*1024);assert(value.every(byte=>byte===65));total+=value.length;chunks++;}
+ assert.equal(total,bytes.length);assert(chunks>1);
 });
 function harness(rows,options={}){
  const calls=[],events=[],ids=options.ids??['a'];

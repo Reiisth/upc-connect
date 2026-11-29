@@ -22,6 +22,8 @@ Historical contributions and baptisms retain their receiving branch. A member
 movement export masks an inaccessible branch's identifier and name. Rows are
 read during the request; this download is not a transactional database backup.
 Successful exports record their kind, format, row count and selected dates.
+Completed files use a chunked streaming response to avoid the hosting platform's
+[buffered response size limit](https://vercel.com/docs/functions/limitations#request-body-size).
 
 ## System activity
 
