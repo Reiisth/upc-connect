@@ -32,6 +32,26 @@ test('analytics RPC against disposable PostgreSQL', { skip: !enabled }, async (t
     const baseline=baselineCases.map(args=>report(...args));
     sql(readFileSync(path.join(__dirname,'../supabase/migrations/20261129101000_dashboard_attendance_rollups.sql'),'utf8'));
     const normalize=value=>Array.isArray(value)?value.map(normalize).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([key,value])=>[key,normalize(value)])):value;
+    await t.test('completed service counts backfill, snapshot at completion and track historical edits', () => {
+      sql(readFileSync(path.join(__dirname,'../supabase/migrations/20261130110000_completed_service_counts.sql'),'utf8'));
+      const equalToAttendance = `SELECT NOT EXISTS (
+        SELECT 1 FROM services s WHERE s.status='completed' AND
+          (s.present_count,s.excused_count,s.absent_count) IS DISTINCT FROM (
+            (SELECT count(*) FROM attendance_records WHERE service_id=s.id AND attendance_status='present'),
+            (SELECT count(*) FROM attendance_records WHERE service_id=s.id AND attendance_status='excused'),
+            (SELECT count(*) FROM attendance_records WHERE service_id=s.id AND attendance_status='absent')
+          )
+      );`;
+      assert.equal(sql(equalToAttendance),'t');
+      const statements = [
+        "UPDATE services SET status='completed' WHERE status='ongoing';",
+        "UPDATE attendance_records SET attendance_status='excused' WHERE attendance_status='present';",
+        "DELETE FROM attendance_records WHERE attendance_status='excused';",
+      ];
+      for (const statement of statements) {
+        assert.equal(sql(`BEGIN; ${statement} ${equalToAttendance} ROLLBACK;`),'t');
+      }
+    });
     await t.test('optimized service and physical rollups match previous analytics for scope/date/grouping boundaries',()=>{
       baselineCases.forEach((args,index)=>assert.deepEqual(normalize(report(...args)),normalize(baseline[index])));
     });

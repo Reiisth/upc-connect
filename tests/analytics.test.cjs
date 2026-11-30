@@ -107,6 +107,11 @@ function serverHarness({ permissions = ['reports.view'], branchIds = ['a', 'b'],
     gte(key, value) { this.rows = this.rows.filter((row) => this.value(row, key) >= value); return this; }
     lte(key, value) { this.cutoff = value; this.rows = this.rows.filter((row) => this.value(row, key) != null && (key === 'created_at' ? Date.parse(this.value(row, key)) <= Date.parse(value) : this.value(row, key) <= value)); return this; }
     order(key,options={}) { this.orders??=[];this.orders.push({key,options});this.rows.sort((a,b)=>{for(const {key,options} of this.orders){const diff=String(a[key]??'').localeCompare(String(b[key]??''));if(diff)return diff*(options.ascending===false?-1:1);}return 0;});return this; }
+    limit(count) { return this.range(0, count - 1); }
+    async maybeSingle() {
+      const result = await this;
+      return { ...result, data: result.data[0] ?? null };
+    }
     range(from, to) { this.rows = this.rows.slice(from, to + 1); return this; }
     then(resolve, reject) { reads.push(this.table); if(this.options.head)countReads.push({columns:this.columns,options:this.options,cutoff:this.cutoff});return Promise.resolve({ data: this.options.head ? null : this.attendanceFilter ? this.rows.map(row=>({...row,attendance_records:[{count:(row.attendance_records??[]).filter(record=>record.attendance_status===this.attendanceFilter).length}]})) : this.rows, count: this.options.count ? this.rows.length : null, error: this.options.head && countError ? {message:'PRIVATE_COUNT_ERROR'} : null }).then(resolve, reject); }
   }
@@ -274,7 +279,7 @@ test('status history loader enforces reporting access and global branch and date
 
 test('most-attended service counts present attendance in completed services inside the selected dates and scope',async()=>{
  const h=serverHarness();
- const service=(id,branch,date,status,present)=>({id,name:'Service '+id,church_branch_id:branch,service_date:date,start_time:'10:00',status,attendance_records:[...Array.from({length:present},()=>({attendance_status:'present'})),{attendance_status:'excused'},{attendance_status:'absent'}]});
+ const service=(id,branch,date,status,present)=>({id,name:'Service '+id,church_branch_id:branch,service_date:date,start_time:'10:00',status,present_count:present});
  h.tables.services.splice(0,h.tables.services.length,service('first','a','2026-10-01','completed',2),service('latest','a','2026-10-29','completed',2),service('other','b','2026-10-15','completed',3),service('foreign','outside','2026-10-20','completed',10),service('old','a','2026-09-29','completed',12),service('scheduled','a','2026-10-20','scheduled',15));
  const winner=await h.getMostAttendedService({branchId:'a',range:{preset:'custom',from:'2026-10-01',to:'2026-10-29'}});
  assert.equal(winner.id,'latest');assert.equal(winner.attendees,2);assert.equal(winner.name,'Service latest');
@@ -287,6 +292,6 @@ test('most-attended service counts present attendance in completed services insi
 });
 test('most-attended service searches beyond the first service page',async()=>{
  const h=serverHarness({selectedBranch:'a'});
- h.tables.services.splice(0,h.tables.services.length,...Array.from({length:507},(_,i)=>({id:String(i).padStart(4,'0'),name:'Service '+i,church_branch_id:'a',service_date:'2026-10-20',start_time:'10:00',status:'completed',attendance_records:Array.from({length:i===506?3:1},()=>({attendance_status:'present'}))})));
- const winner=await h.getMostAttendedService();assert.equal(winner.id,'0506');assert.equal(winner.attendees,3);assert.equal(h.reads.filter(table=>table==='services').length,2);
+ h.tables.services.splice(0,h.tables.services.length,...Array.from({length:507},(_,i)=>({id:String(i).padStart(4,'0'),name:'Service '+i,church_branch_id:'a',service_date:'2026-10-20',start_time:'10:00',status:'completed',present_count:i===506?3:1})));
+ const winner=await h.getMostAttendedService();assert.equal(winner.id,'0506');assert.equal(winner.attendees,3);assert.equal(h.reads.filter(table=>table==='services').length,1);
 });

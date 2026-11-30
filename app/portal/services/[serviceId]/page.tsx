@@ -28,7 +28,7 @@ async function Content({ params }: Props) {
   const { serviceId } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(serviceId)) notFound();
   const admin = createAdminClient();
-  let query = admin.from("services").select("id,name,service_type,service_date,start_time,ended_at,status,church_branch_id,notes,branch:church_branches(name)").eq("id", serviceId);
+  let query = admin.from("services").select("id,name,service_type,service_date,start_time,ended_at,status,church_branch_id,notes,present_count,excused_count,absent_count,branch:church_branches(name)").eq("id", serviceId);
   if (!access.isSystemAdmin) {
     if (!access.branchIds.length) notFound();
     query = query.in("church_branch_id", access.branchIds);
@@ -41,7 +41,12 @@ async function Content({ params }: Props) {
   const { data: type } = await admin.from("service_types").select("name").eq("key", service.service_type).maybeSingle();
   const canViewAttendance = hasPermission(access.permissions, "attendance.view");
   const attendanceCounts = { present: 0, absent: 0, excused: 0 };
-  if (canViewAttendance) {
+  if (canViewAttendance && service.status === "completed" &&
+      service.present_count !== null && service.excused_count !== null && service.absent_count !== null) {
+    attendanceCounts.present = service.present_count;
+    attendanceCounts.excused = service.excused_count;
+    attendanceCounts.absent = service.absent_count;
+  } else if (canViewAttendance) {
     await Promise.all((["present", "absent", "excused"] as const).map(async attendanceStatus => {
       const { count, error: attendanceError } = await admin.from("attendance_records").select("id", { count: "exact", head: true }).eq("service_id", service.id).eq("attendance_status", attendanceStatus);
       if (attendanceError) throw new Error("Unable to load service attendance.");

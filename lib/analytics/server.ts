@@ -139,7 +139,7 @@ export async function getMemberStatusHistory(request: AnalyticsRequest = {}): Pr
   return data as MemberStatusHistory;
 }
 
-/** Per-service database counts only: no attendee identities are loaded. */
+/** Read the highest stored count across all completed services in scope. */
 export async function getMostAttendedService(request: AnalyticsRequest = {}): Promise<MostAttendedService | null> {
   const context = await getAnalyticsContext();
   const selected = await getPortalBranchId();
@@ -149,20 +149,17 @@ export async function getMostAttendedService(request: AnalyticsRequest = {}): Pr
   const ids = context.branches.filter(branch => !branchId || branch.id === branchId).map(branch => branch.id);
   if (!ids.length) return null;
   const range = resolveAnalyticsDateRange(request.range, analyticsToday(new Date()));
-  const services = await allRows((from, to) => context.admin.from("services")
-    .select("id,name,service_date,start_time,attendance_records(count)")
+  const { data: service, error } = await context.admin.from("services")
+    .select("id,name,service_date,present_count")
     .in("church_branch_id", ids).eq("status", "completed")
     .gte("service_date", range.from).lte("service_date", range.to)
-    .eq("attendance_records.attendance_status", "present")
-    .order("service_date", { ascending: false }).order("start_time", { ascending: false, nullsFirst: false }).order("id").range(from, to));
-  let best: MostAttendedService | null = null;
-  for (const service of services) {
-    const attendees = service.attendance_records?.[0]?.count;
-    if (typeof attendees !== "number" || !Number.isSafeInteger(attendees) || attendees < 0) throw new Error("Service attendance count is unavailable.");
-    // Query order resolves ties by latest service, then ID, including across pages.
-    if (!best || attendees > best.attendees) best = { id: service.id, name: service.name, date: service.service_date, attendees };
-  }
-  return best;
+    .order("present_count", { ascending: false, nullsFirst: false })
+    .order("service_date", { ascending: false })
+    .order("start_time", { ascending: false, nullsFirst: false })
+    .order("id").limit(1).maybeSingle();
+  if (error) throw new Error("Service attendance count is unavailable.");
+  if (!service) return null;
+  return { id: service.id, name: service.name, date: service.service_date, attendees: service.present_count };
 }
 
 /** Current assignments, limited to registrations through the inclusive Manila end date. */
