@@ -35,6 +35,7 @@ export async function printMemberCard(card: HTMLElement, name: string) {
         transform-style: flat !important; break-inside: avoid; page-break-inside: avoid;
       }
       [data-member-card-side] {
+        display: block !important;
         grid-column: auto !important; grid-row: auto !important; min-width: 0;
         transform: none !important; backface-visibility: visible !important;
         box-shadow: none !important; break-inside: avoid; page-break-inside: avoid;
@@ -43,7 +44,12 @@ export async function printMemberCard(card: HTMLElement, name: string) {
       [data-member-card-side] svg { max-width: 100%; }
     `;
     doc.head.append(style);
-    doc.body.append(card.cloneNode(true));
+    const copy = card.cloneNode(true) as HTMLElement;
+    for (const face of copy.querySelectorAll("[data-member-card-side]")) {
+      face.removeAttribute("aria-hidden");
+      face.removeAttribute("inert");
+    }
+    doc.body.append(copy);
     await Promise.race([
       (async () => {
         await Promise.all(sheets);

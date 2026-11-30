@@ -359,7 +359,8 @@ test('GET filters restore applied values, stack on mobile and enable date contro
   assert.ok(html.includes('value="2026-10-01"') && html.includes('value="2026-10-29"'));
   assert.ok(!html.includes('disabled=""'));
   const presetHtml = renderToStaticMarkup(React.createElement(Filters, { branches: branches.slice(0, 2), values: parseReportFilters({}, today).values }));
-  assert.equal((presetHtml.match(/disabled=""/g) || []).length, 2);
+  assert.equal((presetHtml.match(/<input[^>]*type="date"[^>]*disabled=""/g) || []).length, 2);
+  assert.equal((presetHtml.match(/<button[^>]*disabled=""[^>]*aria-label="Open calendar"/g) || []).length, 2);
   assert.ok(html.includes('sm:grid-cols-2') && html.includes('xl:grid-cols-3'));
   const Dashboard = loadTypeScript('app/portal/reports/ReportsDashboard.tsx').default;
   const dashboardHtml = renderToStaticMarkup(React.createElement(Dashboard, { overview: overviewFixture() }));

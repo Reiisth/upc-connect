@@ -1,14 +1,16 @@
 "use client";
 
 import { useState, type ComponentProps } from "react";
-import { IdCardLanyard } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ExternalLink } from "lucide-react";
 import MemberCardModal from "./MemberCardModal";
 
 export default function MemberCardButton({ member }: Pick<ComponentProps<typeof MemberCardModal>, "member">) {
   const [open, setOpen] = useState(false);
   return <>
-    <Button type="button" variant="outline" size="icon" className="shrink-0" aria-label="Show member card" title="Show member card" onClick={() => setOpen(true)}><IdCardLanyard aria-hidden="true" /></Button>
+    <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}
+      className="inline-flex min-h-6 shrink-0 items-center gap-1.5 rounded text-sm font-medium text-[#365FA6] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6]">
+      Member Card <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+    </button>
     {open && <MemberCardModal member={member} onClose={() => setOpen(false)} />}
   </>;
 }

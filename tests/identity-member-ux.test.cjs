@@ -91,6 +91,21 @@ test('Members list defaults to active records and offers archived and all filter
   assert.match(table, /archived=\{member\.is_archived\}/);
 });
 
+test('New Member Cancel renders as a styled link without requiring a Radix slot', () => {
+  const { Button } = loadTypeScript('components/ui/button.tsx');
+  const { MemberChurchForm } = loadTypeScript('app/portal/members/MemberChurchForm.tsx', {
+    '@/components/ui/button': { Button: ({ asChild, children, type }) => {
+      assert.equal(asChild, undefined);
+      return React.createElement(Button, { type }, children);
+    } },
+  });
+  const html = renderToStaticMarkup(React.createElement(MemberChurchForm, {
+    action: () => {}, branches: [{ id: 'a', name: 'North' }], cancelHref: '/portal/members',
+  }));
+  assert.match(html, /<a[^>]*class="[^"]*border-slate-300[^"]*"[^>]*href="\/portal\/members"[^>]*>Cancel<\/a>/);
+  assert.match(html, /<button[^>]*type="submit"[^>]*>Save Member<\/button>/);
+});
+
 test('New Member form omits initial status, retains attendance and church fields, and server ignores submitted status', () => {
   const formSource = fs.readFileSync('app/portal/members/MemberChurchForm.tsx', 'utf8');
   assert.match(formSource, /editing && <FormField label="Member Status"/);

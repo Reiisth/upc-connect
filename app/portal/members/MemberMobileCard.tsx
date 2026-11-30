@@ -28,7 +28,7 @@ export function MemberMobileCard({ member, returnTo, canArchive, canLinkAccount 
         {(member.departed_at || member.is_archived) && <p className="mt-1 text-[10px] font-medium text-slate-500">{member.departed_at ? "Departed" : "Archived"}</p>}
       </div>
       <div className="flex shrink-0 flex-col items-center gap-2">
-        <span role="img" aria-label={`Profile ${complete ? "completed" : "incomplete"}`} title={`Profile ${complete ? "completed" : "incomplete"}`}><ProfileIcon aria-hidden="true" className={`h-4 w-4 ${complete ? "text-[#365FA6]" : "text-slate-400"}`} /></span>
+        <span role="img" aria-label={`Profile ${complete ? "completed" : "incomplete"}`} title={`Profile ${complete ? "completed" : "incomplete"}`}><ProfileIcon aria-hidden="true" className={`h-4 w-4 ${complete ? "text-green-700" : "text-slate-400"}`} /></span>
         <ChevronDown aria-hidden="true" className="h-3 w-3 text-slate-400 transition-transform group-open/member:rotate-180" />
       </div>
     </summary>

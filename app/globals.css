@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+.ui-calendar-input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
 @layer components {
   .ui-popup-surface {
     @apply rounded-2xl border border-slate-200 bg-popover/95 text-popover-foreground shadow-lg;
@@ -21,7 +25,7 @@
     @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-transparent px-3 text-sm font-medium text-slate-600 transition-colors hover:text-[#203264] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#5D94E8] md:min-h-8;
   }
 
-  .ui-tab-trigger:is([aria-current="page"], [aria-selected="true"]) {
+  .ui-tab-trigger:is([aria-current="page"], [aria-selected="true"], [aria-pressed="true"]) {
     @apply border-[#5D94E8]/30 bg-[#EEF3FB] font-semibold text-[#203264];
   }
 }

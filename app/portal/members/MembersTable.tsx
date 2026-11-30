@@ -406,7 +406,7 @@ export default function MembersTable({
                       <StatusBadge
                         variant={
                           member.profile_status === "completed"
-                            ? "info"
+                            ? "success"
                             : "danger"
                         }
                       >

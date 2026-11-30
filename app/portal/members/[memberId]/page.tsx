@@ -94,14 +94,16 @@ async function Content({ params, searchParams }: Props) {
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <MemberAvatar firstName={member.first_name} lastName={member.last_name} status={member.member_status} className="h-14 w-14 text-xl sm:h-16 sm:w-16 sm:text-2xl [&>span:last-child]:h-4 [&>span:last-child]:w-4" />
           <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-2">
-              <h2 className="min-w-0 break-words font-body text-2xl font-semibold leading-tight tracking-tight text-[#203264] sm:text-3xl lg:text-4xl">{fullName}</h2>
-              <MemberCardButton member={{ ...member, department, church_branch: branch }} />
+            <h2 className="min-w-0 break-words font-body text-2xl font-semibold leading-tight tracking-tight text-[#203264] sm:text-3xl lg:text-4xl">{fullName}</h2>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p className="flex min-w-0 items-start gap-1.5 text-sm leading-relaxed text-slate-600">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 break-words">{branch?.name ?? "Not assigned"}</span>
+              </p>
+              <span className="inline-flex border-l border-slate-300 pl-3">
+                <MemberCardButton member={{ ...member, department, church_branch: branch }} />
+              </span>
             </div>
-            <p className="mt-1 flex items-start gap-1.5 text-sm leading-relaxed text-slate-600">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="break-words">{branch?.name ?? "Not assigned"}</span>
-            </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">

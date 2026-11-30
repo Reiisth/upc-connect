@@ -138,8 +138,13 @@ export function MemberRecordsSkeleton({ tab = "profile" }: { tab?: MemberRecords
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <div className="relative shrink-0"><Skeleton className="size-14 rounded-full sm:size-16" /><Skeleton className="absolute bottom-0 right-0 size-4 rounded-full border-2 border-white" /></div>
           <div className="min-w-0">
-            <div className="flex items-center gap-2"><Skeleton className="h-7 w-36 min-w-0 sm:h-9 sm:w-56" /><Skeleton className="size-11 shrink-0 rounded-2xl md:size-9" /></div>
-            <div className="mt-1 flex h-[23px] items-center gap-1.5"><Skeleton className="size-4" /><Skeleton className="h-3 w-24" /></div>
+            <Skeleton className="h-7 w-36 max-w-full sm:h-9 sm:w-56" />
+            <div className="mt-1 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1">
+              <div className="flex items-center gap-1.5"><Skeleton className="size-4" /><Skeleton className="h-3 w-20" /></div>
+              <div className="flex min-h-6 items-center gap-1.5 border-l border-slate-300 pl-3">
+                <Skeleton className="h-3 w-20" /><Skeleton className="size-3.5" />
+              </div>
+            </div>
           </div>
         </div>
         <Skeleton className="h-11 w-32 rounded-2xl md:h-9" />

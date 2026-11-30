@@ -37,7 +37,6 @@ async function NewMemberContent({ searchParams }: { searchParams: Promise<{ crea
         backLabel="Back to Members"
         inTopBar
         title="New Member"
-        description="Create a member record. Account connection is optional and can be managed later."
       />
 
       {created === "1" && <p role="status">Member created. Your account does not have permission to open the record.</p>}

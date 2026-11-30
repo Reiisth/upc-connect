@@ -453,9 +453,6 @@ export default function MemberProfileForm({
                   value={birthDate}
                   max={today}
                   required={isFieldRequired("birth_date")}
-                  onClick={(event) => {
-                    event.currentTarget.showPicker?.();
-                  }}
                   onChange={(event) => {
                     setBirthDate(event.target.value);
 
@@ -657,9 +654,6 @@ export default function MemberProfileForm({
                   type="date"
                   defaultValue={member.wedding_anniversary ?? ""}
                   required={isFieldRequired("wedding_anniversary")}
-                  onClick={(event) => {
-                    event.currentTarget.showPicker?.();
-                  }}
                   onChange={() => {
                     setFieldErrors((current) => ({
                       ...current,

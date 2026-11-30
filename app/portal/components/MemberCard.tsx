@@ -9,6 +9,7 @@ import Link from "next/link";
 import { ArrowLeft, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { printMemberCard } from "./print-member-card";
+import { cn } from "@/lib/utils";
 
 type MemberCardProps = {
   member: {
@@ -44,6 +45,7 @@ type MemberCardProps = {
   };
   showBackToProfiles?: boolean;
   accountEmail?: string | null;
+  inDialog?: boolean;
 };
 
 function calculateAge(birthDate: string | null) {
@@ -68,7 +70,8 @@ function calculateAge(birthDate: string | null) {
 export default function MemberCard({
   member,
   accountEmail,
-  showBackToProfiles = false
+  showBackToProfiles = false,
+  inDialog = false,
 }: MemberCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [printing, setPrinting] = useState(false);
@@ -106,7 +109,7 @@ export default function MemberCard({
   return (
     <div className="mx-auto w-full max-w-[420px]">
       {/* FRONT / BACK SWITCH */}
-      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-y-3">
+      <div className={cn("mb-3 items-center gap-y-3", inDialog ? "flex flex-wrap justify-between gap-x-2" : "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]")}>
         {showBackToProfiles ? (
           <Link
             href="/portal/profile"
@@ -117,11 +120,12 @@ export default function MemberCard({
           </Link>
         ) : null}
 
-        <div className="col-start-2 flex rounded-xl bg-white p-1 shadow-sm">
+        <div role="group" aria-label="Member card side" className={inDialog ? "ui-tab-list inline-flex" : "col-start-2 flex rounded-xl bg-white p-1 shadow-sm"}>
           <button
             type="button"
+            aria-pressed={side === "front"}
             onClick={() => setSide("front")}
-            className={`rounded-lg px-4 py-2 text-sm font-medium transition ${side === "front"
+            className={inDialog ? "ui-tab-trigger" : `rounded-lg px-4 py-2 text-sm font-medium transition ${side === "front"
               ? "bg-[#203264] text-white"
               : "text-muted-foreground"
               }`}
@@ -131,8 +135,9 @@ export default function MemberCard({
 
           <button
             type="button"
+            aria-pressed={side === "back"}
             onClick={() => setSide("back")}
-            className={`rounded-lg px-4 py-2 text-sm font-medium transition ${side === "back"
+            className={inDialog ? "ui-tab-trigger" : `rounded-lg px-4 py-2 text-sm font-medium transition ${side === "back"
               ? "bg-[#203264] text-white"
               : "text-muted-foreground"
               }`}
@@ -140,7 +145,7 @@ export default function MemberCard({
             Back
           </button>
         </div>
-        <Button type="button" variant="outline" size="sm" className="col-start-3 justify-self-end px-2 sm:px-3" aria-label="Print Card" title="Print Card" disabled={printing} onClick={async () => {
+        <Button type="button" variant="outline" size="sm" className={inDialog ? "ml-auto px-2.5" : "col-start-3 justify-self-end px-2 sm:px-3"} aria-label="Print Card" title="Print Card" disabled={printing} onClick={async () => {
           if (!cardRef.current) return;
           setPrinting(true);
           setPrintError(null);
@@ -149,7 +154,7 @@ export default function MemberCard({
           finally { setPrinting(false); }
         }}>
           <Printer aria-hidden="true" />
-          <span className="hidden sm:inline">{printing ? "Preparing..." : "Print Card"}</span>
+          <span className={inDialog ? undefined : "hidden sm:inline"}>{printing ? "Preparing..." : "Print Card"}</span>
         </Button>
       </div>
       {printError && <FeedbackMessage>{printError}</FeedbackMessage>}
@@ -157,12 +162,13 @@ export default function MemberCard({
         <div
           ref={cardRef}
           data-member-card-sides
-          className={`grid w-full transition-transform duration-500 [transform-style:preserve-3d] ${side === "back" ? "[transform:rotateY(180deg)]" : ""
+          className={inDialog ? "grid w-full" : `grid w-full transition-transform duration-500 [transform-style:preserve-3d] ${side === "back" ? "[transform:rotateY(180deg)]" : ""
             }`}
         >
           {/* FRONT */}
-          <div data-member-card-side className="col-start-1 row-start-1 overflow-hidden rounded-3xl border bg-white shadow-lg [backface-visibility:hidden]">
-            <div className="border-b bg-brand-gradient px-5 py-4 text-white">
+          <div data-member-card-side aria-hidden={side !== "front"} inert={side !== "front"}
+            className={cn("col-start-1 row-start-1 min-w-0 overflow-hidden rounded-3xl border bg-white", inDialog ? "shadow-sm" : "shadow-lg [backface-visibility:hidden]", inDialog && side !== "front" && "hidden")}>
+            <div className={cn("border-b bg-brand-gradient text-white", inDialog ? "px-3.5 py-2.5 sm:px-5 sm:py-3" : "px-5 py-4")}>
               <div className="flex items-center gap-3">
                 <div className="rounded-full p-1">
                   <Image
@@ -186,20 +192,20 @@ export default function MemberCard({
               </div>
             </div>
 
-            <div className="p-5">
+            <div className={inDialog ? "p-3.5 sm:p-5" : "p-5"}>
               {/* NAME + AVATAR */}
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <h2 className="font-body text-xl font-semibold leading-tight text-[#203264] sm:text-2xl">
+                  <h2 className="break-words font-body text-xl font-semibold leading-tight text-[#203264] sm:text-2xl">
                     {fullName}
                   </h2>
 
-                  <p className="mt-1 text-l text-muted-foreground">
+                  {(!inDialog || member.nickname) && <p className="mt-1 break-words text-sm text-muted-foreground">
                     {member.nickname ? `“${member.nickname}”` : "—"}
-                  </p>
+                  </p>}
                 </div>
 
-                <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#EEF3FB] text-[#203264] shadow-sm">
+                <div className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#EEF3FB] text-[#203264] shadow-sm", inDialog ? "size-14 sm:size-20" : "size-20")}>
                   {member.photo_url ? (
                     <Image
                       src={member.photo_url}
@@ -218,7 +224,7 @@ export default function MemberCard({
               </div>
 
               {/* KEY MEMBER INFO */}
-              <div className="mt-6 grid grid-cols-2 gap-4">
+              <div className={cn("grid grid-cols-2 gap-4", inDialog ? "mt-4" : "mt-6")}>
                 <InfoItem
                   label="Church Branch"
                   value={member.church_branch?.name || "—"}
@@ -231,12 +237,12 @@ export default function MemberCard({
               </div>
 
               {/* QR CODE */}
-              <div className="mt-6 flex flex-col items-center rounded-2xl bg-[#EEF3FB] p-5">
+              <div className={cn("flex flex-col items-center rounded-2xl bg-[#EEF3FB]", inDialog ? "mt-4 p-3" : "mt-6 p-5")}>
                 <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-[#365FA6]">
                   Attendance QR
                 </p>
 
-                <div className="rounded-2xl bg-white p-4 shadow-sm">
+                <div className="max-w-full rounded-2xl bg-white p-4 shadow-sm">
                   <QRCode value={member.id} size={180} className="h-auto max-w-full" />
                 </div>
 
@@ -248,13 +254,14 @@ export default function MemberCard({
           </div>
 
           {/* BACK */}
-          <div data-member-card-side className="col-start-1 row-start-1 rounded-3xl border bg-white p-5 shadow-lg [backface-visibility:hidden] [transform:rotateY(180deg)]">
+          <div data-member-card-side aria-hidden={side !== "back"} inert={side !== "back"}
+            className={cn("col-start-1 row-start-1 min-w-0 rounded-3xl border bg-white", inDialog ? "p-3.5 shadow-sm sm:p-5" : "p-5 shadow-lg [backface-visibility:hidden] [transform:rotateY(180deg)]", inDialog && side !== "back" && "hidden")}>
             <div className="border-b pb-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-[#365FA6]">
                 Member Details
               </p>
 
-              <h2 className="mt-1 font-body text-xl font-semibold text-[#203264]">
+              <h2 className="mt-1 break-words font-body text-xl font-semibold text-[#203264]">
                 {fullName}
               </h2>
             </div>

@@ -1,6 +1,9 @@
 import Link from "@/components/ui/intent-link";
+import { UserPlus } from "lucide-react";
 import { WorkingContextField } from "@/components/ui/working-context-field";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { standardCardPadding } from "@/components/ui/card";
 import { FormActions } from "@/components/ui/form-actions";
 import { FormField } from "@/components/ui/form-field";
 import { FormSection } from "@/components/ui/form-section";
@@ -18,13 +21,15 @@ export function MemberChurchForm({ action, branches, departments = [], member, e
 }) {
   return <form action={action} className="space-y-6">
     {!embedded && <WorkingContextField fallback={cancelHref} />}
-    <FormSection className={embedded ? "border-0 p-0 shadow-none" : undefined} title={embedded ? undefined : editing ? "Church Information" : "Member Information"}
-      description={editing ? "Update church-controlled information." : "Add a member record. Personal details can be completed after an account is connected."}>
+    <FormSection className={embedded ? "border-0 p-0 shadow-none" : editing ? undefined : `rounded-3xl shadow-sm ${standardCardPadding}`}
+      title={embedded ? undefined : editing ? "Church Information" : "Member Information"}
+      icon={!embedded && !editing ? <UserPlus /> : undefined}
+      description={editing ? "Update church-controlled information." : undefined}>
       <fieldset disabled={pending} className="grid gap-5 md:grid-cols-2">
         {!editing && (["first_name", "middle_name", "last_name"] as const).map((key) => <FormField key={key} label={{ first_name: "First Name", middle_name: "Middle Name", last_name: "Last Name" }[key]} htmlFor={key} required={key !== "middle_name"}>
           <Input id={key} name={key} defaultValue={member?.[key] ?? ""} maxLength={120} required={key !== "middle_name"} />
         </FormField>)}
-        <FormField label="Church Branch" htmlFor="church_branch_id" required description="Changing branch requires access to both branches and automatically records a transfer dated today.">
+        <FormField label="Church Branch" htmlFor="church_branch_id" required description={editing ? "Changing branch requires access to both branches and automatically records a transfer dated today." : undefined}>
           <Select id="church_branch_id" name="church_branch_id" defaultValue={member?.church_branch_id ?? ""} required>
             <option value="" disabled>Select a branch</option>
             {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
@@ -47,7 +52,8 @@ export function MemberChurchForm({ action, branches, departments = [], member, e
         </FormField>}
       </fieldset>
       <FormActions>
-        {onCancel ? <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>Cancel</Button> : <Button variant="outline" asChild><Link restoreContext href={cancelHref}>Cancel</Link></Button>}
+        {onCancel ? <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>Cancel</Button> :
+          <Link restoreContext href={cancelHref} className={buttonVariants({ variant: "outline" })}>Cancel</Link>}
         <Button type="submit" disabled={pending || !branches.length}>{pending ? "Saving..." : editing ? "Save Changes" : "Save Member"}</Button>
       </FormActions>
     </FormSection>
