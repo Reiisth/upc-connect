@@ -3,7 +3,7 @@ import { PageSkeleton } from "@/components/ui/page-skeleton";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { ClipboardCheck, QrCode } from "lucide-react";
+import { QrCode } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -89,8 +89,7 @@ async function AttendanceServiceContent({
       <PageHeader
         backHref="/portal/attendance"
         backLabel="Back to Attendance"
-        eyebrow="Attendance"
-        eyebrowIcon={<ClipboardCheck className="h-4 w-4" />}
+        inTopBar
         title={service.name}
         description={service.status === "ongoing" ? "Review and record attendance for this Ongoing Service." : service.status === "scheduled" ? "Upcoming Service information. Attendance opens at the start time." : "Read-only recorded attendance history for this Service."}
         action={

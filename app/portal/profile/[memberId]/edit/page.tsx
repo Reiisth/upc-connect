@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { UserRound } from "lucide-react";
+
 
 import { requireOwnedProfile } from "../../access";
 import { saveMemberProfile } from "../../actions";
@@ -91,8 +91,7 @@ async function EditMemberProfileContent({
       <PageHeader
         backHref={`/portal/profile/${memberId}`}
         backLabel="Back to Profile"
-        eyebrow="Profile Management"
-        eyebrowIcon={<UserRound className="h-4 w-4" />}
+        inTopBar
         title="Edit Profile"
         description={`Update the profile information for ${member.first_name} ${member.last_name}.`}
       />

@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { isProfileDefinition, orderPersonalAnniversary } from "@/lib/member-field-policy";
 import { Suspense } from "react";
-import { SlidersHorizontal } from "lucide-react";
+
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdministrationPermission } from "@/app/portal/administration/access";
@@ -51,7 +51,7 @@ async function FieldManagementContent() {
   return (
     <PageContainer>
       <PageHeader backHref="/portal/administration" backLabel="Back to Administration"
-        eyebrow="Administration" eyebrowIcon={<SlidersHorizontal className="h-4 w-4" />}
+        inTopBar
         title="Profile Fields" description="Configure the fields used in member profiles." />
       <FieldManagementTable fields={orderPersonalAnniversary((fields ?? []).filter(isProfileDefinition))} />
     </PageContainer>

@@ -2,7 +2,7 @@ import { PageSkeleton } from "@/components/ui/page-skeleton";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { Building2 } from "lucide-react";
+
 
 import { updateBranch } from "./../../actions";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -70,8 +70,7 @@ async function EditBranchContent({
       <PageHeader
         backHref="/portal/administration/branches"
         backLabel="Back to Church Branches"
-        eyebrow="Church Branches"
-        eyebrowIcon={<Building2 className="h-4 w-4" />}
+        inTopBar
         title="Edit Church Branch"
         description={`Update the information for ${branch.name}.`}
       />

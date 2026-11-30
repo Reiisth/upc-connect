@@ -77,8 +77,7 @@ async function BranchesContent() {
       <PageHeader
         backHref="/portal/administration"
         backLabel="Back to Administration"
-        eyebrow="Administration"
-        eyebrowIcon={<Building2 className="h-4 w-4" />}
+        inTopBar
         title="Church Branches"
         description="Create, edit, and manage the church branches available in UPC Connect."
         action={canManageBranches ? (

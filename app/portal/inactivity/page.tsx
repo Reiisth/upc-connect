@@ -49,7 +49,7 @@ async function InactivityContent({ searchParams }: PageProps) {
           {monitoringUnavailable ? <FeedbackMessage>
             Inactivity summaries could not be loaded. Try a single branch or refresh the page.
           </FeedbackMessage> : <InactivityMonitoring rows={rows} canCreateFollowUps={canCreateFollowUps} canViewFollowUps={canViewFollowUps} canViewMemberStatus={canViewMemberStatus} canUpdateMemberStatus={canUpdateMemberStatus} />}
-          {canManageSettings && <details className="rounded-2xl border border-slate-200 bg-white p-4">
+          {canManageSettings && <details className="rounded-xl border border-slate-200 bg-white p-4">
             <summary className="cursor-pointer text-sm font-medium text-slate-600">Follow-up Threshold Settings</summary>
             <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">{branches.map(branch => <ThresholdSettings key={branch.id} branch={branch} canManage={canManageSettings} />)}</div>
           </details>}

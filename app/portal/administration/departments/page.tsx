@@ -41,8 +41,7 @@ async function DepartmentsContent() {
       <PageHeader
         backHref="/portal/administration"
         backLabel="Back to Administration"
-        eyebrow="Administration"
-        eyebrowIcon={<Network className="h-4 w-4" />}
+        inTopBar
         title="Church Departments"
         description="Manage the global department options used in Member church information."
         action={canManage ? <Button asChild><Link href="/portal/administration/departments/new"><Plus />Add Department</Link></Button> : undefined}

@@ -30,11 +30,12 @@ test('password errors identify every affected field before calling the server an
  tree=h.render({});await tree.props.onSubmit({preventDefault(){}});assert.equal(calls,1);
 });
 
-test('pending confirmations cannot dismiss by Escape, backdrop or Close, and start on the safe action',()=>{
+test('pending confirmations cannot dismiss by Escape, backdrop or Cancel, and start on the safe action',()=>{
  let closes=0;const {ConfirmActionModal}=loadTypeScript('components/ui/confirm-action-modal.tsx');
  const html=renderToStaticMarkup(React.createElement(ConfirmActionModal,{open:true,loading:true,title:'Archive?',description:'Records preserved.',onClose(){},onConfirm(){}}));
  assert.match(html,/<dialog/);assert.match(html,/aria-labelledby=/);assert.match(html,/aria-describedby=/);assert.match(html,/data-dialog-initial-focus/);
- assert.match(html,/<button[^>]*disabled=""[^>]*aria-label="Close"/);
+ assert.match(html,/role="alertdialog"/);
+ assert.match(html,/<button[^>]*data-dialog-initial-focus="true"[^>]*disabled=""[^>]*>Cancel<\/button>/);
  const h=clientHooks('components/ui/dialog.tsx',{},'Dialog');
  let tree=h.render({open:true,dismissible:false,labelledBy:'title',onClose:()=>closes++,children:'Content'});
  tree.props.onCancel({preventDefault(){}});tree.props.onClick({target:tree,currentTarget:tree});assert.equal(closes,0);

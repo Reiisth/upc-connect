@@ -4,6 +4,7 @@ import { hasPermission,type PermissionKey } from "@/lib/permissions";
 import { getAdministrationHubPermissions } from "./access";
 import { ClickableCard } from "@/components/ui/clickable-card";
 import { BranchCard } from "@/components/ui/branch-card";
+import { PageHeader } from "@/components/ui/page-header";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 
@@ -26,11 +27,11 @@ const groups=[
 export default function AdministrationPage(){return <Suspense fallback={<PageSkeleton showHeader={false} kind="profiles" metrics={0} label="administration"/>}><Content/></Suspense>;}
 async function Content(){
  const permissions=await getAdministrationHubPermissions();
- return <PageContainer><BranchCard/><h1 className="sr-only">Administration</h1>
+ return <PageContainer><BranchCard/><div className="space-y-4"><PageHeader variant="overview" title="Administration"/>
  {groups.map(group=>{const items=group.items.filter(item=>item.permissions.some(permission=>hasPermission(permissions,permission as PermissionKey)));return items.length>0&&<section key={group.title} className="space-y-3" aria-label={group.title}>
   <h2 className="text-sm font-semibold tracking-wide text-slate-500">{group.title}</h2>
-  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{items.map(item=><ClickableCard key={item.href} href={item.href} className="group min-w-0 p-4 sm:p-5">
+  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{items.map(item=><ClickableCard key={item.href} href={item.href} className="group min-w-0">
    <div className="flex items-start gap-3"><item.icon aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[#5D94E8]"/><div className="min-w-0 flex-1"><h3 className="font-semibold text-[#203264]">{item.label}</h3><p className="mt-1 text-sm leading-relaxed text-slate-500">{item.description}</p></div><ArrowUpRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:text-[#365FA6]"/></div>
   </ClickableCard>)}</div>
- </section>;})}</PageContainer>;
+ </section>;})}</div></PageContainer>;
 }

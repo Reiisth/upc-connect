@@ -60,7 +60,7 @@ test('departure and return actions reauthorize archive permission and delegate t
 
 test('departure confirmation explains operational effect and invokes explicit action',async()=>{
  let departures=0;const h=clientHooks('app/portal/members/MemberDepartureControl.tsx',{'./actions':{recordMemberDeparture:async()=>departures++}},'MemberDepartureControl');
- let tree=h.render({memberId:'member'});findElement(tree,e=>e.props.children&&Array.isArray(e.props.children)&&e.props.children.includes('Record Departure')).props.onClick();
+ let tree=h.render({memberId:'member'});findElement(tree,e=>e.props.children==='Record Departure').props.onClick();
  tree=h.render({memberId:'member'});const modal=findElement(tree,e=>e.props.title==='Record departure from the church?');assert.equal(modal.props.open,true);assert.match(modal.props.description,/archives/);assert.match(modal.props.description,/ordinary archive/);
  modal.props.onConfirm();await h.settle();assert.equal(departures,1);
 });

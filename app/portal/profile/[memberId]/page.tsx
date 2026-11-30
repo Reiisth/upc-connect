@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import MemberCard from "../../components/MemberCard";
 import EditProfileButton from "./EditProfileButton";
-import { UserRound } from "lucide-react";
+
 
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
@@ -86,8 +86,7 @@ async function MemberProfileContent({
         <PageHeader
           backHref="/portal/profile"
           backLabel="Back to Profiles"
-          eyebrow="Member Profile"
-          eyebrowIcon={<UserRound className="h-4 w-4" />}
+          inTopBar
           title="Complete Profile"
           description={`Complete the profile information for ${member.first_name} ${member.last_name}.`}
         />
@@ -117,8 +116,7 @@ async function MemberProfileContent({
       <PageHeader
         backHref="/portal/profile"
         backLabel="Back to Profiles"
-        eyebrow="Member Profile"
-        eyebrowIcon={<UserRound className="h-4 w-4" />}
+        inTopBar
         title="Member Profile"
         description="View your member card and profile information."
       />

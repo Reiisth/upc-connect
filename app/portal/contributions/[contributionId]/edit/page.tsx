@@ -1,7 +1,7 @@
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { HandCoins } from "lucide-react";
+
 
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
@@ -64,8 +64,7 @@ async function EditContributionContent({
       <PageHeader
         backHref="/portal/contributions"
         backLabel="Back to Contributions"
-        eyebrow="Financial Operations"
-        eyebrowIcon={<HandCoins className="h-4 w-4" />}
+        inTopBar
         title="Edit Contribution"
         description="Correct contribution details while preserving its historical branch and original recorder."
       />

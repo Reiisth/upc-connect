@@ -11,11 +11,12 @@ type DialogProps = {
   dismissible?: boolean;
   busy?: boolean;
   className?: string;
+  role?: "alertdialog";
   children: ReactNode;
 };
 
 /** Native modal dialogs provide top-layer rendering and make the background inert. */
-export function Dialog({ open, onClose, labelledBy, describedBy, dismissible = true, busy = false, className, children }: DialogProps) {
+export function Dialog({ open, onClose, labelledBy, describedBy, dismissible = true, busy = false, className, role, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!open || !ref.current) return;
@@ -38,8 +39,8 @@ export function Dialog({ open, onClose, labelledBy, describedBy, dismissible = t
   }, [open]);
 
   if (!open) return null;
-  return <dialog ref={ref} tabIndex={-1} aria-modal="true" aria-busy={busy || undefined} aria-labelledby={labelledBy} aria-describedby={describedBy}
-    className={cn("fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 sm:p-6 shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm", className)}
+  return <dialog ref={ref} tabIndex={-1} role={role} aria-modal="true" aria-busy={busy || undefined} aria-labelledby={labelledBy} aria-describedby={describedBy}
+    className={cn("fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-4 text-slate-900 sm:p-5 shadow-lg backdrop:bg-black/40", className)}
     onCancel={event => { event.preventDefault(); if (dismissible) onClose(); }}
     onClick={event => {
       if (!dismissible || event.target !== event.currentTarget) return;

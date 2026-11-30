@@ -73,7 +73,7 @@ export default function FollowUpsTable({ rows, today, canUpdate ,
   return (
     <section aria-label="Follow-up records" className="space-y-4">
       <BranchCard range={{...{from:filters.dateFrom,to:filters.dateTo},controls:(<form onSubmit={applyRange} aria-label="Follow-up date range">
-        <fieldset aria-labelledby="follow-ups-range-title" className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
+        <fieldset aria-labelledby="follow-ups-range-title" className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
           <h2 id="follow-ups-range-title" className="mb-3 text-sm font-semibold text-[#203264]">Follow-up date range</h2>
           <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 sm:grid-cols-2">
             <FormField label="Period" htmlFor="follow-ups-period" className="col-span-1 sm:col-span-2 lg:col-span-1">

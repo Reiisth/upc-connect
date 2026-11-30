@@ -44,11 +44,23 @@ test('baptism records show both types, preserve unknown dates and hide foreign-b
  const html=await harness().html();
  for(const label of ['Maria Santos','Water Baptism','Holy Ghost Baptism','Date not recorded','Water record','Holy Ghost record']) assert.ok(html.includes(label),label);
  assert.ok(!html.includes('PRIVATE RECORD'));
+ assert.equal((html.match(/aria-label="(?:Water|Holy Ghost) Baptism"/g) ?? []).length, 2);
+ assert.doesNotMatch(html, /<table|pt-4 border-slate-200|border-t border-slate-200/);
+ assert.match(html, /h-4 w-4 shrink-0 text-sky-600/);
+ assert.match(html, /h-4 w-4 shrink-0 text-amber-600/);
  assert.ok(!html.includes('pagination') && !html.includes('>Edit<'));
 });
 test('baptism records require view permission and current branch or accessible historical records', async () => {
  const denied=harness({permitted:false});await assert.rejects(denied.html(),/denied/);assert.equal(denied.reads.length,0);
  await assert.rejects(harness({history:false}).html(),/not-found/);
  const empty=await harness({history:false,home:'allowed'}).html();
- assert.ok(empty.includes('No baptism records') && empty.includes('No accessible record'));
+ assert.equal((empty.match(/No accessible record/g) ?? []).length, 2);
+});
+const { MemberRecordsPanelSkeleton } = loadTypeScript('app/portal/members/[memberId]/MemberRecordsSkeleton.tsx');
+test('baptism loading uses a single compact card with two type sections', () => {
+ const html = renderToStaticMarkup(React.createElement(MemberRecordsPanelSkeleton, { tab: 'baptisms' }));
+ assert.match(html, /aria-label="Loading Baptisms"/);
+ assert.match(html, /space-y-2\.5 p-3 sm:p-4/);
+ assert.equal((html.match(/h-4 w-4/g) ?? []).length, 2);
+ assert.equal((html.match(/tabular-nums/g) ?? []).length, 1);
 });

@@ -39,8 +39,7 @@ async function NewServiceContent() {
       <PageHeader
         backHref="/portal/services"
         backLabel="Back to Services"
-        eyebrow="Attendance Operations"
-        eyebrowIcon={<CalendarPlus className="h-4 w-4" />}
+        inTopBar
         title="New Service"
         description="Create a service schedule for an assigned active branch."
       />

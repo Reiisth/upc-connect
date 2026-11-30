@@ -6,8 +6,8 @@ export function RecoverySkeleton({ fields, label }: { fields: number; label: str
   return (
     <RecoveryLayout>
       <div role="status" aria-label={`Loading ${label}`} aria-busy="true" data-page-loading="true">
-        <Card className="w-full rounded-3xl" aria-hidden="true">
-          <CardContent className="p-6 sm:p-8">
+        <Card className="w-full rounded-xl" aria-hidden="true">
+          <CardContent className="p-5 sm:p-6">
             <Skeleton className="h-11 w-11 rounded-2xl" />
             <Skeleton className="mt-5 h-5 w-32" />
             <Skeleton className="mt-1 h-8 w-4/5" />

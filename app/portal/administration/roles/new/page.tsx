@@ -1,6 +1,6 @@
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { Suspense } from "react";
-import { ShieldCheck } from "lucide-react";
+
 
 import { hasPermission } from "@/lib/permissions";
 
@@ -34,8 +34,7 @@ async function NewRoleContent() {
       <PageHeader
         backHref="/portal/administration/roles"
         backLabel="Back to Roles & Permissions"
-        eyebrow="Administration"
-        eyebrowIcon={<ShieldCheck className="h-4 w-4" />}
+        inTopBar
         title="Add Role"
         description="Create a custom role without changing any existing role assignments."
       />

@@ -84,8 +84,7 @@ async function NewStaffAccountContent() {
       <PageHeader
         backHref="/portal/accounts/staff"
         backLabel="Back to Staff Accounts"
-        eyebrow="Staff Accounts"
-        eyebrowIcon={<ShieldPlus className="h-4 w-4" />}
+        inTopBar
         title="New Staff Account"
         description="Invite a new staff user or grant staff access to an existing account."
       />

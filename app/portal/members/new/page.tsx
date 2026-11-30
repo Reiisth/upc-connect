@@ -35,8 +35,7 @@ async function NewMemberContent({ searchParams }: { searchParams: Promise<{ crea
       <PageHeader
         backHref="/portal/members"
         backLabel="Back to Members"
-        eyebrow="Member Management"
-        eyebrowIcon={<UserPlus className="h-4 w-4" />}
+        inTopBar
         title="New Member"
         description="Create a member record. Account connection is optional and can be managed later."
       />

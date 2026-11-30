@@ -24,10 +24,10 @@ export default function MemberChurchEditor({ memberId, canEdit, children, ...opt
     const timer = setTimeout(() => setShowSaved(false), 4000);
     return () => { clearTimeout(timer); setShowSaved(false); };
   }, [showSaved]);
-  return <Card><CardContent className="space-y-4 p-4 sm:p-5">
-    <div className="flex flex-wrap items-center justify-between gap-2">
+  return <Card><CardContent className="space-y-2.5 p-3 sm:p-4">
+    <div className="flex flex-wrap items-center gap-1">
       <h2 className="flex items-center gap-2 font-semibold text-[#203264]"><Church className="h-4 w-4 text-[#365FA6]" aria-hidden="true" />Church Information</h2>
-      {canEdit && !editing && <Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={() => { setShowSaved(false); setEditing(true); }}><Pencil aria-hidden="true" />Edit church information</Button>}
+      {canEdit && !editing && <Button type="button" size="icon" variant="ghost" className="h-9 w-9 rounded-full text-[#365FA6] md:h-7 md:w-7" aria-label="Edit church information" title="Edit church information" onClick={() => { setShowSaved(false); setEditing(true); }}><Pencil aria-hidden="true" /></Button>}
     </div>
     {editing ? <>
       <MemberChurchForm {...options} embedded editing action={action} onCancel={() => setEditing(false)} pending={pending} />

@@ -43,7 +43,7 @@ export default function InactivityMonitoring({ rows, ...permissions }: Props) {
       <h2 id="follow-up-members-title" className="text-lg font-semibold text-[#203264]">Members Needing Follow-up <span className="ml-2 text-sm font-medium tabular-nums text-slate-500">{needsFollowUp.length}</span></h2>
       <InactivityTable {...permissions} rows={needsFollowUp} showSummary={false} hideControls sharedSort={tableSort} resetKey={resetKey} group="follow-up" statePrefix="followUp." label="Members needing follow-up" />
     </section>
-    <details className="group/regular rounded-2xl border border-slate-200 bg-white">
+    <details className="group/regular rounded-xl border border-slate-200 bg-white">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl p-4 font-semibold text-[#203264] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5D94E8] [&::-webkit-details-marker]:hidden">
         <span>Regular Members <span className="ml-2 text-sm font-medium tabular-nums text-slate-500">{regularMembers.length}</span></span>
         <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 transition-transform group-open/regular:rotate-180" />

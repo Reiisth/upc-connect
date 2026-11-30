@@ -16,7 +16,7 @@ export function MemberMobileCard({ member, returnTo, canArchive, canLinkAccount 
   const complete = member.profile_status === "completed";
   const ProfileIcon = complete ? BadgeCheck : CircleAlert;
   const account = member.account_status === "connected" ? "Connected" : member.account_status === "invited" ? "Invited" : "No Account";
-  return <details className="group/member rounded-2xl border border-slate-200 bg-white shadow-sm">
+  return <details className="group/member rounded-xl border border-slate-200 bg-white shadow-sm">
     <summary className="flex min-h-20 cursor-pointer list-none items-center gap-3 rounded-2xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5D94E8] [&::-webkit-details-marker]:hidden">
       <MemberAvatar firstName={member.first_name} lastName={member.last_name} status={member.member_status} />
       <div className="min-w-0 flex-1">

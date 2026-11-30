@@ -3,7 +3,7 @@ import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { Suspense } from "react";
 import Link from "@/components/ui/intent-link";
 import { notFound } from "next/navigation";
-import { CalendarDays, Pencil, ClipboardCheck } from "lucide-react";
+import { Pencil, ClipboardCheck } from "lucide-react";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent } from "@/components/ui/card";
@@ -59,7 +59,7 @@ async function Content({ params }: Props) {
   const duration = minutes === null ? (status === "ongoing" ? "In progress" : "Not recorded") : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
   const canEdit = hasPermission(access.permissions, "services.update");
   return <PageContainer>
-    <PageHeader eyebrow="Services" eyebrowIcon={<CalendarDays className="h-4 w-4" />} title={service.name} description={type?.name ?? service.service_type} backHref="/portal/services" backLabel="Back to Services" />
+    <PageHeader inTopBar title={service.name} description={type?.name ?? service.service_type} backHref="/portal/services" backLabel="Back to Services" />
     <Card><CardContent className="space-y-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ServiceStatusIcon status={status} />

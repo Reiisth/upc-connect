@@ -1,6 +1,6 @@
 import { getAuthUsersByIds } from "../../accounts/auth-users";
 import { readAllPages, readIdBatches } from "@/lib/supabase/read-all-pages";
-import { Link2 } from "lucide-react";
+
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -89,7 +89,7 @@ export default async function InviteMembersPage({
   return (
     <PageContainer className="max-w-5xl">
       <PageHeader {...navigation}
-        eyebrow="Account Connection" eyebrowIcon={<Link2 className="h-4 w-4" />}
+        inTopBar
         title="Connect Members to Account"
         description="Connect member profiles to an existing account, or invite a new account by email." />
         <InviteMembersForm

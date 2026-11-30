@@ -245,7 +245,7 @@ export default function StaffAccountForm({
         description="Assign active branches for staff who do not have system administrator access."
       >
         {hasSystemAdmin ? (
-          <div className="flex items-center gap-3 rounded-2xl border border-slate-200 p-4">
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
             <Building2 className="h-5 w-5 shrink-0 text-[#365FA6]" />
             <div>
               <StatusBadge variant="info">All active branches</StatusBadge>

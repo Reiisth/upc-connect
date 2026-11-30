@@ -34,8 +34,7 @@ async function NewContributionContent() {
       <PageHeader
         backHref="/portal/contributions"
         backLabel="Back to Contributions"
-        eyebrow="Financial Operations"
-        eyebrowIcon={<HandCoins className="h-4 w-4" />}
+        inTopBar
         title="New Contribution"
         description="Record a Member, Visitor, or Anonymous contribution for an assigned active branch."
       />

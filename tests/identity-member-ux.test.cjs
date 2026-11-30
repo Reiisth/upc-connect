@@ -118,17 +118,23 @@ test('Member detail prioritizes church information and gates secondary actions b
   const church = detail.indexOf('<MemberChurchEditor memberId');
   const account = detail.indexOf('<MemberAccountEditor memberId');
   const personal = detail.indexOf('Personal Information');
-  const care = detail.indexOf('Care and Activity');
-  const archive = detail.indexOf('Member Record Actions');
-  assert.ok(church >= 0 && church < account && account < personal && personal < care && care < archive);
+  const identityCard = detail.slice(detail.indexOf('<BranchCard context='), detail.indexOf('</BranchCard>'));
+  assert.ok(church >= 0 && church < account && account < personal);
   assert.match(detail, /<MemberAvatar firstName=\{member.first_name\} lastName=\{member.last_name\} status=\{member.member_status\}/);
-  assert.match(detail, /View Attendance History/);
+  assert.ok(identityCard.includes('>Connect Account</Link>'));
+  assert.match(identityCard, /<MemberArchiveControl/);
+  assert.match(identityCard, /<MemberDepartureControl/);
+  assert.match(detail, /title="Member Records"/);
+  assert.match(detail, /id: "profile", label: "Profile"/);
+  for (const label of ['Baptisms','Contributions','Attendance','Follow ups','Migration']) {
+    assert.ok(detail.includes(`label: "${label}"`), label);
+  }
+  assert.doesNotMatch(detail, /Care and Activity|View Migration History/);
   assert.match(detail, /can\("members\.update"\)/);
   assert.match(detail, /can\("members\.link_account"\)/);
   assert.match(detail, /can\("members\.archive"\)/);
-  assert.match(detail, /can\("attendance\.view"\)/);
-  assert.match(detail, /can\("follow_ups\.view"\)/);
-  assert.match(detail, /can\("follow_ups\.create"\)/);
+  assert.match(detail, /permission: "attendance.view"/);
+  assert.match(detail, /permission: "follow_ups.view"/);
   assert.match(detail, /grid gap-x-8 gap-y-4 sm:grid-cols-2/);
   assert.match(detail, /break-words/);
 });

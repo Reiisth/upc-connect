@@ -10,6 +10,7 @@ exports.clientHooks = function clientHooks(entry, stubs = {}, exportName = 'defa
   const hooks = { ...React,
     // Event-handler tests have no mounted DOM. Browser checks cover focus effects.
     useEffect() {},
+    useCallback(callback) { return callback; },
     useMemo(factory) { return factory(); },
     useId() { const slot = cursor++; if (!(slot in slots)) slots[slot] = `test-id-${slot}`; return slots[slot]; },
     useState(initial) {

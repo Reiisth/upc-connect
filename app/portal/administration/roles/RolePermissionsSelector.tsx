@@ -75,7 +75,7 @@ export function RolePermissionsSelector({
 
   if (permissions.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">
+      <div className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">
         No active permissions are available.
       </div>
     );

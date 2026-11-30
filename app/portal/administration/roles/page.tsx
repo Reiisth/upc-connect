@@ -51,8 +51,7 @@ async function RolesContent() {
       <PageHeader
         backHref="/portal/administration"
         backLabel="Back to Administration"
-        eyebrow="Administration"
-        eyebrowIcon={<ShieldCheck className="h-4 w-4" />}
+        inTopBar
         title="Roles & Permissions"
         description="Review role metadata and manage permission mappings without changing account assignments."
         action={canCreate ? (

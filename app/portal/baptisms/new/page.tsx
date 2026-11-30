@@ -38,8 +38,7 @@ async function NewBaptismContent() {
       <PageHeader
         backHref="/portal/baptisms"
         backLabel="Back to Baptism Records"
-        eyebrow="Spiritual Ministry"
-        eyebrowIcon={<Droplets className="h-4 w-4" />}
+        inTopBar
         title="New Baptism Record"
         description="Record a water or Holy Ghost baptism for an active member."
       />

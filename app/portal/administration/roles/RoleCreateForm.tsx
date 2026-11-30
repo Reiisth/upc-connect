@@ -137,7 +137,7 @@ export default function RoleCreateForm({
           </FormField>
         </div>
 
-        <label className="flex items-start gap-3 rounded-2xl border border-slate-200 p-4">
+        <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">
           <Checkbox
             checked={isStaff}
             onCheckedChange={(checked) => setIsStaff(checked === true)}
@@ -170,7 +170,7 @@ export default function RoleCreateForm({
             onToggle={handlePermissionToggle}
           />
         ) : (
-          <div className="rounded-2xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">
+          <div className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">
             No initial permissions will be assigned because your account does not have roles.manage_permissions.
           </div>
         )}

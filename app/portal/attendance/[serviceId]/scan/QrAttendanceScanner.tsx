@@ -250,7 +250,7 @@ export default function QrAttendanceScanner({
      </div>:errorMessage?<div role="alert" className="flex gap-3 rounded-xl border border-[#EF476F] bg-red-50 p-4 text-red-900"><AlertCircle className="h-6 w-6 shrink-0"/><div><p className="font-semibold">Scan could not be recorded</p><p>{errorMessage}</p></div></div>:<p className="py-5 text-center text-sm text-slate-500">Ready for the next Member.</p>}
     </div>
     </CardContent></Card>
-    <section aria-label="Recently Scanned" className="rounded-2xl border border-slate-200 bg-white p-3"><h3 className="text-sm font-semibold text-[#203264]">Recently Scanned</h3>
+    <section aria-label="Recently Scanned" className="rounded-xl border border-slate-200 bg-white p-3"><h3 className="text-sm font-semibold text-[#203264]">Recently Scanned</h3>
       {recent.length?<ul className="mt-2 divide-y divide-slate-100">{recent.map(row=><li key={row.recordId} className="py-2"><p className="text-sm font-medium leading-5 text-slate-900">{row.memberName}</p><p className="text-[11px] leading-4 text-slate-500">{formatAttendanceStatus(row.attendanceStatus)}{row.checkInTime?` · ${formatCheckInTime(row.checkInTime)}`:""}</p>{row.visitingMember&&<p className="mt-0.5 text-[11px] leading-4 font-medium text-[#365FA6]">Visiting Member · {row.homeBranchName}</p>}</li>)}</ul>:<p className="py-3 text-xs text-slate-500">No QR scans recorded for this Service yet.</p>}
     </section>
   </section>;

@@ -21,8 +21,8 @@ export type RecordMobileSummary = {
 
 export function RecordMobileCard({ summary, fields, actions }: { summary: RecordMobileSummary; fields: { label: string; value: ReactNode }[]; actions?: ReactNode }) {
   const visibleFields = fields.filter(field => !summary.omitFields?.some(label => label.toLowerCase() === field.label.toLowerCase()));
-  return <details className="group/record rounded-2xl border border-slate-200 bg-white shadow-sm">
-    <summary className="flex min-h-20 cursor-pointer list-none items-center gap-3 rounded-2xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5D94E8] [&::-webkit-details-marker]:hidden">
+  return <details className="group/record rounded-xl border border-slate-200 bg-white">
+    <summary className="flex min-h-16 cursor-pointer list-none items-center gap-2.5 rounded-xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5D94E8] [&::-webkit-details-marker]:hidden">
       {summary.avatarName && <MemberAvatar name={summary.avatarName} status={summary.memberStatus} showStatus={summary.memberStatus === "active" || summary.memberStatus === "inactive"} />}
       <div className="min-w-0 flex-1"><p title={summary.title} className="line-clamp-2 break-words text-sm font-semibold leading-snug text-[#203264]">{summary.title}</p>{summary.subtitle && <div className="mt-1 break-words text-xs leading-relaxed text-slate-500">{summary.subtitle}</div>}</div>
       <div className={`min-w-0 max-w-[45%] shrink-0 space-y-2 text-right ${summary.metaClassName ?? ""}`}><div className="overflow-x-auto text-xs tabular-nums text-slate-600">{summary.meta}</div><ChevronDown aria-hidden="true" className="ml-auto h-3 w-3 text-slate-400 transition-transform group-open/record:rotate-180" /></div>

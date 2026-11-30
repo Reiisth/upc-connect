@@ -182,7 +182,7 @@ test('service attendance action is explicit and gated by attendance.view', () =>
 test('member and follow-up contextual account/member actions are permission-gated', () => {
   const member = require('node:fs').readFileSync('app/portal/members/[memberId]/page.tsx', 'utf8');
   const account = require('node:fs').readFileSync('app/portal/accounts/[userId]/page.tsx', 'utf8');
-  const followUp = require('node:fs').readFileSync('app/portal/follow-ups/member/[memberId]/page.tsx', 'utf8');
+  const followUp = require('node:fs').readFileSync('app/portal/follow-ups/member/[memberId]/MemberHistory.tsx', 'utf8');
   assert.ok(member.includes('can("accounts.update_display_name")') && member.includes('target?.canChangeAccount'));
   assert.ok(!member.includes('Manage Account'));
   assert.ok(account.includes('hasPermission(access.permissions, "members.view")') && account.includes('/portal/members/${member.id}'));

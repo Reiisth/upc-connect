@@ -1,7 +1,7 @@
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Building2 } from "lucide-react";
+
 
 import { createBranch } from "../actions";
 import { requireAdministrationPermission } from "../../access";
@@ -30,8 +30,7 @@ async function NewBranchContent() {
       <PageHeader
         backHref="/portal/administration/branches"
         backLabel="Back to Church Branches"
-        eyebrow="Church Branches"
-        eyebrowIcon={<Building2 className="h-4 w-4" />}
+        inTopBar
         title="Add Branch"
         description="Add a new church branch to UPC Connect."
       />

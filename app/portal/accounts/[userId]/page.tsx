@@ -2,12 +2,7 @@ import { safeListReturnHref } from "@/lib/list-context-navigation";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import Link from "next/link";
 import { Suspense } from "react";
-import {
-  Mail,
-  UserRoundCog,
-  UsersRound,
-  Unlink,
-} from "lucide-react";
+import { Mail, UsersRound, Unlink } from "lucide-react";
 import { redirect } from "next/navigation";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
@@ -91,8 +86,7 @@ async function AccountDetailsContent({
       <PageHeader
         backHref={fromMemberAccounts ? memberAccountsHref : "/portal/accounts"}
         backLabel={fromMemberAccounts ? "Back to Member Accounts" : "Back to Accounts"}
-        eyebrow="Account Management"
-        eyebrowIcon={<UserRoundCog className="h-4 w-4" />}
+        inTopBar
         title="Account Details"
         description="Review this account and manage its linked member profiles."
       />

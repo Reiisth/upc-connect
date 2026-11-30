@@ -9,5 +9,5 @@ const colors = {
 };
 
 export function FeedbackMessage({ variant = "error", className, ...props }: HTMLAttributes<HTMLDivElement> & { variant?: keyof typeof colors }) {
-  return <div role={variant === "error" ? "alert" : "status"} className={cn("rounded-xl border px-4 py-3 text-sm", colors[variant], className)} {...props} />;
+  return <div role={variant === "error" ? "alert" : "status"} className={cn("rounded-lg border px-3 py-2.5 text-sm", colors[variant], className)} {...props} />;
 }

@@ -234,7 +234,7 @@ export default function RoleDetailEditor({
             </div>
 
             {hasLifecycleControls && (
-              <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 rounded-xl border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-sm font-medium text-slate-800">
                     Role Lifecycle
@@ -264,7 +264,7 @@ export default function RoleDetailEditor({
             )}
 
             {!role.is_system && (
-              <label className="flex items-start gap-3 rounded-2xl border border-slate-200 p-4">
+              <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">
                 <Checkbox
                   checked={isStaff}
                   onCheckedChange={(checked) => setIsStaff(checked === true)}

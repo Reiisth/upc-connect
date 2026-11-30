@@ -2,6 +2,7 @@ import * as React from "react";
 import Link from "./intent-link";
 import { ArrowLeft } from "lucide-react";
 
+import { PortalHeadingRegistration } from "@/components/portal-heading";
 import { cn } from "@/lib/utils";
 
 type PageHeaderProps = {
@@ -9,8 +10,7 @@ type PageHeaderProps = {
   variant?: "detail" | "overview";
   description?: string;
 
-  eyebrow?: string;
-  eyebrowIcon?: React.ReactNode;
+  inTopBar?: boolean;
 
   backHref?: string;
   backLabel?: string;
@@ -23,18 +23,18 @@ export function PageHeader({
   title,
   variant = "detail",
   description,
-  eyebrow,
-  eyebrowIcon,
+  inTopBar = false,
   backHref,
   backLabel = "Back",
   action,
   className,
 }: PageHeaderProps) {
-  if (variant === "overview") {
+  if (variant === "overview" || inTopBar) {
     const headingOnly = !description && !action;
     return <div data-page-heading-only={headingOnly || undefined}
       className={cn(headingOnly ? "sr-only" : "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between",className)}>
       <h1 className="sr-only">{title}</h1>
+      {inTopBar && <PortalHeadingRegistration title={title} backHref={backHref} backLabel={backLabel} />}
       {description && <p className="max-w-2xl text-sm leading-6 text-slate-600">{description}</p>}
       {action && <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto [&>a]:flex-1 [&>button]:flex-1 sm:[&>a]:flex-none sm:[&>button]:flex-none">{action}</div>}
     </div>;
@@ -54,13 +54,6 @@ export function PageHeader({
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          {eyebrow && (
-            <div className="mb-1 flex items-center gap-2 text-sm font-medium text-[#365FA6]">
-              {eyebrowIcon}
-              <span>{eyebrow}</span>
-            </div>
-          )}
-
           <h1 className="break-words font-radio-canada text-2xl font-semibold leading-tight tracking-tight text-[#203264] sm:text-3xl">
             {title}
           </h1>

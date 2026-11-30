@@ -188,7 +188,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <div className="rounded-3xl border bg-white p-6 shadow-sm sm:p-8">
+          <div className="rounded-xl border bg-white p-5 sm:p-6">
             <div>
               <p className="text-sm font-medium text-[#365FA6]">
                 Welcome back
@@ -205,7 +205,7 @@ export default function LoginPage() {
 
             <form
               onSubmit={handleLogin}
-              className="mt-7 space-y-5"
+              className="mt-6 space-y-4"
             >
               {/* EMAIL */}
               <div>

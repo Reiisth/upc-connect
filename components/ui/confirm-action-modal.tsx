@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -38,51 +37,30 @@ export function ConfirmActionModal({
   if (!open) return null;
 
   return (
-    <Dialog open={open} onClose={onClose} dismissible={!loading} busy={loading} labelledBy={`${id}-title`} describedBy={`${id}-description`}>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 id={`${id}-title`} className="font-radio-canada text-lg font-semibold text-[#203264]">
-              {title}
-            </h2>
-
-            <p id={`${id}-description`} className="mt-2 text-sm leading-6 text-slate-600">
-              {description}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={loading}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#365FA6] disabled:opacity-50"
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
+    <Dialog open={open} role="alertdialog" onClose={onClose} dismissible={!loading} busy={loading}
+      labelledBy={`${id}-title`} describedBy={`${id}-description`}
+      className="inset-auto left-1/2 top-1/2 m-0 max-w-sm -translate-x-1/2 -translate-y-1/2 p-0 shadow-md sm:p-0">
+      <div className="space-y-3 p-4 sm:p-5">
+        <div className="space-y-1.5">
+          <h2 id={`${id}-title`} className="font-radio-canada text-base font-semibold leading-snug text-[#203264]">
+            {title}
+          </h2>
+          <p id={`${id}-description`} className="text-sm leading-relaxed text-slate-600">
+            {description}
+          </p>
         </div>
+        {children}
+      </div>
 
-        {children && <div className="mt-4">{children}</div>}
-
-        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={loading}
-            data-dialog-initial-focus
-          >
-            {cancelLabel}
-          </Button>
-
-          <Button
-            type="button"
-            variant={destructive || variant === "danger" ? "destructive" : "default"}
-            onClick={onConfirm}
-            disabled={loading}
-          >
-            {loading ? loadingLabel : confirmLabel}
-          </Button>
-        </div>
+      <div className="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:justify-end sm:px-5">
+        <Button type="button" size="sm" variant="outline" onClick={onClose} disabled={loading} data-dialog-initial-focus>
+          {cancelLabel}
+        </Button>
+        <Button type="button" size="sm" variant={destructive || variant === "danger" ? "destructive" : "default"}
+          onClick={onConfirm} disabled={loading}>
+          {loading ? loadingLabel : confirmLabel}
+        </Button>
+      </div>
     </Dialog>
   );
 }

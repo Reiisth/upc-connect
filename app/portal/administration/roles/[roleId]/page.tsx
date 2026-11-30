@@ -1,7 +1,7 @@
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { ShieldCheck } from "lucide-react";
+
 
 import { hasPermission } from "@/lib/permissions";
 
@@ -54,8 +54,7 @@ async function RoleDetailContent({
       <PageHeader
         backHref="/portal/administration/roles"
         backLabel="Back to Roles & Permissions"
-        eyebrow="Roles & Permissions"
-        eyebrowIcon={<ShieldCheck className="h-4 w-4" />}
+        inTopBar
         title={roleTitle}
         description="Review role metadata and permission access. Account-role assignments are managed separately."
       />

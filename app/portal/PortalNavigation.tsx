@@ -78,7 +78,7 @@ function NavigationLink({ item, mobile = false }: { item: Item; mobile?: boolean
       label={item.label}
       className={mobile
         ? "portal-nav-link flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6]"
-        : "portal-nav-link flex min-h-11 items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6]"}
+        : "portal-nav-link flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 md:min-h-9 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6]"}
       activeClassName="bg-[#EEF3FB] text-[#203264]"
       inactiveClassName="text-muted-foreground hover:bg-[#EEF3FB] hover:text-[#203264]"
     >
@@ -132,10 +132,10 @@ export default function PortalNavigation({ permissions, variant }: PortalNavigat
   }
 
   return (
-    <nav aria-label="Primary navigation" className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
+    <nav aria-label="Primary navigation" className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
       {visibleGroups.map((group) => (
         <section key={group.label} aria-label={group.label}>
-          <h2 className="portal-nav-group-title px-4 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">{group.label}</h2>
+          <h2 className="portal-nav-group-title px-3 pb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">{group.label}</h2>
           <div className="space-y-1">
             {group.items.map((item) => <NavigationLink key={item.href} item={item} />)}
           </div>

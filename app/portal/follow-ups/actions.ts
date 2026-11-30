@@ -53,9 +53,18 @@ function failure(error: unknown): FollowUpActionState {
 function finish(access: FollowUpAccess, memberId: string, recordId: string, edit: boolean, returnTo: unknown): never {
   revalidatePath("/portal/follow-ups");
   revalidatePath(`/portal/follow-ups/member/${memberId}`);
+  revalidatePath(`/portal/members/${memberId}`);
   revalidatePath(`/portal/follow-ups/${recordId}/edit`);
   revalidatePath("/portal/inactivity");
   revalidatePath("/portal/reports");
+  const memberRecords = `/portal/members/${memberId}`;
+  if (hasPermission(access.permissions, "members.view") && hasPermission(access.permissions, "follow_ups.view")) {
+    const target = new URL(safeListReturnHref(memberRecords, returnTo), "http://portal.invalid");
+    if (target.searchParams.get("tab") === "follow-ups") {
+      target.searchParams.set("saved", "1");
+      redirect(target.pathname + target.search);
+    }
+  }
   const sources = [
     ...(hasPermission(access.permissions, "follow_ups.view") ? ["/portal/follow-ups", `/portal/follow-ups/member/${memberId}`] : []),
     ...(hasPermission(access.permissions, "inactivity.view") ? ["/portal/inactivity"] : []),

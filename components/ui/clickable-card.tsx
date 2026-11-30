@@ -18,8 +18,8 @@ export function ClickableCard({
     <Link
       href={href}
       className={cn(
-        "block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition",
-        "hover:-translate-y-0.5 hover:border-[#5D94E8] hover:shadow-md",
+        "block rounded-xl border border-slate-200 bg-white p-4 transition",
+        "hover:border-[#5D94E8] hover:bg-slate-50",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5D94E8] focus-visible:ring-offset-2",
         className,
       )}

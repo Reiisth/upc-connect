@@ -3,7 +3,7 @@ import { PageSkeleton } from "@/components/ui/page-skeleton";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { CalendarDays, ClipboardCheck } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -75,7 +75,7 @@ async function QrAttendanceContent({
 
   return (
     <PageContainer className="space-y-4 sm:space-y-6">
-      <PageHeader eyebrow="Attendance" eyebrowIcon={<ClipboardCheck className="h-4 w-4"/>}
+      <PageHeader inTopBar
         backHref={`/portal/attendance/${service.id}`} backLabel="Back to Service Attendance"
         title="QR Attendance Scanner" description="Scan a Member QR code to record Present attendance for this Service."
         className="space-y-2 sm:space-y-4 [&_h1]:text-2xl sm:[&_h1]:text-3xl [&_p]:mt-1" />

@@ -160,7 +160,7 @@ export default function ContributionsTable({
   return (
     <div className="space-y-4">
       <BranchCard range={{...range,controls:(<form onSubmit={applyRange} noValidate aria-label="Contribution date range">
-        <fieldset aria-labelledby="contribution-range-title" className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
+        <fieldset aria-labelledby="contribution-range-title" className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
           <h2 id="contribution-range-title" className="mb-3 text-sm font-semibold text-[#203264]">Date range</h2>
           <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 sm:grid-cols-2">
             <FormField label="Period" htmlFor="contribution-period" className="col-span-1 sm:col-span-2 lg:col-span-1"><Select id="contribution-period" value={preset} onChange={e=>choosePreset(e.target.value)}><option value="recent">Recent 6 months</option><option value="month">This month</option><option value="last_30_days">Last 30 days</option><option value="year_to_date">Year to date</option><option value="all">All time</option><option value="custom">Custom range</option></Select></FormField>

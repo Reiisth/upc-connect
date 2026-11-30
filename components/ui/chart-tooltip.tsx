@@ -18,7 +18,7 @@ export function ChartTooltip({ id, anchor, children, onEnter, onLeave }: {
   }, [mounted,anchor,children]);
   if (!mounted || !anchor) return null;
   return createPortal(<div ref={element} id={id} role="tooltip" data-chart-tooltip="true" onPointerEnter={onEnter} onPointerLeave={onLeave}
-    style={position} className="pointer-events-none fixed z-[2147483000] max-h-[calc(100dvh-1rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 font-body text-xs text-slate-600 shadow-xl">
+    style={position} className="pointer-events-none fixed z-[2147483000] max-h-[calc(100dvh-1rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2.5 font-body text-xs text-slate-600 shadow-md">
     {children}
   </div>,document.body);
 }

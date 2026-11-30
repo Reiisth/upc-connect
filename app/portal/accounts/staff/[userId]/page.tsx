@@ -244,8 +244,7 @@ async function StaffAccountDetailsContent({
       <PageHeader
         backHref="/portal/accounts/staff"
         backLabel="Back to Staff Accounts"
-        eyebrow="Staff Account"
-        eyebrowIcon={<UserRoundCog className="h-4 w-4" />}
+        inTopBar
         title={title}
         description="View staff account access and account information."
       />

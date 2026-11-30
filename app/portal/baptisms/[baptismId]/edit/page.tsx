@@ -1,7 +1,7 @@
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { Droplets } from "lucide-react";
+
 
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
@@ -74,8 +74,7 @@ async function EditBaptismContent({
       <PageHeader
         backHref="/portal/baptisms"
         backLabel="Back to Baptism Records"
-        eyebrow="Spiritual Ministry"
-        eyebrowIcon={<Droplets className="h-4 w-4" />}
+        inTopBar
         title="Edit Baptism Record"
         description="Update the record while preserving its original recorder and historical member links."
       />

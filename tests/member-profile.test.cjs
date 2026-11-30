@@ -146,8 +146,8 @@ function harness({ permissions = ['members.view', 'members.create', 'members.upd
   const form = (extra = {}) => { const result = new FormData(); for (const [key, value] of Object.entries(extra)) result.set(key, value); return result; };
   const staffForm = (extra = {}) => form({ first_name: 'Registered', last_name: 'Person', church_branch_id: 'a', member_status: 'active', ...extra });
   const selfForm = (extra = {}) => form({ first_name: 'Updated', last_name: 'Person', ...extra });
-  async function content(file, memberId = 'owned') {
-    const wrapper = await load(file).default({ params: Promise.resolve({ memberId }), searchParams: Promise.resolve({ memberId }) });
+  async function content(file, memberId = 'owned', query = {}) {
+    const wrapper = await load(file).default({ params: Promise.resolve({ memberId }), searchParams: Promise.resolve({ memberId, ...query }) });
     return wrapper.props.children.type(wrapper.props.children.props);
   }
   return { db, load, form, selfForm, staffForm, content, writes, events, client };
@@ -327,7 +327,25 @@ test('staff detail links reuse canonical account/follow-up workflows and the Mem
   const h = harness({ permissions: ['members.view', 'members.update', 'members.link_account', 'follow_ups.view'] }); h.db.members[0].account_status = 'no_account';
   const html = renderToStaticMarkup(await h.content('app/portal/members/[memberId]/page.tsx'));
   assert.ok(html.includes('Edit church information')); assert.ok(html.includes('/portal/members/invite?memberId=owned'));
-  assert.ok(html.includes('/portal/follow-ups/member/owned')); assert.ok(html.includes('Unknown'));
+  assert.ok(html.includes('/portal/members/owned?tab=follow-ups')); assert.ok(html.includes('Unknown'));
+});
+
+test('Member Records selects permitted tabs and preserves the list return URL', async () => {
+  const file = 'app/portal/members/[memberId]/page.tsx';
+  const list = '/portal/members?search=Cruz';
+  const h = harness({ permissions: ['members.view', 'attendance.view'] });
+  const tree = await h.content(file, 'owned', { tab: 'attendance', page: '2', returnTo: list });
+  const html = renderToStaticMarkup(tree);
+  assert.match(html, /aria-current="page"[^>]*>Attendance/);
+  assert.ok(!html.includes('Personal Information'));
+  assert.ok(!html.includes('tab=baptisms'));
+  const panel = tree.props.children.find(child => child?.props?.activeTab === 'attendance').props.children.props.children;
+  assert.equal(panel.props.tab.id, 'attendance');
+  assert.equal(panel.props.query.page, '2');
+  assert.equal(panel.props.query.returnTo, list);
+  const unauthorized = renderToStaticMarkup(await h.content(file, 'owned', { tab: 'baptisms' }));
+  assert.match(unauthorized, /aria-current="page"[^>]*>Profile/);
+  assert.match(unauthorized, /Personal Information/);
 });
 
 test('Field Management cannot mutate operational definitions or create reserved-key custom fields', async () => {

@@ -3,7 +3,7 @@ import { effectiveStoredServiceStatus } from "../../lifecycle";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { CalendarDays } from "lucide-react";
+
 
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
@@ -98,8 +98,7 @@ async function EditServiceContent({
       <PageHeader
         backHref="/portal/services"
         backLabel="Back to Services"
-        eyebrow="Attendance Operations"
-        eyebrowIcon={<CalendarDays className="h-4 w-4" />}
+        inTopBar
         title="Edit Service"
         description={`Update the future schedule for ${service.name}.`}
       />

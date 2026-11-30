@@ -49,18 +49,38 @@ test('branch switch action rejects unauthorized choices, persists All and clears
  await assert.rejects(api.logoutPortal(),/\/login/);assert.equal(signedOut,true);assert.equal(writes.at(-1)[0],'delete');
 });
 
-test('responsive shell exposes page, account and accessible collapse controls and refreshes branch context',async()=>{
- const calls=[];
+test('responsive shell exposes page, account and sidebar display choices and refreshes branch context',async()=>{
+ const calls=[],savedModes=[];
+ let pathname='/portal/reports';
  const h=clientHooks('app/portal/PortalFrame.tsx',{
   '@/components/portal-branch-context':{PortalBranchContext:React.createContext({})},
-  'next/navigation':{usePathname:()=>'/portal/reports',useRouter:()=>({replace:(...args)=>calls.push(args),refresh:()=>calls.push('refresh')})},
+  'next/navigation':{usePathname:()=>pathname,useRouter:()=>({replace:(...args)=>calls.push(args),refresh:()=>calls.push('refresh')})},
   './actions':{selectPortalBranch:async value=>{calls.push(value);return {error:null};},logoutPortal:async()=>{}},
- },'default',{window:{location:{href:'http://test/portal/reports?branch=a&page=3&range=last_7_days'}}});
+ },'default',{localStorage:{setItem:(key,value)=>savedModes.push([key,value])},window:{location:{href:'http://test/portal/reports?branch=a&page=3&range=last_7_days'}}});
  const props={userId:'user',identity:{displayName:'Ana Cruz',roles:[{key:'pastor',displayName:'Pastor'}]},branches,branchId:null,children:'Page data'};
  let tree=h.render(props);
  assert.ok(findElement(tree,e=>e.props['aria-label']==='Account menu for Ana Cruz'));
- findElement(tree,e=>e.props['aria-label']==='Collapse sidebar').props.onClick();
- tree=h.render(props);assert.ok(findElement(tree,e=>e.props['aria-label']==='Expand sidebar'));
+ const sidebar = () => findElement(tree,e=>e.props['data-sidebar-mode']!==undefined);
+ assert.ok(findElement(sidebar(),e=>e.props['aria-label']==='Sidebar display: Expanded'));
+ assert.equal(findElement(tree,e=>e.props['aria-label']==='Collapse sidebar'),undefined);
+ const choices = () => findElement(sidebar(),e=>typeof e.props.onValueChange==='function');
+ for (const mode of ['collapsed','hover','expanded']) {
+  choices().props.onValueChange(mode);
+  tree=h.render(props);
+  assert.equal(sidebar().props['data-sidebar-mode'],mode);
+ }
+ assert.deepEqual(savedModes,[['upc-sidebar:user','collapsed'],['upc-sidebar:user','hover'],['upc-sidebar:user','expanded']]);
+ pathname='/portal/members/123';
+ const unregister=tree.props.value({pathname,title:'Member Details',backHref:'/portal/members?search=Cruz',backLabel:'Back to Members'});
+ tree=h.render(props);
+ const back=findElement(tree,e=>e.props['aria-label']==='Back to Members');
+ assert.equal(back.props.href,'/portal/members?search=Cruz');
+ assert.equal(back.props.restoreContext,true);
+ assert.ok(findElement(tree,e=>e.props.children==='Member Details'&&e.type==='p'));
+ pathname='/portal/reports';
+ tree=h.render(props);
+ assert.equal(findElement(tree,e=>e.props['aria-label']==='Back to Members'),undefined);
+ unregister();
  // The cookie action updates context; only obsolete URL filters need navigation.
  findElement(tree,e=>e.props['aria-label']==='Current branch throughout the portal').props.onChange({target:{value:'b'}});
  await h.settle();assert.equal(calls[0],'b');

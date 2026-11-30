@@ -103,15 +103,41 @@
   .dashboard-chart-enter, .dashboard-sparkline polyline, .dashboard-sparkline polygon { animation: none; }
 }
 
-/* These tables retain a single set of records, controls and semantic roles. */
-.portal-sidebar { transition: width 160ms ease; }
-@media (min-width: 768px) {
-  .portal-chrome[data-sidebar-collapsed="true"] .portal-sidebar { width: 5rem; --sidebar-glow-x: 40px; }
-  .portal-chrome[data-sidebar-collapsed="true"] .portal-sidebar-home { justify-content: center; padding-left: 0; padding-right: 0; }
-  .portal-chrome[data-sidebar-collapsed="true"] .portal-sidebar .portal-nav-label,
-  .portal-chrome[data-sidebar-collapsed="true"] .portal-sidebar-brand,
-  .portal-chrome[data-sidebar-collapsed="true"] .portal-sidebar .portal-nav-group-title { display: none; }
-  .portal-chrome[data-sidebar-collapsed="true"] .portal-sidebar .portal-nav-link { justify-content: center; padding-left: 0.75rem; padding-right: 0.75rem; }
+/* Hover mode reveals a fixed-width overlay. The navigation and page keep
+   their layout throughout the transition. */
+.portal-sidebar-slot,
+.portal-sidebar { width: 16rem; }
+.portal-sidebar { overflow: hidden; }
+.portal-sidebar-slot:is([data-sidebar-mode="collapsed"], [data-sidebar-mode="hover"]) { width: 5rem; }
+.portal-sidebar-slot[data-sidebar-mode="collapsed"] .portal-sidebar {
+  width: 5rem;
+  --sidebar-glow-x: 40px;
+}
+.portal-sidebar-slot[data-sidebar-mode="collapsed"] :is(.portal-sidebar-home, .portal-nav-link) {
+  justify-content: center;
+  padding-inline: 0;
+}
+.portal-sidebar-slot[data-sidebar-mode="collapsed"] :is(.portal-nav-label, .portal-sidebar-brand, .portal-nav-group-title) {
+  display: none;
+}
+.portal-sidebar-slot[data-sidebar-mode="hover"] .portal-sidebar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  clip-path: inset(0 11rem 0 0);
+  transition: clip-path 140ms ease-out;
+}
+.portal-sidebar-slot[data-sidebar-mode="hover"]:is(:hover, :has(:focus-visible), [data-menu-open]) .portal-sidebar {
+  clip-path: inset(0);
+}
+.portal-sidebar-slot[data-sidebar-mode="hover"] :is(.portal-nav-label, .portal-sidebar-brand, .portal-nav-group-title) {
+  opacity: 0;
+  transition: opacity 100ms ease-out;
+}
+.portal-sidebar-slot[data-sidebar-mode="hover"]:is(:hover, :has(:focus-visible), [data-menu-open]) :is(.portal-nav-label, .portal-sidebar-brand, .portal-nav-group-title) {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-sidebar-slot[data-sidebar-mode="hover"] :is(.portal-sidebar, .portal-nav-label, .portal-sidebar-brand, .portal-nav-group-title) { transition: none; }
 }
 @media (max-width: 767px) {
   .portal-topbar { padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)); }
@@ -131,7 +157,7 @@
   .mobile-records > tbody > tr > td { position: static; box-shadow: none; }
   .mobile-records > tbody > tr > td[data-numeric] { text-align: right; white-space: nowrap; overflow-x: auto; }
   .mobile-records > tbody { display: grid; gap: 0.75rem; border: 0; }
-  .mobile-records > tbody > tr { display: block; min-width: 0; overflow: hidden; border: 1px solid #dce3ee; border-radius: 1rem; background: #fff; box-shadow: 0 2px 6px rgb(32 50 100 / 3%); }
+  .mobile-records > tbody > tr { display: block; min-width: 0; overflow: hidden; border: 1px solid #dce3ee; border-radius: .75rem; background: #fff; }
   .mobile-records > tbody > tr > td { display: block; width: 100%; min-width: 0; max-width: none; padding: 0.625rem 1rem; white-space: normal; overflow-wrap: anywhere; text-align: left; }
   .mobile-records > tbody > tr > td:first-child { padding-top: 1rem; }
   .mobile-records > tbody > tr > td:last-child { padding-bottom: 1rem; }
@@ -217,6 +243,6 @@
 }
 .mobile-record-actions .flex { display: contents; }
 .mobile-record-actions > * { min-width: 0; flex: 1 1 8rem; }
-.mobile-record-actions :is(a,button) { display: inline-flex; flex: 1 1 8rem; width: 100%; min-width: 0; min-height: 2.25rem; height: auto; justify-content: center; gap: .5rem; border: 1px solid #cbd5e1; border-radius: .75rem; padding: .5rem .75rem; font-size: .75rem; line-height: 1.25rem; text-decoration: none; box-shadow: 0 1px 2px rgb(0 0 0 / 5%); }
+.mobile-record-actions :is(a,button) { display: inline-flex; flex: 1 1 8rem; width: 100%; min-width: 0; min-height: 2.25rem; height: auto; justify-content: center; gap: .5rem; border: 1px solid #cbd5e1; border-radius: .75rem; padding: .5rem .75rem; font-size: .75rem; line-height: 1.25rem; text-decoration: none; }
 .mobile-record-actions :is(a,button):hover { text-decoration: none; background-color: #f8fafc; }
 .mobile-record-actions :is(.text-red-600,.text-red-700) { border-color: #fecaca; background-color: #fef2f2; }
