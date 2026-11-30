@@ -15,6 +15,12 @@ export function resolveAnalyticsDateRange(input: AnalyticsRangeInput = { preset:
   switch (input.preset) {
     case "custom": from = input.from; to = input.to; break;
     case "year_to_date": from = `${today.slice(0, 4)}-01-01`; break;
+    case "past_year": {
+      const year = String(Number(today.slice(0, 4)) - 1).padStart(4, "0");
+      const anniversary = year + today.slice(4);
+      from = today.endsWith("-02-29") && !validAnalyticsDate(anniversary) ? `${year}-02-28` : anniversary;
+      break;
+    }
     case "last_7_days": case "last_30_days": case "last_90_days": {
       const days = { last_7_days: 7, last_30_days: 30, last_90_days: 90 }[input.preset];
       from = new Date(Date.parse(`${today}T00:00:00Z`) - (days - 1) * 86_400_000).toISOString().slice(0, 10);

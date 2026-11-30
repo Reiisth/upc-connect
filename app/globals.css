@@ -2,6 +2,30 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  .ui-popup-surface {
+    @apply rounded-2xl border border-slate-200 bg-popover/95 text-popover-foreground shadow-lg;
+  }
+
+  @supports (backdrop-filter: blur(12px)) {
+    .ui-popup-surface {
+      @apply bg-popover/85 backdrop-blur-md;
+    }
+  }
+
+  .ui-tab-list {
+    @apply w-fit max-w-full items-center gap-1 rounded-2xl border border-slate-200 bg-white/80 p-[3px];
+  }
+
+  .ui-tab-trigger {
+    @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-transparent px-3 text-sm font-medium text-slate-600 transition-colors hover:text-[#203264] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#5D94E8] md:min-h-8;
+  }
+
+  .ui-tab-trigger:is([aria-current="page"], [aria-selected="true"]) {
+    @apply border-[#5D94E8]/30 bg-[#EEF3FB] font-semibold text-[#203264];
+  }
+}
+
 @layer base {
   :root {
     color-scheme: only light;
@@ -126,6 +150,19 @@
   clip-path: inset(0 11rem 0 0);
   transition: clip-path 140ms ease-out;
 }
+.portal-sidebar-slot[data-sidebar-mode="hover"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 16rem;
+  pointer-events: none;
+  box-shadow: 8px 0 22px -8px rgb(32 50 100 / 28%);
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+.portal-sidebar-slot[data-sidebar-mode="hover"]:is(:hover, :has(:focus-visible), [data-menu-open])::before {
+  opacity: 1;
+}
 .portal-sidebar-slot[data-sidebar-mode="hover"]:is(:hover, :has(:focus-visible), [data-menu-open]) .portal-sidebar {
   clip-path: inset(0);
 }
@@ -139,10 +176,28 @@
 @media (prefers-reduced-motion: reduce) {
   .portal-sidebar-slot[data-sidebar-mode="hover"] :is(.portal-sidebar, .portal-nav-label, .portal-sidebar-brand, .portal-nav-group-title) { transition: none; }
 }
+.portal-topbar {
+  transition: box-shadow 150ms ease-out;
+}
+.portal-topbar[data-scrolled="true"] {
+  box-shadow: 0 5px 12px -6px rgb(32 50 100 / 28%);
+}
+@keyframes portal-heading-enter {
+  from { opacity: 0; transform: translateX(-4px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .portal-topbar-title, .portal-topbar-back {
+    animation: portal-heading-enter 160ms ease-out both;
+  }
+}
 @media (max-width: 767px) {
   .portal-topbar { padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)); }
   .portal-mobile-header { padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)); padding-left: max(1rem, env(safe-area-inset-left, 0px)); padding-right: max(1rem, env(safe-area-inset-right, 0px)); }
-  .portal-page-padding { padding-left: max(0.75rem, env(safe-area-inset-left, 0px)); padding-right: max(0.75rem, env(safe-area-inset-right, 0px)); }
+  .portal-page-padding {
+    padding-left: max(var(--portal-page-inset), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--portal-page-inset), env(safe-area-inset-right, 0px));
+  }
   .portal-mobile-nav { padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px)); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
   .portal-navigation-sheet { padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px)); }
   .portal-main { padding-bottom: var(--portal-nav-clearance); }
@@ -215,7 +270,7 @@
 .portal-table-shell[data-overlap-y="true"] .portal-table thead th::before {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8px;
   transform: translateY(100%); pointer-events: none;
-  background: linear-gradient(to bottom, rgb(32 50 100 / 12%), transparent);
+  background: linear-gradient(to bottom, rgb(32 50 100 / 18%), transparent);
 }
 @media (max-width: 639px) {
   .mobile-records thead th { border-bottom: 0; }
@@ -224,7 +279,7 @@
   .mobile-records-shell[data-overlap-y="true"] .mobile-records > thead::after {
     content: ""; position: absolute; bottom: 0; left: 0; right: 0; height: 8px;
     transform: translateY(100%); pointer-events: none;
-    background: linear-gradient(to bottom, rgb(32 50 100 / 12%), transparent);
+    background: linear-gradient(to bottom, rgb(32 50 100 / 18%), transparent);
   }
 }
 

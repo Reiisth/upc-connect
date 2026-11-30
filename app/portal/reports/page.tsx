@@ -1,5 +1,5 @@
 import { getPortalBranchId } from "@/lib/portal-branch-server";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { DashboardSkeleton } from "./DashboardSkeleton";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { CircleAlert } from "lucide-react";
@@ -22,7 +22,7 @@ export const metadata = { title: "Dashboard | UPC Connect" };
 
 type PageProps = { searchParams: Promise<ReportSearchParams> };
 export default function ReportsPage(props: PageProps) {
-  return <Suspense fallback={<PageSkeleton showHeader={false} kind="dashboard" fields={6} metrics={4} columns={5} label="dashboard" />}><ReportsContent {...props} /></Suspense>;
+  return <Suspense fallback={<DashboardSkeleton />}><ReportsContent {...props} /></Suspense>;
 }
 
 async function ReportsContent({ searchParams }: PageProps) {

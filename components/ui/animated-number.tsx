@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 /** Interpolate integer units (including cents) without rounding large money through Number. */
 export function interpolateMetric(value:string,progress:number):string {
   if (progress >= 1) return value;
-  const match=/^([^\d]*?)([+-]?)(\d[\d,]*)(?:\.(\d+))?(%?)$/.exec(value);
+  const match=/^([^\d]*?)([+-]?)(\d[\d,]*)(?:\.(\d+))?([%KMBT]?)$/.exec(value);
   if (!match) return value;
   const [,prefix,sign,whole,fraction="",suffix]=match;
   const units=BigInt(whole.replaceAll(",","")+fraction);

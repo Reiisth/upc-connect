@@ -1,9 +1,24 @@
 "use client";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
+import { PortalNavigationContext } from "@/components/portal-heading";
 import { listContextReturnHref } from "@/lib/list-context-navigation";
-import { useEffect, useState, type ComponentProps } from "react";
+import { useContext, useEffect, useLayoutEffect, useState, type ComponentProps } from "react";
+
+function LinkPendingHeading({ pathname, report }: { pathname: string; report: (pathname: string) => () => void }) {
+  const { pending } = useLinkStatus();
+  useLayoutEffect(() => {
+    if (pending) return report(pathname);
+  }, [pathname, pending, report]);
+  return null;
+}
+
+function PendingHeading({ pathname }: { pathname: string }) {
+  const report = useContext(PortalNavigationContext);
+  return report && <LinkPendingHeading pathname={pathname} report={report} />;
+}
+
 /** Navigation and table links defer route prefetch until intent, then restore Next defaults. */
-export default function IntentLink({onMouseEnter, onFocus, onTouchStart, preserveContext = false, restoreContext = false, forwardContext = false, ...props}: ComponentProps<typeof Link> & { preserveContext?: boolean; restoreContext?: boolean; forwardContext?: boolean }) {
+export default function IntentLink({children, onMouseEnter, onFocus, onTouchStart, preserveContext = false, restoreContext = false, forwardContext = false, ...props}: ComponentProps<typeof Link> & { preserveContext?: boolean; restoreContext?: boolean; forwardContext?: boolean }) {
   const [intent, setIntent] = useState(false);
   const [source, setSource] = useState("");
   useEffect(() => {
@@ -25,9 +40,13 @@ export default function IntentLink({onMouseEnter, onFocus, onTouchStart, preserv
     url.searchParams.set("returnTo", forwardContext && original?.startsWith("/portal/") && !/[\\\r\n]/.test(original) ? original : source);
     href = url.pathname + url.search + url.hash;
   }
+  const pathname = typeof href === "string" ? href.split(/[?#]/, 1)[0] : href.pathname;
   return <Link {...props} href={href} prefetch={intent ? null : false}
     onMouseEnter={event => { setIntent(true); onMouseEnter?.(event); }}
     onFocus={event => { setIntent(true); onFocus?.(event); }}
-    onTouchStart={event => { setIntent(true); onTouchStart?.(event); }} />;
+    onTouchStart={event => { setIntent(true); onTouchStart?.(event); }}>
+    {children}
+    {pathname && (pathname === "/portal" || pathname.startsWith("/portal/")) && <PendingHeading pathname={pathname} />}
+  </Link>;
 }
 

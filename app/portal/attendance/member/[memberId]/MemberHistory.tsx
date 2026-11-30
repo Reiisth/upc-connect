@@ -11,7 +11,7 @@ import { notFound } from "next/navigation";
 import { CalendarDays, Clock3, ExternalLink, MapPin, QrCode, Pencil } from "lucide-react";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, standardCardPadding } from "@/components/ui/card";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -69,9 +69,9 @@ async function Content({ params, searchParams, embedded }: HistoryProps) {
   const currentBranch = branches.find(branch => branch.id === member.church_branch_id);
   const showMemberStatus = Boolean(currentBranch) && hasPermission(access.permissions ?? [], "members.view");
   const name = [member.first_name, member.middle_name, member.last_name].filter(Boolean).join(" ");
-  return <PageContainer className={embedded ? "py-0 sm:py-0" : undefined}>
+  return <PageContainer className={embedded ? "space-y-3 sm:space-y-3" : undefined}>
     {!embedded && <PageHeader inTopBar title="Member Attendance History" description="Recorded service attendance within your branch access." backHref={navigation.backHref} backLabel={navigation.backLabel} />}
-    <Card><CardContent className="space-y-4 p-5 sm:p-6">
+    <Card><CardContent className={`space-y-2.5 ${standardCardPadding}`}>
       {!embedded && <div>
         <div className="flex items-center gap-3">
           {showMemberStatus && <MemberAvatar firstName={member.first_name} lastName={member.last_name} status={member.member_status} />}
@@ -79,20 +79,19 @@ async function Content({ params, searchParams, embedded }: HistoryProps) {
         </div>
         <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-500"><MapPin className="h-4 w-4" aria-hidden="true" />{currentBranch?.name ?? "Outside your branch access"}{showMemberStatus && member.is_archived ? " ? Archived member" : ""}</p>
       </div>}
-      <dl className="grid grid-cols-3 gap-4 border-t border-slate-200 pt-4">
-        {([['present', 'Present', 'text-emerald-700'], ['absent', 'Absent', 'text-slate-600'], ['excused', 'Excused', 'text-blue-700']] as const).map(([key, label, color]) => <div key={key}>
+      <dl className="grid grid-cols-3 gap-3 sm:gap-4">
+        {([['present', 'Present'], ['absent', 'Absent'], ['excused', 'Excused']] as const).map(([key, label]) => <div key={key}>
           <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt>
-          <dd className={`mt-2 text-4xl font-bold tabular-nums sm:text-5xl ${color}`}>{counts[key].toLocaleString("en-PH")}</dd>
+          <dd className="mt-2 text-2xl font-bold tabular-nums sm:text-5xl">{counts[key].toLocaleString("en-PH")}</dd>
         </div>)}
       </dl>
-      <p className="text-xs text-slate-500">Recorded attendance only, across accessible services. Missing records are not counted as absences. Cancelled service records are retained in these history counts.</p>
     </CardContent></Card>
     {!total ? <EmptyState title="No attendance records" description="No recorded attendance is available in your branch scope." /> : <section aria-label="Member attendance records" className="space-y-3">
       {records?.map(record => {
         const service = Array.isArray(record.service) ? record.service[0] : record.service;
         if (!service) return null;
         const MethodIcon = record.method === "qr" ? QrCode : Pencil;
-        return <Card key={record.id}><CardContent className="space-y-2 p-4">
+        return <Card key={record.id}><CardContent className={`space-y-2 ${standardCardPadding}`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <span className="inline-flex items-center gap-1.5 font-semibold text-[#203264]"><CalendarDays className="h-4 w-4 text-[#365FA6]" aria-hidden="true" />{new Date(`${service.service_date}T00:00:00+08:00`).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" })}</span>

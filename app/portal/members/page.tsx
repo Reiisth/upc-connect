@@ -1,9 +1,9 @@
 import { BranchCard } from "@/components/ui/branch-card";
 import { getPortalBranchId } from "@/lib/portal-branch-server";
 import { cacheLife, cacheTag } from "next/cache";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { MembersSkeleton } from "./MembersSkeleton";
 import { Suspense } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/intent-link";
 import { Plus } from "lucide-react";
 
 import MembersTable from "./MembersTable";
@@ -22,7 +22,7 @@ import { PageHeader } from "@/components/ui/page-header";
 
 export default function PortalMembersPage(props: {searchParams?: Promise<MemberListSearch>}) {
   return (
-    <Suspense fallback={<PageSkeleton showHeader={false} kind="table" fields={6} metrics={0} columns={5} label="members" />}>
+    <Suspense fallback={<MembersSkeleton />}>
       <MembersPageContent {...props} />
     </Suspense>
   );

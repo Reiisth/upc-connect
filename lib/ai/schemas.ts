@@ -24,7 +24,7 @@ export const decisionSupportFiltersSchema = z.strictObject({
   branchId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i).toLowerCase().optional(),
   grouping: grouping.optional(),
   range: z.discriminatedUnion("preset", [
-    z.strictObject({ preset: z.enum(["last_7_days", "last_30_days", "last_90_days", "year_to_date"]) }),
+    z.strictObject({ preset: z.enum(["last_7_days", "last_30_days", "last_90_days", "past_year", "year_to_date"]) }),
     z.strictObject({ preset: z.literal("custom"), from: date, to: date }),
   ]).optional(),
 });

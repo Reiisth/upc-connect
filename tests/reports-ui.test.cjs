@@ -8,7 +8,16 @@ const { loadTypeScript } = require('./helpers/load-typescript.cjs');
 const { assembleAnalytics, emptyAnalyticsAggregates } = loadTypeScript('lib/analytics/assemble.ts');
 const dates = loadTypeScript('lib/analytics/date-range.ts');
 const { parseReportFilters, reportFilterUrl } = loadTypeScript('app/portal/reports/filters.ts');
-const { formatReportMoney, formatReportPercent, relativeMoneyCoordinates } = loadTypeScript('app/portal/reports/presentation.ts');
+const { formatReportMoney, formatReportPercent, relativeMoneyCoordinates, reportMoneyVariants } = loadTypeScript('app/portal/reports/presentation.ts');
+
+test('dashboard currency retains exact amounts and offers compact widths', () => {
+  assert.deepEqual(Array.from(reportMoneyVariants(formatReportMoney('200000'))), ['\u20b1200,000.00', '\u20b1200K']);
+  const million = Array.from(reportMoneyVariants(formatReportMoney('1289000')));
+  assert.equal(million[0], '\u20b11,289,000.00');
+  assert.equal(million[1], '\u20b11.289M');
+  assert.equal(million.at(-1), '\u20b11M');
+  assert.deepEqual(Array.from(reportMoneyVariants(formatReportMoney('500.75'))), ['\u20b1500.75']);
+});
 const today = '2026-10-29';
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const branches = [1, 2, 3].map((n) => ({ id: id(n), name: n === 3 ? 'Inaccessible Branch' : `Branch ${n}`, code: null, isActive: true, inactivityThresholdWeeks: n + 2 }));
@@ -97,7 +106,7 @@ test('analytics overview and section metrics omit the removed card footnotes', (
 });
 
 test('URL presets, custom dates and grouping reuse inclusive Manila analytics boundaries', () => {
-  for (const [preset, from] of [['last_7_days', '2026-10-23'], ['last_30_days', '2026-09-30'], ['last_90_days', '2026-08-01'], ['year_to_date', '2026-01-01']]) {
+  for (const [preset, from] of [['last_7_days', '2026-10-23'], ['last_30_days', '2026-09-30'], ['last_90_days', '2026-08-01'], ['past_year', '2025-10-29'], ['year_to_date', '2026-01-01']]) {
     const parsed = parseReportFilters({ range: preset, grouping: 'month' }, today);
     assert.equal(parsed.error, null);
     assert.equal(dates.resolveAnalyticsDateRange(parsed.request.range, today).from, from);

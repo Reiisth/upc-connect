@@ -40,7 +40,7 @@ export function Dialog({ open, onClose, labelledBy, describedBy, dismissible = t
 
   if (!open) return null;
   return <dialog ref={ref} tabIndex={-1} role={role} aria-modal="true" aria-busy={busy || undefined} aria-labelledby={labelledBy} aria-describedby={describedBy}
-    className={cn("fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-4 text-slate-900 sm:p-5 shadow-lg backdrop:bg-black/40", className)}
+    className={cn("fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-slate-200 bg-white p-4 text-slate-900 shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm sm:p-5", className)}
     onCancel={event => { event.preventDefault(); if (dismissible) onClose(); }}
     onClick={event => {
       if (!dismissible || event.target !== event.currentTarget) return;

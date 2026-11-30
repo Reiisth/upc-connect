@@ -13,7 +13,9 @@ import ScopedReportChart from "./ScopedReportChart";
 import ServiceTypeAttendanceChart from "./ServiceTypeAttendanceChart";
 import ReportDashboardGroups from "./ReportDashboardGroups";
 import ReportComparisonTicker, { type ReportComparison } from "./ReportComparisonTicker";
-import MembershipOverviewCard from "./MembershipOverviewCard";
+import MembershipOverviewCard, { dashboardKpiLabelClass } from "./MembershipOverviewCard";
+import ReportMoneyMetric from "./ReportMoneyMetric";
+import { dashboardOverviewGrid, dashboardSecondaryGrid, dashboardSecondaryCardBody, membershipChartsGrid, membershipPlotHeight } from "./dashboard-layout";
 import MigrationAnalyticsPanel from "./MigrationAnalyticsPanel";
 import type { MigrationAnalytics } from "@/lib/member-migrations/server";
 import { FeedbackMessage } from "@/components/ui/feedback-message";
@@ -21,10 +23,11 @@ import { formatReportDate, formatReportMoney, formatReportNumber, formatReportPe
 
 
 const count = (value: number | null) => formatReportNumber(value);
-function Stats({ items, comparisons }: { comparisons: Record<string, ReportComparison>; items: { label: string; value: string; detail?: { value: string; label: string }; animate?: boolean }[] }) {
+function Stats({ items, comparisons }: { comparisons: Record<string, ReportComparison>; items: { label: string; value: string; money?: boolean; detail?: { value: string; label: string }; animate?: boolean }[] }) {
   return <dl className={`grid gap-3 sm:grid-cols-2 ${items.length === 3 || items.length === 6 ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}>{items.map((item) => <div key={item.label} className="grid min-w-0 grid-cols-1 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-3">
     <dt className="col-span-full text-sm font-medium text-slate-500 sm:text-base">{item.label}</dt>
-    {item.animate === false ? <dd title={item.value} className="min-w-0 line-clamp-2 break-words text-xl font-semibold text-[#203264]">{item.value}</dd> : <AnimatedNumber as="dd" className="break-words text-xl font-semibold tabular-nums text-[#203264]" value={item.value} />}
+    {item.money && item.value !== "Unavailable" ? <ReportMoneyMetric as="dd" className="text-xl font-semibold tabular-nums text-[#203264]" value={item.value} /> :
+      item.animate === false ? <dd title={item.value} className="min-w-0 line-clamp-2 break-words text-xl font-semibold text-[#203264]">{item.value}</dd> : <AnimatedNumber as="dd" className="break-words text-xl font-semibold tabular-nums text-[#203264]" value={item.value} />}
     {item.detail && <dd aria-label={`${item.detail.value} ${item.detail.label}`} className="min-w-0 tabular-nums lg:max-w-28 lg:text-right"><AnimatedNumber className="block text-base font-semibold text-[#203264]" value={item.detail.value} /><span className="mt-0.5 block text-xs font-normal leading-tight text-slate-500">{item.detail.label}</span></dd>}
     {comparisons[item.label] && <dd className="min-w-0 lg:max-w-36"><ReportComparisonTicker comparison={comparisons[item.label]} className="mt-0 text-base lg:justify-end lg:text-right" /></dd>}
   </div>)}</dl>;
@@ -75,21 +78,24 @@ export default function ReportsDashboard({ overview: data, previous = null, serv
   const multiple = branches.length > 1;
   const periodLabels = (points: { periodStart: string }[]) => points.map((point) => formatReportDate(point.periodStart));
   return <div className="min-w-0 space-y-7 tabular-nums">
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.9fr)]" aria-label="Dashboard overview">
+    <div className={dashboardOverviewGrid} aria-label="Dashboard overview">
       <MembershipOverviewCard overview={data} previous={previous} departures={migration?.totals.departures ?? null} />
-      <div className="grid grid-cols-2 gap-3">
+      <div className={dashboardSecondaryGrid}>
       {[
         { label: "Completed Services", value: count(attendance.completedServices) },
         { label: "Avg Attendance / Service", value: count(attendance.averagePerService) },
         { label: "Members Needing Follow-up", value: count(inactivity.needsFollowUpMembers) },
-        { label: "Total Contributions", value: formatReportMoney(contributions.totalAmount) },
-      ].map(({ label, value }) => <Card key={label} className="min-w-0"><CardContent className="min-w-0 p-4">
-        <p className="text-sm font-medium text-slate-500 sm:text-base">{label}</p>
-        <div className="mt-1 flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
-          <AnimatedNumber as="p" className="min-w-0 break-words text-2xl font-semibold tabular-nums text-[#203264] sm:text-3xl" value={value} />
-          {comparisons[label] && <ReportComparisonTicker comparison={comparisons[label]} className="mt-0 text-base lg:max-w-[55%] lg:justify-end lg:text-right" />}
-        </div>
-      </CardContent></Card>)}
+        { label: "Total Contributions", value: formatReportMoney(contributions.totalAmount), money: true },
+      ].map(({ label, value, money }) => {
+        const figureClass = `min-w-0 flex-1 font-semibold leading-none tracking-tight tabular-nums text-[#203264] ${value === "Unavailable" ? "text-lg" : "text-2xl sm:text-3xl xl:text-4xl 2xl:text-5xl"}`;
+        return <Card key={label} className="min-w-0"><CardContent className={dashboardSecondaryCardBody}>
+          <h2 className={dashboardKpiLabelClass}>{label}</h2>
+          <div className="mt-1 flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
+            {money && value !== "Unavailable" ? <ReportMoneyMetric className={figureClass} value={value} /> : <AnimatedNumber as="p" className={`break-words ${figureClass}`} value={value} />}
+            {comparisons[label] && <ReportComparisonTicker comparison={comparisons[label]} className="mt-0 text-base lg:max-w-[45%] lg:shrink-0 lg:justify-end lg:text-right" />}
+          </div>
+        </CardContent></Card>;
+      })}
       </div>
     </div>
 
@@ -102,8 +108,8 @@ export default function ReportsDashboard({ overview: data, previous = null, serv
         { label: "Inactive Members", value: count(status.inactive) },
         { label: "Archived Members", value: count(membership.archivedMembers) },
       ]} />
-      <div className="grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-        <ReportChart title="Member Status Distribution" appearance="sparkline" kind="doughnut" cutout="62%" plotHeight={272}
+      <div className={membershipChartsGrid}>
+        <ReportChart title="Member Status Distribution" appearance="sparkline" kind="doughnut" cutout="62%" plotHeight={membershipPlotHeight.distribution}
           className="flex flex-col [&>div:last-child]:flex [&>div:last-child]:flex-1 [&>div:last-child]:flex-col [&>div:last-child]:justify-between"
           description={`As of ${formatReportDate(status.date)}.`}
           labels={["Active Members", "Inactive Members"]} categoryColors={["#5D94E8", "#94A3B8"]} valueUnit="members"
@@ -111,9 +117,9 @@ export default function ReportsDashboard({ overview: data, previous = null, serv
           series={[{ label: "Members", values: status.active !== null && status.inactive !== null ? [status.active, status.inactive] : [null, null] }]}
           emptyMessage={status.active === null || status.inactive === null ? "Member status counts are unavailable for this date." : "No active or inactive members in the selected branches."} />
         <div className="grid min-w-0 gap-3">
-        <ReportChart title="Member Registrations" appearance="sparkline" compactHeader plotHeight={160} labels={periodLabels(membership.recordCreationTrend)}
+        <ReportChart title="Member Registrations" appearance="sparkline" compactHeader plotHeight={membershipPlotHeight.registrations} labels={periodLabels(membership.recordCreationTrend)}
           series={[{ label: "Registrations", values: membership.recordCreationTrend.map((point) => point.value) }]} kind="line" emptyMessage="No members registered in this period." />
-      {statusHistory ? <ReportChart title="Active and Inactive Members" appearance="sparkline" kind="line" showZeroData compact compactHeader plotHeight={136}
+      {statusHistory ? <ReportChart title="Active and Inactive Members" appearance="sparkline" kind="line" showZeroData compact compactHeader plotHeight={membershipPlotHeight.status}
         labels={statusHistory.points.map(point => formatReportDate(point.asOfDate))}
         series={[{ label: "Active Members", values: statusHistory.points.map(point => point.active), color: "#5D94E8" }, { label: "Inactive Members", values: statusHistory.points.map(point => point.inactive), color: "#94A3B8" }]}
         emptyMessage="No tracked member status counts are available in this period. Choose a date range that includes the tracking start date." />
@@ -202,8 +208,8 @@ export default function ReportsDashboard({ overview: data, previous = null, serv
 { id: "contributions", label: "Contributions", content: (
 <Section id="contributions" title="Contributions">
       <Stats comparisons={comparisons} items={[
-        { label: "Total Contributions", value: formatReportMoney(contributions.totalAmount) }, { label: "Contribution Count", value: count(contributions.count) },
-        { label: "Average Contribution", value: formatReportMoney(contributions.averageAmount) },
+        { label: "Total Contributions", value: formatReportMoney(contributions.totalAmount), money: true }, { label: "Contribution Count", value: count(contributions.count) },
+        { label: "Average Contribution", value: formatReportMoney(contributions.averageAmount), money: true },
       ]} />
       <div className="grid min-w-0 gap-4 xl:grid-cols-2">
         <ScopedReportChart title="Contribution Trend"

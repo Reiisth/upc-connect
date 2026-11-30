@@ -62,8 +62,8 @@ test('pinned shadows appear only after content scrolls beneath the pinned column
  const ui=await mount(fixture());
  try{
   const shell=ui.host.querySelector('.portal-table-shell'),head=ui.host.querySelector('thead'),row=ui.host.querySelector('tbody tr');
-  ui.host.querySelector('thead th').getBoundingClientRect=()=>({width:100});
-  head.getBoundingClientRect=()=>({bottom:50});let rowTop=60;row.getBoundingClientRect=()=>({top:rowTop});
+  ui.host.querySelector('thead th').getBoundingClientRect=()=>({width:100,bottom:50});
+  head.getBoundingClientRect=()=>({bottom:20});let rowTop=60;row.getBoundingClientRect=()=>({top:rowTop});
   shell.scrollLeft=50;await act(async()=>shell.dispatchEvent(new win.Event('scroll')));assert.equal(shell.dataset.overlapX,'false');assert.equal(shell.dataset.overlapY,'false');
   shell.scrollLeft=120;rowTop=30;await act(async()=>shell.dispatchEvent(new win.Event('scroll')));assert.equal(shell.dataset.overlapX,'true');assert.equal(shell.dataset.overlapY,'true');
   shell.scrollLeft=0;rowTop=60;await act(async()=>shell.dispatchEvent(new win.Event('scroll')));assert.equal(shell.dataset.overlapX,'false');assert.equal(shell.dataset.overlapY,'false');

@@ -60,7 +60,7 @@ const { MemberRecordsPanelSkeleton } = loadTypeScript('app/portal/members/[membe
 test('baptism loading uses a single compact card with two type sections', () => {
  const html = renderToStaticMarkup(React.createElement(MemberRecordsPanelSkeleton, { tab: 'baptisms' }));
  assert.match(html, /aria-label="Loading Baptisms"/);
- assert.match(html, /space-y-2\.5 p-3 sm:p-4/);
+ assert.match(html, /space-y-2\.5 p-4 sm:p-5/);
  assert.equal((html.match(/h-4 w-4/g) ?? []).length, 2);
  assert.equal((html.match(/tabular-nums/g) ?? []).length, 1);
 });

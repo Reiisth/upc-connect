@@ -5,7 +5,7 @@ const {loadTypeScript}=require('./helpers/load-typescript.cjs');
 const branches=[{id:'a',name:'North',isActive:true,street_address:'123 Church St',city:'Batangas City',province:'Batangas',country:'Philippines'},{id:'b',name:'South',isActive:true},{id:'closed',name:'Closed branch',isActive:false}];
 const now=new Date('2026-11-18T02:00:00Z'); // 10:00 in Manila.
 const service=(id,branch,date,time,status='scheduled')=>({id,name:`Service ${id}`,service_type:'worship',church_branch_id:branch,service_date:date,start_time:time,status});
-function harness({selected=null,allowed=branches,rows=[],failure=false,denied=false}={}){
+function harness({selected=null,allowed=branches,rows=[],failure=false,denied=false,canViewServices=true}={}){
  const calls=[];
  class Query{
   constructor(table){this.table=table;this.rows=table==='services'?[...rows]:[...allowed];}
@@ -19,6 +19,7 @@ function harness({selected=null,allowed=branches,rows=[],failure=false,denied=fa
  const api=loadTypeScript('lib/dashboard-services.ts',{
   '@/lib/analytics/server':{getAnalyticsBranchOptions:async()=>{if(denied)throw Error('Access denied');return allowed;}},
   '@/lib/portal-branch-server':{getPortalBranchId:async()=>selected},
+  '@/lib/permissions-server':{getCurrentUserPermissions:async()=>canViewServices?['reports.view','services.view']:['reports.view']},
   '@/lib/supabase/admin':{createAdminClient:()=>({from:table=>{assert.ok(['services','church_branches'].includes(table));return new Query(table);}})},
  });
  return {calls,load:()=>api.getDashboardServiceOverview(now)};
@@ -60,8 +61,19 @@ test('branch context renders multiple ongoing services, scheduled fallback and h
  assert.match(html,/href="#ai-decision-support"/);assert.match(html,/View Reports/);
  assert.match(html,/123 Church St, Batangas City, Batangas, Philippines/);assert.match(html,/Sunday Worship/);
  assert.match(html,/<h2[^>]*>North<\/h2>/);assert.match(html,/2 Ongoing Services/);assert.match(html,/Service one/);assert.match(html,/Service two/);assert.match(html,/Dashboard filters/);assert.doesNotMatch(html,/Independent of the dashboard date range|Inclusive calendar dates/);assert.match(html,/Date range: /);
+ assert.match(html,/href="\/portal\/services\/one"[^>]*>[\s\S]*?<h3[^>]*>Service one<\/h3>/);
+ assert.doesNotMatch(html,/lucide-map-pin[^>]*><[^]*?\/svg>North<\/p>/);
  assert.match(html,/<button[^>]*aria-expanded="false"[^>]*>[\s\S]*?2 Ongoing Services[\s\S]*?<\/button>/);assert.doesNotMatch(html,/<details[^>]*\sopen(?:\s|=|>)/);
  const scheduled=await harness({selected:'b',rows:[service('next','b','2026-11-19','08:00')]}).load();
  const next=renderToStaticMarkup(React.createElement(Overview,{overview:scheduled}));assert.match(next,/No ongoing service/);assert.match(next,/1 Scheduled Service/);assert.match(next,/Service next/);
+ assert.doesNotMatch(next,/href="\/portal\/services\/next"/);
  const error=renderToStaticMarkup(React.createElement(Overview,{overview:{...data,state:'unavailable',services:[]}}));assert.match(error,/currently unavailable/);assert.doesNotMatch(error,/No ongoing or scheduled services/);
+});
+
+test('all-branches service cards show a location and service links respect permissions',async()=>{
+ const Overview=loadTypeScript('app/portal/reports/DashboardBranchOverview.tsx').default;
+ const overview=await harness({allowed:branches.slice(0,1),canViewServices:false,rows:[service('one','a','2026-11-18','09:00')]}).load();
+ const html=renderToStaticMarkup(React.createElement(Overview,{overview}));
+ assert.match(html,/lucide-map-pin[^>]*>[\s\S]*?<\/svg>North<\/p>/);
+ assert.doesNotMatch(html,/href="\/portal\/services\/one"/);
 });

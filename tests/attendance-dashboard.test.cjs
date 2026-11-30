@@ -148,11 +148,15 @@ test('comparison edge cases never invent percent from missing/zero baselines',()
  for(const[current,previous]of[[null,4],[4,null],[null,null]])assert.equal(c(current,previous,'vs previous').label,'No previous comparison');
  assert.equal(c(5,0,'vs previous').percent,null);assert.equal(c(5,0,'vs previous').label,'Previous value was 0');assert.equal(c(0,0,'vs previous').percent,0);assert.equal(c(0,5,'vs previous').percent,-100);assert.equal(c(5,5,'vs previous').percent,0);
 });
-test('scanner page uses actual shared PageHeader and primary-blue guides without manual input',async()=>{
+test('scanner page registers its title and back link with the shared top bar',async()=>{
  const {renderToStaticMarkup}=require('react-dom/server');
- const Page=loadTypeScript('app/portal/attendance/[serviceId]/scan/page.tsx',{'../../access':{requireAttendancePermission:async()=>({permissions:['attendance.record']})},'@/lib/supabase/admin':{createAdminClient:()=>({})},'../../data':{loadAccessibleService:async()=>({id:'current',name:'Sunday Service',status:'ongoing',branch:{name:'North'},serviceDate:'2026-11-07',startTime:'09:00'}),loadRecentQrScans:async()=>[]},'./QrAttendanceScanner':{__esModule:true,default:()=>null}}).default;
+ let heading;
+ const Page=loadTypeScript('app/portal/attendance/[serviceId]/scan/page.tsx',{'../../access':{requireAttendancePermission:async()=>({permissions:['attendance.record']})},'@/lib/supabase/admin':{createAdminClient:()=>({})},'../../data':{loadAccessibleService:async()=>({id:'current',name:'Sunday Service',status:'ongoing',branch:{name:'North'},serviceDate:'2026-11-07',startTime:'09:00'}),loadRecentQrScans:async()=>[]},'./QrAttendanceScanner':{__esModule:true,default:()=>null},'@/components/portal-heading':{PortalHeadingRegistration:props=>{heading=props;return null;}}}).default;
  const tree=Page({params:Promise.resolve({serviceId:'current'})});const content=await tree.props.children.type(tree.props.children.props);const html=renderToStaticMarkup(content);
- assert.match(html,/QR Attendance Scanner/);assert.match(html,/Attendance<\/span>/);assert.match(html,/Back to Service Attendance/);assert.match(html,/href="\/portal\/attendance\/current"/);assert.match(html,/font-radio-canada/);
+ assert.match(html,/<h1 class="sr-only">QR Attendance Scanner<\/h1>/);
+ assert.equal(heading.title,'QR Attendance Scanner');assert.equal(heading.backLabel,'Back to Service Attendance');assert.equal(heading.backHref,'/portal/attendance/current');
+ const fallback=loadTypeScript('lib/portal-branch.ts').portalRouteHeading('/portal/attendance/current/scan');
+ assert.equal(fallback.title,heading.title);assert.equal(fallback.backHref,heading.backHref);
 });
 
 test('Attendance and other pages share dashboard chart visuals and HTML legends',()=>{

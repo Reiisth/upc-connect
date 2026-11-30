@@ -11,6 +11,10 @@ test('reporting presets and custom ranges use inclusive Manila dates', () => {
   assert.equal(first('last_7_days'), '2026-10-23');
   assert.equal(first('last_30_days'), '2026-09-30');
   assert.equal(first('last_90_days'), '2026-08-01');
+  assert.equal(first('past_year'), '2025-10-29');
+  const leapYear = resolveAnalyticsDateRange({ preset: 'past_year' }, '2024-02-29');
+  assert.equal(leapYear.from, '2023-02-28');
+  assert.equal(leapYear.to, '2024-02-29');
   assert.equal(first('year_to_date'), '2026-01-01');
   assert.equal(analyticsToday(new Date('2026-10-28T15:59:59Z')), '2026-10-28');
   assert.equal(analyticsToday(new Date('2026-10-28T16:00:00Z')), today);

@@ -9,7 +9,7 @@ import { notFound } from "next/navigation";
 import { Droplets, Flame, Pencil } from "lucide-react";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, standardCardPadding } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { TableActionButton } from "@/components/ui/table-action-button";
 import { hasPermission } from "@/lib/permissions";
@@ -53,7 +53,7 @@ async function Content({ params, searchParams, embedded }: HistoryProps) {
   return <PageContainer className={embedded ? "py-0 sm:py-0" : undefined}>
     {!embedded && <PageHeader inTopBar title="Member Baptism Records" description="Water and Holy Ghost baptism records within your branch access." backHref={navigation.backHref} backLabel={navigation.backLabel} />}
     <Card>
-      <CardContent className="space-y-2.5 p-3 sm:p-4">
+      <CardContent className={`space-y-2.5 ${standardCardPadding}`}>
         {!embedded && <div>
           <div className="flex items-center gap-3">
             {showStatus && <MemberAvatar firstName={member.first_name} lastName={member.last_name} status={member.member_status} />}

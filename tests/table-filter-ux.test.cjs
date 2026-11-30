@@ -178,14 +178,14 @@ test('shared form controls use compact desktop sizing and preserve focus and dis
   const input = source('components/ui/input.tsx');
   const textarea = source('components/ui/textarea.tsx');
   const select = source('components/ui/select.tsx');
-  assert.match(input, /h-11 md:h-9 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-base/);
-  assert.match(input, /focus-visible:ring-2 focus-visible:ring-\[#5D94E8\]\/10/);
+  assert.match(input, /h-11 md:h-9 w-full min-w-0 rounded-2xl border border-slate-300 bg-white px-3 py-1.5 text-base/);
+  assert.match(input, /focus-visible:ring-\[3px\] focus-visible:ring-\[#5D94E8\]\/30/);
   assert.match(input, /aria-invalid:border-red-400/);
   assert.match(input, /disabled:cursor-not-allowed/);
   for (const control of [textarea, select]) {
     assert.match(control, /text-base text-slate-900 md:text-sm/);
-    assert.match(control, /rounded-lg border border-slate-300 bg-white/);
-    assert.match(control, /focus-visible:ring-2 focus-visible:ring-\[#5D94E8\]\/10/);
+    assert.match(control, /rounded-2xl border border-slate-300 bg-white/);
+    assert.match(control, /focus-visible:ring-\[3px\] focus-visible:ring-\[#5D94E8\]\/30/);
     assert.match(control, /disabled:cursor-not-allowed/);
   }
 });

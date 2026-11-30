@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { MemberRecordsPanelSkeleton } from "@/app/portal/members/[memberId]/MemberRecordsSkeleton";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { Pagination } from "@/components/ui/pagination";
+import { EmptyState } from "@/components/ui/empty-state";
 import { getMemberMigrationHistory } from "@/lib/member-migrations/server";
 import { MigrationHistoryTable } from "../../MigrationHistoryTable";
 
@@ -18,8 +19,8 @@ async function CachedContent({ memberId, page, returnTo, sort, embedded }: { mem
   cacheLife({ stale: 30 });cacheTag("portal:members");
   const navigation = memberHistoryNavigation(memberId, returnTo, "/portal/members/migrations", "Back to Migration Records");
   const result = await getMemberMigrationHistory(memberId, page, sort);
-  return <PageContainer className={embedded ? "py-0 sm:py-0" : undefined}>{!embedded && <PageHeader title="Member Migration History" backHref={navigation.backHref} backLabel={navigation.backLabel} description="Recorded movements involving your accessible branches. History stays with the event even when the member moves again. No earlier movements are inferred." />}
-    <MigrationHistoryTable rows={result.rows} sort={sort} />
+  return <PageContainer className={embedded ? "space-y-3 sm:space-y-3" : undefined}>{!embedded && <PageHeader title="Member Migration History" backHref={navigation.backHref} backLabel={navigation.backLabel} description="Recorded movements involving your accessible branches. History stays with the event even when the member moves again. No earlier movements are inferred." />}
+    {result.rows.length ? <MigrationHistoryTable rows={result.rows} sort={sort} /> : <EmptyState title="No migration records" description="No recorded movements are available within your branch access." />}
     <Pagination label="Migration history pagination" page={result.page} pageSize={10} total={result.total} noun="movements" hrefForPage={page=>{const url=new URL(navigation.pageHref(page),"https://upc.invalid");if(sort)url.searchParams.set("sort",sort);if(embedded)url.searchParams.set("tab","migrations");return url.pathname+url.search;}} />
   </PageContainer>;
 }

@@ -22,6 +22,19 @@ export function formatReportMoney(value: string | null): string {
   return `₱${whole}.${(match[2] ?? "").padEnd(2, "0")}`;
 }
 
+const compactMoneyFormats = [3, 2, 1, 0].map(maximumFractionDigits =>
+  new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits }),
+);
+
+/** Keep the exact figure first, then offer progressively shorter peso amounts. */
+export function reportMoneyVariants(formatted: string): string[] {
+  const match = /^\u20b1([\d,]+)\.\d{2}$/.exec(formatted);
+  if (!match) return [formatted];
+  const pesos = BigInt(match[1].replaceAll(",", ""));
+  if (pesos < BigInt(1000)) return [formatted];
+  return [...new Set([formatted, ...compactMoneyFormats.map(formatter => `\u20b1${formatter.format(pesos)}`)])];
+}
+
 /** Formatting coordinates only: integer ratios on a relative 0–100 axis; original money stays exact in tooltips/tables. */
 export function relativeMoneyCoordinates(series: readonly (readonly (string | null)[])[]): number[][] {
   const cents = series.map((values) => values.map((value) => {

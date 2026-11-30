@@ -100,6 +100,31 @@ test('a clean branch-switch URL relies on the cookie action without duplicate da
  await h.settle();assert.deepEqual(calls,['b']);
 });
 
+test('top bar shows the pending Members destination and keeps it while page data loads',()=>{
+ let pathname='/portal/members';
+ const h=clientHooks('app/portal/PortalFrame.tsx',{
+  '@/components/portal-branch-context':{PortalBranchContext:React.createContext({})},
+  'next/navigation':{usePathname:()=>pathname},
+  './actions':{selectPortalBranch:async()=>({error:null}),logoutPortal:async()=>{}},
+ },'default',{window:{location:{pathname}}});
+ const props={userId:'user',identity:{displayName:'Ana',roles:[]},branches,branchId:null,children:'Loading page'};
+ const title=tree=>findElement(tree,e=>e.type==='p'&&e.props.className?.includes('portal-topbar-title')).props.children;
+ let tree=h.render(props);
+ assert.equal(title(tree),'Members');
+ const cancel=tree.props.children.props.value('/portal/members/new');
+ tree=h.render(props);
+ assert.equal(title(tree),'New Member');
+ assert.equal(findElement(tree,e=>e.props['aria-label']==='Back to Members').props.href,'/portal/members');
+ cancel();
+ tree=h.render(props);
+ assert.equal(title(tree),'Members');
+ const settle=tree.props.children.props.value('/portal/members/123');
+ pathname='/portal/members/123';
+ settle();
+ tree=h.render(props);
+ assert.equal(title(tree),'Member Records');
+});
+
 test('switching branches displays a loading notice and blocks stale content until completion',async()=>{
  let release;const result=new Promise(resolve=>{release=resolve;});
  const h=clientHooks('app/portal/PortalFrame.tsx',{

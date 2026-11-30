@@ -5,7 +5,8 @@ import { useId, type ReactNode } from "react";
 import { Building2, CalendarDays, ChevronDown, MapPin } from "lucide-react";
 import { usePortalBranch } from "@/components/portal-branch-context";
 import { validAnalyticsDate } from "@/lib/analytics/date-range";
-import { Card, CardContent } from "./card";
+import { Card, CardContent, standardCardPadding } from "./card";
+import { FilterSelectContext } from "./filter-select-context";
 
 export function BranchIdentity({ name, location }: { name: string; location?: string | null }) {
   return <div className="flex min-w-0 items-center gap-3 sm:gap-4">
@@ -38,17 +39,19 @@ export function BranchCard({ branches, name, location, context, range, children 
   const from = validDate(range?.from) ? range!.from : undefined;
   const to = validDate(range?.to) ? range!.to : undefined;
   return <Card className="portal-branch-glow border-[#E5EEFC]">
-    <CardContent className={cn("grid min-w-0 items-start gap-3 p-4 sm:p-5", range && "lg:grid-cols-[minmax(0,1fr)_auto]")}>
+    <CardContent className={cn("grid min-w-0 items-start gap-3", standardCardPadding, range && "lg:grid-cols-[minmax(0,1fr)_auto]")}>
       <div className="min-w-0">{context ?? <BranchIdentity name={branchName} location={location} />}{children && <div className="mt-3">{children}</div>}</div>
       {range && <div className="flex min-w-0 items-center justify-between gap-3 lg:justify-end">
         <p className="min-w-0 text-sm font-medium tabular-nums text-[#203264]">
           {from && to ? <><time dateTime={from}>{formatDate(from)}</time>{from !== to && <> – <time dateTime={to}>{formatDate(to)}</time></>}</> : from ? <>From <time dateTime={from}>{formatDate(from)}</time></> : to ? <>Through <time dateTime={to}>{formatDate(to)}</time></> : "All dates"}
         </p>
         <details className="group/date relative min-w-0 max-w-full shrink-0">
-          <summary data-active={Boolean(from || to) || undefined} aria-controls={panelId} className={cn("flex min-h-11 md:min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-slate-200 bg-white/80 px-3 py-2 text-sm font-medium text-[#203264] transition hover:border-[#5D94E8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#365FA6] [&::-webkit-details-marker]:hidden", (from || to) && "border-[#5D94E8]/50 bg-[#EEF3FB]")}>
+          <summary data-active={Boolean(from || to) || undefined} aria-controls={panelId} className={cn("flex min-h-11 md:min-h-9 cursor-pointer list-none items-center gap-2 rounded-2xl border border-slate-200 bg-white/80 px-3 py-2 text-sm font-medium text-[#203264] transition hover:border-[#5D94E8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#365FA6] [&::-webkit-details-marker]:hidden", (from || to) && "border-[#5D94E8]/50 bg-[#EEF3FB]")}>
             <CalendarDays className="h-4 w-4 shrink-0 text-[#365FA6]" aria-hidden="true" /><span className="sr-only">Date range: </span><span>{range.label ?? "Date range"}</span><ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open/date:rotate-180" aria-hidden="true" />
           </summary>
-          <div id={panelId} className="absolute right-0 top-full z-50 mt-2 max-h-[70dvh] w-80 max-w-[calc(100vw-3rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-md [&_form]:grid-cols-1 [&_form]:gap-3 [&_form>div]:col-span-1 [&_form>div]:grid-cols-1 [&_fieldset]:border-0 [&_fieldset]:p-0 [&_fieldset>div]:grid-cols-1 [&_fieldset>div>*]:col-span-1">{range.controls}</div>
+          <div id={panelId} className="absolute right-0 top-full z-50 mt-2 max-h-[70dvh] w-80 max-w-[calc(100vw-3rem)] overflow-y-auto ui-popup-surface p-3 [&_form]:grid-cols-1 [&_form]:gap-3 [&_form>div]:col-span-1 [&_form>div]:grid-cols-1 [&_fieldset]:border-0 [&_fieldset]:p-0 [&_fieldset>div]:grid-cols-1 [&_fieldset>div>*]:col-span-1">
+            <FilterSelectContext.Provider value={panelId}>{range.controls}</FilterSelectContext.Provider>
+          </div>
         </details>
       </div>}
     </CardContent>

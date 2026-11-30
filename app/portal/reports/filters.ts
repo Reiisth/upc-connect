@@ -5,6 +5,7 @@ export const REPORT_PRESETS = [
   { value: "last_7_days", label: "Last 7 Days" },
   { value: "last_30_days", label: "Last 30 Days" },
   { value: "last_90_days", label: "Last 90 Days" },
+  { value: "past_year", label: "Past Year" },
   { value: "year_to_date", label: "Year to Date" },
   { value: "custom", label: "Custom" },
 ] as const;

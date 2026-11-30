@@ -2,7 +2,7 @@ import { BranchCard } from "@/components/ui/branch-card";
 import { getPortalBranchId } from "@/lib/portal-branch-server";
 import { Suspense } from "react";
 import { cacheLife, cacheTag } from "next/cache";
-import Link from "next/link";
+import Link from "@/components/ui/intent-link";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageSkeleton } from "@/components/ui/page-skeleton";

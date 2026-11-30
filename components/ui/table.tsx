@@ -77,12 +77,16 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
         if (!element) return;
         const update = () => {
             const head = element.querySelector('thead');
-            const row = element.querySelector('thead tr') ?? element.querySelector('tbody tr');
+            const firstRow = element.querySelector('tbody tr');
+            const row = head?.querySelector('tr') ?? firstRow;
             const cells = row ? Array.from(row.children) : [];
             const pinStart = cells.slice(0, stickyColumn).reduce((sum, cell) => sum + cell.getBoundingClientRect().width, 0);
             const overlapX = String(element.scrollLeft > pinStart + 0.5);
-            const firstRow = element.querySelector('tbody tr');
-            const overlapY = String(Boolean(head && firstRow && firstRow.getBoundingClientRect().top < head.getBoundingClientRect().bottom - 0.5));
+            // On desktop the individual cells stick, while the thead scrolls away.
+            const headerCell = head?.querySelector('th');
+            const cellBottom = headerCell?.getBoundingClientRect().bottom;
+            const headerBottom = cellBottom || head?.getBoundingClientRect().bottom;
+            const overlapY = String(Boolean(headerBottom && firstRow && firstRow.getBoundingClientRect().top < headerBottom - 0.5));
             if (element.dataset.overlapX !== overlapX) element.dataset.overlapX = overlapX;
             if (element.dataset.overlapY !== overlapY) element.dataset.overlapY = overlapY;
         };
@@ -135,7 +139,7 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
     }
     return <TableContext.Provider value={{ sort, choose, stickyColumn, mobileCards, mobileLabels, pagination, serverSorted: serverSorted || Boolean(serverSort), numeric, setNumeric }}>
   {mobileCards && !mobileSortInToolbar && mobileLabels.length > 0 && <div className="mb-2 flex justify-end sm:hidden"><TableSortMenu sort={sort} onChange={applySort} columns={mobileLabels.filter(label => !/^(actions?|select)$/i.test(label))} label="Sort records" /></div>}
-  <div ref={shell} tabIndex={0} role="region" aria-label={props['aria-label'] ? `${props['aria-label']} scroll area` : 'Scrollable table'} className={cn("portal-table-shell relative max-h-[min(70vh,44rem)] w-full overflow-auto rounded-xl border border-slate-200 bg-white outline-none focus-visible:ring-2 focus-visible:ring-[#5D94E8]", mobileCards && "mobile-records-shell")}>
+  <div ref={shell} tabIndex={0} role="region" aria-label={props['aria-label'] ? `${props['aria-label']} scroll area` : 'Scrollable table'} className={cn("portal-table-shell relative max-h-[min(70vh,44rem)] w-full overflow-auto rounded-2xl border border-slate-200 bg-white outline-none focus-visible:ring-2 focus-visible:ring-[#5D94E8]", mobileCards && "mobile-records-shell")}>
    {navigating && <LoadingOverlay title="Updating records..." />}
    <table aria-busy={navigating || undefined} inert={navigating} ref={ref} role="table" className={cn("portal-table w-full text-sm tabular-nums", className, mobileCards && "mobile-records")} {...props}>{children}</table>
   </div>
@@ -194,7 +198,8 @@ const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<
     const context = React.useContext(TableContext), column = React.useContext(ColumnContext);
     const numeric = Boolean(decimalParts(tableText(children))) || Boolean(context?.numeric.includes(column));
     const sticky = column === context?.stickyColumn && !props.colSpan;
-    return <td data-pinned={sticky || undefined} role="cell" data-numeric={numeric || undefined} ref={ref} className={cn("px-4 py-3 align-middle text-slate-700", sticky && "sticky left-0 z-10 bg-white", className, numeric && "whitespace-nowrap text-right tabular-nums")} {...props}>{numeric ? children : clippedText(children)}</td>;
+    // Cover scrolling headers and their shadows while keeping the pinned header above its own cells.
+    return <td data-pinned={sticky || undefined} role="cell" data-numeric={numeric || undefined} ref={ref} className={cn("px-4 py-3 align-middle text-slate-700", sticky && "sticky left-0 z-[25] bg-white", className, numeric && "whitespace-nowrap text-right tabular-nums")} {...props}>{numeric ? children : clippedText(children)}</td>;
 });
 TableCell.displayName = "TableCell";
 const TableCaption = React.forwardRef<HTMLTableCaptionElement, React.HTMLAttributes<HTMLTableCaptionElement>>(({ className, ...props }, ref) => (<caption ref={ref} className={cn("mt-4 text-sm text-slate-500", className)} {...props}/>));

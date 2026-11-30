@@ -13,7 +13,7 @@ const Textarea = React.forwardRef<
     <textarea
       ref={ref}
       className={cn(
-        "min-h-20 w-full min-w-0 resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 md:text-sm transition placeholder:text-slate-400 hover:border-slate-400 focus-visible:border-[#5D94E8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5D94E8]/10 focus-visible:ring-offset-0 aria-invalid:border-red-400 aria-invalid:focus-visible:border-red-400 aria-invalid:focus-visible:ring-red-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:opacity-70 disabled:hover:border-slate-300",
+        "min-h-16 w-full min-w-0 resize-y rounded-2xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 md:text-sm transition-[color,border-color,box-shadow] duration-200 placeholder:text-slate-400 hover:border-slate-400 focus-visible:border-[#5D94E8] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#5D94E8]/30 aria-invalid:border-red-400 aria-invalid:focus-visible:border-red-400 aria-invalid:focus-visible:ring-red-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:opacity-70 disabled:hover:border-slate-300",
         className,
       )}
       {...control}

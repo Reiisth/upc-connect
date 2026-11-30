@@ -1,6 +1,6 @@
 export type AnalyticsGrouping = "day" | "week" | "month";
 export type AnalyticsRangeInput =
-  | { preset: "last_7_days" | "last_30_days" | "last_90_days" | "year_to_date" }
+  | { preset: "last_7_days" | "last_30_days" | "last_90_days" | "past_year" | "year_to_date" }
   | { preset: "custom"; from: string; to: string };
 export type AnalyticsDateRange = { from: string; to: string; timeZone: "Asia/Manila" };
 export type AnalyticsRequest = { range?: AnalyticsRangeInput; grouping?: AnalyticsGrouping; branchId?: string };

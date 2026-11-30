@@ -1,11 +1,14 @@
 import { BranchIdentity } from "@/components/ui/branch-card";
-import { CalendarDays, ChevronDown, FileText, Radio } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronDown, Clock3, FileText, MapPin, Radio } from "lucide-react";
+import Link from "@/components/ui/intent-link";
 import type { DashboardServiceOverview } from "@/lib/dashboard-services";
 import { formatManilaTimestamp, serviceStartInstant } from "@/lib/manila-time";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatServiceType } from "@/app/portal/services/types";
 import { AnimatedDisclosure } from "@/components/ui/animated-disclosure";
 import { Button } from "@/components/ui/button";
+
+const serviceCardClass = "flex h-full min-w-0 flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm";
 
 export default function DashboardBranchOverview({overview,serviceTypeNames={},showReports=false}:{overview:DashboardServiceOverview;serviceTypeNames?:Record<string,string>;showReports?:boolean}) {
   const ongoing = overview.state === "ongoing";
@@ -24,12 +27,25 @@ export default function DashboardBranchOverview({overview,serviceTypeNames={},sh
           }>
           {!ongoing && <p className="text-sm text-slate-600">{overview.scheduledTotal > overview.services.length ? `Next ${overview.services.length} scheduled services:` : "Coming up next:"}</p>}
           <ul aria-label={ongoing ? "Ongoing services" : "Upcoming scheduled services"} className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-        {overview.services.map(service => <li key={service.id} className="min-w-0 rounded-xl border border-white bg-white/80 p-3 shadow-sm shadow-[#203264]/[0.03]">
-          <p className="break-words text-sm font-semibold text-[#203264]">{service.name}</p>
-          <p className="mt-1 text-xs font-medium text-[#365FA6]">{formatServiceType(service.serviceType || "service",serviceTypeNames)}</p>
-          {overview.multipleBranches && <p className="mt-0.5 text-xs font-medium text-[#365FA6]">{service.branchName}</p>}
-          <p className="mt-1 text-xs text-slate-500">{ongoing ? "Started " : ""}<time dateTime={new Date(serviceStartInstant(service.date,service.startTime)).toISOString()}>{formatManilaTimestamp(new Date(serviceStartInstant(service.date,service.startTime)).toISOString())}</time></p>
-        </li>)}
+          {overview.services.map(service => {
+            const href = ongoing && overview.canViewServiceDetails ? `/portal/services/${service.id}` : null;
+            const startsAt = new Date(serviceStartInstant(service.date, service.startTime)).toISOString();
+            const content = <>
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="min-w-0 break-words text-sm font-semibold text-[#203264]">{service.name}</h3>
+                {href && <ArrowUpRight className="size-4 shrink-0 text-[#365FA6]" aria-hidden="true" />}
+              </div>
+              <StatusBadge variant="info" className="self-start">{formatServiceType(service.serviceType || "service", serviceTypeNames)}</StatusBadge>
+              <div className="mt-auto space-y-1 text-xs text-slate-600">
+                {overview.showServiceBranches && <p className="flex items-start gap-1.5"><MapPin className="size-3.5 shrink-0 text-[#365FA6]" aria-hidden="true" />{service.branchName}</p>}
+                <p className="flex items-start gap-1.5"><Clock3 className="size-3.5 shrink-0 text-[#365FA6]" aria-hidden="true" /><time dateTime={startsAt}>{ongoing ? "Started " : ""}{formatManilaTimestamp(startsAt)}</time></p>
+              </div>
+            </>;
+            return <li key={service.id} className="min-w-0">
+              {href ? <Link href={href} className={`${serviceCardClass} transition hover:border-[#5D94E8]/60 hover:bg-[#F8FAFD] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#365FA6]`}>{content}</Link>
+                : <div className={serviceCardClass}>{content}</div>}
+            </li>;
+          })}
           </ul>
         </AnimatedDisclosure>
       </> : <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-slate-600" role={overview.state === "unavailable" ? "status" : undefined}>{overview.state === "unavailable" ? "Service status is currently unavailable. Refresh to try again." : overview.state === "no-access" ? "No accessible branch is available for service status." : "No ongoing or scheduled services."}</p>{reportsAction}</div>}

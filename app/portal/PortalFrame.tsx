@@ -9,9 +9,9 @@ import { LoadingOverlay } from "@/components/ui/loading-overlay";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
-import { PortalHeadingContext, type PortalHeading } from "@/components/portal-heading";
+import { PortalHeadingContext, PortalNavigationContext, type PortalHeading } from "@/components/portal-heading";
 import { PortalBranchContext } from "@/components/portal-branch-context";
-import { portalBranchSwitchUrl, portalPageName, type PortalBranchOption } from "@/lib/portal-branch";
+import { portalBranchSwitchUrl, portalRouteHeading, type PortalBranchOption } from "@/lib/portal-branch";
 import type { PortalUserContext } from "@/lib/portal-user-context";
 import { logoutPortal, selectPortalBranch } from "./actions";
 
@@ -36,12 +36,27 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
   const [error,setError]=useState("");
   const pathname=usePathname(),router=useRouter(),id=useId();
   const [heading, setHeading] = useState<PortalHeading | null>(null);
-  const currentHeading = heading?.pathname === pathname ? heading : null;
+  const [destination, setDestination] = useState<{ pathname: string; from: string } | null>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const displayedPath = destination?.from === pathname ? destination.pathname : pathname;
+  const currentHeading = heading?.pathname === displayedPath ? heading : null;
+  const displayedHeading = currentHeading ?? portalRouteHeading(displayedPath);
+  const reportDestination = useCallback((nextPathname: string) => {
+    const next = { pathname: nextPathname, from: window.location.pathname };
+    if (next.pathname !== next.from) setDestination(next);
+    return () => setDestination(previous => previous === next ? null : previous);
+  }, []);
   const registerHeading = useCallback((next: PortalHeading) => {
     setHeading(next);
     return () => setHeading(previous => previous === next ? null : previous);
   }, []);
   const storageKey=`upc-sidebar:${userId}`;
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 0);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
   useEffect(() => {
     try {
       const stored = localStorage.getItem(storageKey);
@@ -74,6 +89,7 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
     });
   }
   return <PortalHeadingContext.Provider value={registerHeading}>
+  <PortalNavigationContext.Provider value={reportDestination}>
   <PortalBranchContext.Provider value={{branchId,branches}}>
     <div className="portal-chrome min-h-screen bg-[#EEF3FB] md:flex">
       <div className="portal-sidebar-slot sticky top-0 z-50 hidden h-dvh shrink-0 md:block" data-sidebar-mode={sidebarMode} data-menu-open={sidebarMenuOpen || undefined}>
@@ -103,19 +119,19 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
         </aside>
       </div>
       <div className="min-w-0 flex-1">
-        <header className="portal-topbar portal-topbar-glow sticky top-0 z-40 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur-md sm:px-5 sm:py-0">
+        <header data-scrolled={scrolled || undefined} className="portal-topbar portal-topbar-glow sticky top-0 z-40 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur-md sm:px-5 sm:py-0">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:min-h-[63px] sm:grid-cols-[minmax(0,1fr)_auto_auto]">
             <Link href="/portal" aria-label="UPC Connect home" className="col-span-2 col-start-1 row-start-1 flex h-11 w-11 items-center justify-center justify-self-center sm:hidden">
               <Image src="/upc-logo.png" alt="" width={36} height={36} priority />
             </Link>
             <div className="col-start-1 row-start-2 flex min-w-0 items-center gap-1.5 sm:row-start-1 sm:gap-2">
-              {currentHeading?.backHref && <Button asChild variant="ghost" size="icon">
-                <Link restoreContext href={currentHeading.backHref} aria-label={currentHeading.backLabel} title={currentHeading.backLabel}>
+              {displayedHeading.backHref && <Button asChild variant="ghost" size="icon" className="portal-topbar-back shrink-0">
+                <Link restoreContext href={displayedHeading.backHref} aria-label={displayedHeading.backLabel} title={displayedHeading.backLabel}>
                   <ArrowLeft aria-hidden="true" />
                 </Link>
               </Button>}
-              <p aria-hidden={currentHeading ? true : undefined} className="min-w-0 break-words font-body text-lg font-semibold leading-tight text-[#203264] sm:text-2xl">
-                {currentHeading?.title ?? portalPageName(pathname)}
+              <p key={`${displayedPath}:${displayedHeading.title}`} aria-hidden={currentHeading ? true : undefined} className="portal-topbar-title min-w-0 break-words font-body text-lg font-semibold leading-tight text-[#203264] sm:text-2xl">
+                {displayedHeading.title}
               </p>
             </div>
             <div className="col-start-2 row-start-2 flex items-center gap-1.5 sm:gap-2 sm:row-start-1">
@@ -140,11 +156,12 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
         </header>
         <main id="main-content" tabIndex={-1} className="portal-main relative isolate min-w-0 md:pb-0">
           {pending && <LoadingOverlay page title="Switching branch..." description="Loading information for the selected branch. Please wait." />}
-          <div key={branchId??"all"} aria-busy={pending||undefined} inert={pending} className="portal-page-padding relative z-0 px-3 py-4 sm:p-4 lg:p-5">{children}</div>
+          <div key={branchId??"all"} aria-busy={pending||undefined} inert={pending} className="portal-page-padding relative z-0 p-[var(--portal-page-inset)] [--portal-page-inset:0.75rem] sm:[--portal-page-inset:1rem] lg:[--portal-page-inset:1.25rem]">{children}</div>
         </main>
       </div>
       {mobileNavigation}
     </div>
   </PortalBranchContext.Provider>
+  </PortalNavigationContext.Provider>
   </PortalHeadingContext.Provider>;
 }

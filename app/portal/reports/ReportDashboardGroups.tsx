@@ -13,7 +13,7 @@ export default function ReportDashboardGroups({ groups }: {
   if (!active) return null;
   return <div className="min-w-0 space-y-4">
     <nav aria-label="Dashboard sections" className="flex flex-wrap items-center gap-2">
-      <div role="tablist" aria-label="Dashboard chart groups" className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label="Dashboard chart groups" className="ui-tab-list flex flex-wrap">
         {groups.map((group, index) => <button key={group.id} type="button" role="tab"
           id={`${prefix}-tab-${group.id}`} aria-controls={`${prefix}-panel`}
           aria-selected={active.id === group.id} tabIndex={active.id === group.id ? 0 : -1}
@@ -24,7 +24,7 @@ export default function ReportDashboardGroups({ groups }: {
             event.preventDefault(); setSelected(groups[next].id);
             document.getElementById(`${prefix}-tab-${groups[next].id}`)?.focus();
           }}
-          className={`rounded-full border px-3 py-2 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5D94E8] focus-visible:ring-offset-2 ${active.id === group.id ? "border-[#203264] bg-[#203264] text-white" : "border-slate-200 bg-white text-[#365FA6] hover:border-blue-300 hover:bg-blue-50"}`}>
+          className="ui-tab-trigger">
           {group.label}
         </button>)}
       </div>

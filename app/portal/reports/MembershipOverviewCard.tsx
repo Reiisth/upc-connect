@@ -7,6 +7,8 @@ import { contributionTicker } from "@/lib/contribution-comparison";
 import type { AnalyticsOverview } from "@/lib/analytics/types";
 import { formatReportDate, formatReportNumber } from "./presentation";
 
+export const dashboardKpiLabelClass = "text-base font-semibold text-slate-600";
+
 export default function MembershipOverviewCard({ overview, previous, departures = null }: { overview: AnalyticsOverview; previous: AnalyticsOverview | null; departures?: number | null }) {
   const total = overview.membersAtEndDate;
   const prior = previous?.membersAtEndDate ?? null;
@@ -24,7 +26,7 @@ export default function MembershipOverviewCard({ overview, previous, departures 
     <CardContent className="flex h-full min-w-0 flex-col gap-2 p-5 sm:p-6">
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] items-start gap-3 sm:gap-5">
         <div className="min-w-0 space-y-1">
-          <h2 className="text-base font-semibold text-slate-600">Total Members</h2>
+          <h2 className={dashboardKpiLabelClass}>Total Members</h2>
           <AnimatedNumber as="p" className="break-words text-5xl font-semibold leading-none tracking-tight tabular-nums text-[#203264] sm:text-6xl" value={formatReportNumber(total)} />
           <p className="text-xs text-slate-500">As of <time dateTime={overview.range.to}>{formatReportDate(overview.range.to)}</time></p>
         </div>

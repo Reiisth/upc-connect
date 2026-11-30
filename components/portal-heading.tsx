@@ -12,6 +12,7 @@ export type PortalHeading = {
 
 type RegisterHeading = (heading: PortalHeading) => () => void;
 export const PortalHeadingContext = createContext<RegisterHeading | null>(null);
+export const PortalNavigationContext = createContext<((pathname: string) => () => void) | null>(null);
 
 export function PortalHeadingRegistration({ title, backHref, backLabel }: Omit<PortalHeading, "pathname">) {
   const register = useContext(PortalHeadingContext);

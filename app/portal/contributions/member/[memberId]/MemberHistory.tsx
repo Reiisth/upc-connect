@@ -10,7 +10,7 @@ import { notFound } from "next/navigation";
 import { CalendarDays, MapPin, Wallet, Pencil } from "lucide-react";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, standardCardPadding } from "@/components/ui/card";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -71,19 +71,19 @@ async function Content({ params, searchParams, embedded }: HistoryProps) {
   const pages = Math.max(1, Math.ceil(history.length / 10));
   const page = Math.min(pages, typeof rawPage === "string" && /^\d{1,6}$/.test(rawPage) ? Math.max(1, Number(rawPage)) : 1);
   const name = [member.first_name, member.middle_name, member.last_name].filter(Boolean).join(" ");
-  return <PageContainer className={embedded ? "py-0 sm:py-0" : undefined}>
+  return <PageContainer className={embedded ? "space-y-3 sm:space-y-3" : undefined}>
     {!embedded && <PageHeader inTopBar title="Member Contribution History" description="Recorded contributions within your branch access." backHref={navigation.backHref} backLabel={navigation.backLabel} />}
-    <Card><CardContent className="space-y-4 p-5 sm:p-6">
+    <Card><CardContent className={`space-y-2.5 ${standardCardPadding}`}>
       {!embedded && <div><div className="flex items-center gap-3">
         {showStatus && <MemberAvatar firstName={member.first_name} lastName={member.last_name} status={member.member_status} />}
         <h2 className="font-radio-canada text-2xl font-semibold text-[#203264] sm:text-3xl">{name}</h2>
       </div><p className="mt-2 text-sm text-slate-500">{currentBranch?.name ?? "Outside your branch access"}{showStatus && member.is_archived ? " · Archived member" : ""}</p></div>}
-      <dl className="grid gap-5 border-t border-slate-200 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {([['all', 'Total contributions'], ['tithe', 'Tithes'], ['love_offering', 'Love offerings'], ['other', 'Other']] as const).map(([key, label]) => <div key={key}><dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-2 break-words text-2xl font-bold tabular-nums text-[#203264] sm:text-3xl">{money(totals[key])}</dd></div>)}
-      </dl><p className="text-xs text-slate-500">{history.length.toLocaleString("en-PH")} recorded contributions across accessible branches. Totals cover the full visible history.</p>
+      </dl>
     </CardContent></Card>
     {!history.length ? <EmptyState title="No contributions recorded" description="No member contributions are available within your branch access." /> : <section aria-label="Member contribution records" className="space-y-3">
-      {history.slice((page - 1) * 10, page * 10).map(record => <Card key={record.id}><CardContent className="space-y-2 p-4">
+      {history.slice((page - 1) * 10, page * 10).map(record => <Card key={record.id}><CardContent className={`space-y-2 ${standardCardPadding}`}>
         <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <span className="inline-flex items-center gap-1.5 font-semibold text-[#203264]"><CalendarDays className="h-4 w-4 text-[#365FA6]" aria-hidden="true" />{new Date(`${record.contribution_date}T00:00:00+08:00`).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" })}</span>
           <StatusBadge variant="info">{formatContributionType(record.contribution_type)}</StatusBadge></div><p className="text-xl font-bold tabular-nums text-[#203264]">{formatContributionAmount(record.amount)}</p></div>

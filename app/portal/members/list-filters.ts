@@ -1,3 +1,4 @@
+export const MEMBER_PAGE_SIZE = 10;
 export type MemberListFilters = {search: string; branch: string; archive: string; status: string; account: string; profile: string; sort: string; page: number};
 export type MemberListSearch = Record<string, string | string[] | undefined>;
 export function parseMemberListFilters(params: MemberListSearch = {}): MemberListFilters {

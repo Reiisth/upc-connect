@@ -3,6 +3,7 @@ import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { useFormControl } from "./form-field-context";
+import { FilterSelectContext } from "./filter-select-context";
 
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,7 @@ export function selectOptions(children: React.ReactNode, group?: string, disable
 const Select = React.forwardRef<HTMLSelectElement, React.ComponentProps<"select">>(
 ({className,children,value,defaultValue,onChange,onInvalid,autoFocus,...props},ref) => {
   const control = useFormControl(props);
+  const filterOwner = React.useContext(FilterSelectContext);
   const generatedId = React.useId();
   const id = control.id ?? generatedId;
   const native = React.useRef<HTMLSelectElement>(null);
@@ -68,7 +70,7 @@ const Select = React.forwardRef<HTMLSelectElement, React.ComponentProps<"select"
     return () => form?.removeEventListener("reset",reset,true);
   },[defaultValue,options,value]);
 
-  if (props.multiple || (props.size ?? 0) > 1) return <select {...control} ref={ref} value={value} defaultValue={defaultValue} onChange={onChange} onInvalid={onInvalid} className={cn("h-11 md:h-9 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5",className)}>{children}</select>;
+  if (props.multiple || (props.size ?? 0) > 1) return <select {...control} ref={ref} value={value} defaultValue={defaultValue} onChange={onChange} onInvalid={onInvalid} className={cn("h-11 md:h-9 w-full rounded-2xl border border-slate-300 bg-white px-3 py-1.5",className)}>{children}</select>;
 
   function choose(encoded: string) {
     const element = native.current;
@@ -90,18 +92,20 @@ const Select = React.forwardRef<HTMLSelectElement, React.ComponentProps<"select"
       <SelectPrimitive.Trigger id={id} ref={trigger} autoFocus={autoFocus} dir={control.dir} title={control.title}
         aria-label={control["aria-label"]} aria-labelledby={control["aria-labelledby"]} aria-describedby={describedBy}
         aria-invalid={control["aria-invalid"] || Boolean(validation) || undefined} aria-required={control.required || control["aria-required"]}
-        className={cn("group inline-flex h-11 md:h-9 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-base text-slate-900 md:text-sm transition hover:border-[#5D94E8] hover:bg-[#F8FAFD] focus-visible:border-[#5D94E8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5D94E8]/10 focus-visible:ring-offset-0 data-[state=open]:border-[#5D94E8] data-[state=open]:ring-2 data-[state=open]:ring-[#5D94E8]/10 aria-invalid:border-red-400 aria-invalid:focus-visible:border-red-400 aria-invalid:focus-visible:ring-red-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:opacity-70 disabled:hover:border-slate-300 [&>span:first-child]:truncate",className)}>
+        className={cn("group inline-flex h-11 md:h-9 w-full min-w-0 items-center justify-between gap-2 rounded-2xl border border-slate-300 bg-white px-3 py-1.5 text-base text-slate-900 md:text-sm transition hover:border-[#5D94E8] hover:bg-[#F8FAFD] focus-visible:border-[#5D94E8] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#5D94E8]/30 data-[state=open]:border-[#5D94E8] data-[state=open]:ring-[3px] data-[state=open]:ring-[#5D94E8]/30 aria-invalid:border-red-400 aria-invalid:focus-visible:border-red-400 aria-invalid:focus-visible:ring-red-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:opacity-70 disabled:hover:border-slate-300 [&>span:first-child]:truncate",className)}>
         <SelectPrimitive.Value placeholder="Choose an option">{current?.label}</SelectPrimitive.Value>
         <SelectPrimitive.Icon asChild><ChevronDown className="h-4 w-4 shrink-0 text-[#365FA6] transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" /></SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
-      <SelectPrimitive.Portal container={portalContainer}><SelectPrimitive.Content position="popper" sideOffset={6} collisionPadding={12}
-        className="z-[10010] max-h-[min(22rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-[#DCE5F3] bg-white p-1 text-slate-900 shadow-md origin-[--radix-select-content-transform-origin] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95">
+      <SelectPrimitive.Portal container={portalContainer}><SelectPrimitive.Content position={filterOwner ? "item-aligned" : "popper"} sideOffset={6} collisionPadding={12}
+        data-filter-select-owner={filterOwner}
+        className={cn("z-[10010] max-w-[calc(100vw-1.5rem)] overflow-hidden ui-popup-surface p-1",
+          filterOwner ? "data-[state=open]:animate-in data-[state=open]:fade-in-0 duration-150" : "max-h-[min(22rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] origin-[--radix-select-content-transform-origin] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95")}>
         <SelectPrimitive.ScrollUpButton className="flex h-7 items-center justify-center text-[#365FA6]"><ChevronUp className="h-4 w-4" /></SelectPrimitive.ScrollUpButton>
         <SelectPrimitive.Viewport>
           {sections.map((section,index) => <SelectPrimitive.Group key={index}>
             {section.group && <SelectPrimitive.Label className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">{section.group}</SelectPrimitive.Label>}
             {section.options.map((option,itemIndex) => <SelectPrimitive.Item key={`${option.value}:${itemIndex}`} value={`option:${option.value}`} disabled={option.disabled} textValue={option.label}
-              className="relative flex min-h-11 md:min-h-8 cursor-default select-none items-center break-words rounded-lg py-1.5 pl-2.5 pr-8 text-sm outline-none data-[highlighted]:bg-[#EEF3FB] data-[highlighted]:text-[#203264] data-[state=checked]:bg-[#EEF3FB] data-[state=checked]:font-semibold data-[state=checked]:text-[#203264] data-[disabled]:pointer-events-none data-[disabled]:opacity-40">
+              className="relative flex min-h-11 md:min-h-7 cursor-default select-none items-center break-words rounded-xl py-1.5 pl-2.5 pr-8 text-sm outline-none data-[highlighted]:bg-[#EEF3FB] data-[highlighted]:text-[#203264] data-[state=checked]:bg-[#EEF3FB] data-[state=checked]:font-semibold data-[state=checked]:text-[#203264] data-[disabled]:pointer-events-none data-[disabled]:opacity-40">
               <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
               <SelectPrimitive.ItemIndicator className="absolute right-3 flex items-center text-[#365FA6]"><Check className="h-4 w-4" aria-hidden="true" /></SelectPrimitive.ItemIndicator>
             </SelectPrimitive.Item>)}

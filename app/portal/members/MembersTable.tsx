@@ -18,7 +18,7 @@ import { SearchInput, TableToolbar } from "@/components/ui/table-toolbar";
 
 import { useRouter } from "next/navigation";
 import { useRef, useTransition } from "react";
-import { memberListUrl, type MemberListFilters } from "./list-filters";
+import { MEMBER_PAGE_SIZE, memberListUrl, type MemberListFilters } from "./list-filters";
 
 import { useMemo, useState, useEffect } from "react";
 import { DisconnectMemberButton } from "./DisconnectMemberButton";
@@ -93,7 +93,7 @@ export default function MembersTable({
   const [archiveFilter, setArchiveFilter] = useState(paging?.filters.archive ?? "active");
   const [sortBy, setSortBy] = useState(paging?.filters.sort ?? "newest");
   const [currentPage, setCurrentPage] = useState(paging?.filters.page ?? 1);
-  const itemsPerPage = 10;
+  const itemsPerPage = MEMBER_PAGE_SIZE;
   const remotePagination = Boolean(paging && !paging.clientPagination);
   const localData = !paging || Boolean(paging.clientFiltering);
   const [columnSort, setColumnSort] = useListState("columnSort", "");

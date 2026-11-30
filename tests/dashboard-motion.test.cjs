@@ -49,7 +49,29 @@ test('count interpolation preserves decimals, signs and exact large currency tot
  assert.equal(interpolateMetric('-12.50%',0.5),'-6.25%');
  assert.equal(interpolateMetric('Unavailable',0),'Unavailable');
  assert.equal(interpolateMetric('1,234',0),'0');
+ assert.equal(interpolateMetric('\u20b11.289M',0.5),'\u20b10.644M');
  assert.match(renderToStaticMarkup(React.createElement(AnimatedNumber,{as:'p',value:'1,234'})),/>1,234<\/p>/);
+});
+
+test('dashboard money shortens to fit and restores full precision after resize',async()=>{
+ let resize;
+ class ResizeObserver{constructor(update){resize=update;}observe(){}disconnect(){}}
+ const MoneyMetric=loadTypeScript('app/portal/reports/ReportMoneyMetric.tsx',{}, {window:win,ResizeObserver}).default;
+ const exact='\u20b11,289,000.00';
+ reduced=true;
+ const ui=await mount(React.createElement(MoneyMetric,{value:exact}));
+ try{
+  const metric=ui.host.querySelector('p'), visible=metric.children[1], samples=metric.children[2];
+  let width=170;
+  metric.getBoundingClientRect=()=>({width});
+  for(const sample of samples.children) sample.getBoundingClientRect=()=>({width:sample.textContent.length*10});
+  await act(async()=>resize());assert.equal(visible.textContent,exact);
+  width=75;
+  await act(async()=>resize());assert.equal(visible.textContent,'\u20b11.289M');
+  assert.equal(metric.title,exact);assert.equal(metric.querySelector('.sr-only').textContent,exact);
+  width=170;
+  await act(async()=>resize());assert.equal(visible.textContent,exact);
+ }finally{await ui.close();reduced=false;}
 });
 
 test('mounted metrics count up, end exactly, and cancel their animation on unmount',async()=>{

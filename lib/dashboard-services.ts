@@ -4,12 +4,16 @@ import { getPortalBranchId } from "@/lib/portal-branch-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readAllPages } from "@/lib/supabase/read-all-pages";
 import { effectiveStoredServiceStatus } from "@/app/portal/services/lifecycle";
+import { getCurrentUserPermissions } from "@/lib/permissions-server";
+import { hasPermission } from "@/lib/permissions";
 
 export type DashboardServiceOverview = {
   branchName: string;
   branchLocation: string | null;
   branchNames: string[];
   multipleBranches: boolean;
+  showServiceBranches: boolean;
+  canViewServiceDetails: boolean;
   state: "ongoing" | "scheduled" | "empty" | "unavailable" | "no-access";
   services: {id: string; name: string; serviceType: string; branchName: string; date: string; startTime: string | null}[];
   scheduledTotal: number;
@@ -18,14 +22,17 @@ export type DashboardServiceOverview = {
 /** Dashboard permission permits this minimal, read-only service summary, not service actions. */
 export async function getDashboardServiceOverview(now = new Date()): Promise<DashboardServiceOverview> {
   // Auth and branch validation stay outside the recoverable service-query boundary.
-  const available = await getAnalyticsBranchOptions();
-  const selected = await getPortalBranchId();
+  const [available, selected, permissions] = await Promise.all([
+    getAnalyticsBranchOptions(), getPortalBranchId(), getCurrentUserPermissions(),
+  ]);
   if (selected && !available.some(branch => branch.id === selected)) throw new Error("Dashboard branch is outside your access.");
   const branches = available.filter(branch => !selected || branch.id === selected);
   const base: DashboardServiceOverview = {
     branchName: branches.length === 1 ? branches[0].name : branches.length ? "All branches" : "No branch access",
     branchLocation: null,
     branchNames: branches.map(branch => branch.name), multipleBranches: branches.length > 1,
+    showServiceBranches: !selected,
+    canViewServiceDetails: hasPermission(permissions, "services.view"),
     state: branches.length ? "empty" : "no-access", services: [], scheduledTotal: 0,
   };
   const ids = branches.filter(branch => branch.isActive).map(branch => branch.id);

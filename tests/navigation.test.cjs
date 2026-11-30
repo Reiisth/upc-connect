@@ -187,7 +187,8 @@ test('member and follow-up contextual account/member actions are permission-gate
   assert.ok(!member.includes('Manage Account'));
   assert.ok(account.includes('hasPermission(access.permissions, "members.view")') && account.includes('/portal/members/${member.id}'));
   assert.ok(followUp.includes('hasPermission(access.permissions, "members.view")') && followUp.includes('Open Member'));
-  assert.ok(followUp.includes('canCreate ?'));
+  assert.match(followUp, /const canCreate = hasPermission\(access\.permissions, "follow_ups\.create"\) && Boolean\(currentBranch\?\.isActive\)/);
+  assert.match(followUp, /canCreate && <Button[^\n]*Record Follow-up/);
 });
 
 test('mobile bar shows up to four destinations and prioritizes people and attendance when More is needed', () => {

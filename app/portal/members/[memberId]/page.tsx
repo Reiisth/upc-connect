@@ -1,7 +1,8 @@
 import { MemberAvatar } from "@/components/ui/member-avatar";
 import { cacheLife, cacheTag } from "next/cache";
 import { MemberRecordsTabs } from "./MemberRecordsTabs";
-import { MemberRecordsPanelSkeleton, MemberRecordsSkeleton } from "./MemberRecordsSkeleton";
+import { MemberRecordsPanelSkeleton } from "./MemberRecordsSkeleton";
+import { MemberRecordsRouteSkeleton } from "./MemberRecordsRouteSkeleton";
 import Link from "@/components/ui/intent-link";
 import { memberHistoryNavigation } from "@/lib/member-history-navigation";
 import { Suspense } from "react";
@@ -9,7 +10,7 @@ import { MapPin, UserRound } from "lucide-react";
 import { BranchCard } from "@/components/ui/branch-card";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, standardCardPadding } from "@/components/ui/card";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -41,7 +42,7 @@ async function MemberHistoryPanel({ tab, memberId, query }: { tab: typeof histor
 }
 
 export default function MemberPage(props: Props) {
-  return <Suspense fallback={<MemberRecordsSkeleton />}><Content {...props} /></Suspense>;
+  return <Suspense fallback={<MemberRecordsRouteSkeleton />}><Content {...props} /></Suspense>;
 }
 
 async function Content({ params, searchParams }: Props) {
@@ -139,7 +140,7 @@ async function Content({ params, searchParams }: Props) {
       </MemberAccountEditor>
 
       <Card>
-        <CardContent className="space-y-2.5 p-3 sm:p-4">
+        <CardContent className={`space-y-2.5 ${standardCardPadding}`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 font-semibold text-[#203264]"><UserRound className="h-4 w-4 text-[#365FA6]" aria-hidden="true" />Personal Information</h2>
             <StatusBadge variant={member.profile_status === "completed" ? "success" : "muted"}>{profileStatus}</StatusBadge>

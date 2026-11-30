@@ -1,3 +1,1 @@
-import { MemberRecordsSkeleton } from "./MemberRecordsSkeleton";
-
-export default function Loading() { return <MemberRecordsSkeleton />; }
+export { MemberRecordsRouteSkeleton as default } from "./MemberRecordsRouteSkeleton";
