@@ -30,7 +30,12 @@ export async function makeDataExport(input:{kind:unknown;format:unknown;from:unk
  if(!hasPermission(access.permissions,EXPORT_CATALOG[kind].permission))throw new Error("Your account cannot export this record type.");
  const context=await getPortalBranchContext(),branches=context.branches.filter(b=>!context.branchId||b.id===context.branchId),ids=branches.map(b=>b.id);
  if(!ids.length)throw new Error("No branches are available for this export.");
- const source=sources[kind],admin=createAdminClient(),rows:ExportRow[]=[],started=new Date().toISOString();
+ const includeServiceCounts=kind==='services'&&hasPermission(access.permissions,'attendance.view');
+ const baseSource=sources[kind];
+ const source=includeServiceCounts
+  ? {...baseSource,columns:baseSource.columns+',present_count,excused_count,absent_count'}
+  : baseSource;
+ const admin=createAdminClient(),rows:ExportRow[]=[],started=new Date().toISOString();
  let cursor:string|undefined;
  for(;;){
   let query=admin.from(source.table).select(source.columns).order('id').limit(1000);
@@ -43,11 +48,35 @@ export async function makeDataExport(input:{kind:unknown;format:unknown;from:unk
   }else{if(from)query=query.gte(source.date,from);if(to)query=query.lte(source.date,to);}
   if(kind!=='migrations')query=query.or(`created_at.is.null,created_at.lte.${started}`);
   const {data,error}=await query;if(error)throw new Error("Export records could not be loaded. Try again.");
+  const liveCounts = new Map<string, {present_count:number;excused_count:number;absent_count:number}>();
+  if(includeServiceCounts){
+   const liveIds=(data??[]).map(entry=>entry as unknown as {id:string;status:string})
+    .filter(entry=>entry.status!=='completed').map(entry=>entry.id);
+   for(let offset=0;offset<liveIds.length;offset+=100){
+    const {data:live,error:liveError}=await admin.from('services')
+     .select('id,present:attendance_records(count),excused:attendance_records(count),absent:attendance_records(count)')
+     .in('id',liveIds.slice(offset,offset+100)).in('church_branch_id',ids)
+     .eq('present.attendance_status','present').eq('excused.attendance_status','excused').eq('absent.attendance_status','absent');
+    if(liveError)throw new Error('Service attendance counts could not be loaded. Try again.');
+    for(const service of live??[]){
+     liveCounts.set(service.id,{
+      present_count:service.present?.[0]?.count??0,
+      excused_count:service.excused?.[0]?.count??0,
+      absent_count:service.absent?.[0]?.count??0,
+     });
+    }
+   }
+  }
   for(const entry of data??[]){
    const record=entry as unknown as Record<string,unknown>,row:ExportRow={};
    for(const [key,value] of Object.entries(record)){
     if(key==='service'){const service=(Array.isArray(value)?value[0]:value) as Record<string,string>|null;if(service){row.church_branch_id=service.church_branch_id;row.service_name=service.name;row.service_date=service.service_date;}}
     else row[key]=value as ExportRow[string];
+   }
+   if(includeServiceCounts&&record.status!=='completed'){
+    const counts=liveCounts.get(String(record.id));
+    if(!counts)throw new Error('A service changed during export. Try again.');
+    Object.assign(row,counts);
    }
    if(kind==='contributions')row.amount=Number(record.amount).toFixed(2);
    if(kind==='migrations'){

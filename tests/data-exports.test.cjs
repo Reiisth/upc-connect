@@ -25,12 +25,13 @@ function harness(rows,options={}){
   constructor(){this.filters=[];this.size=1000;}
   select(columns){this.columns=columns;return this;}order(){return this;}limit(size){this.size=size;return this;}
   in(key,values){this.filters.push(row=>values.includes(row[key]));return this;}
+  eq(key,value){if(!key.includes('.'))this.filters.push(row=>row[key]===value);return this;}
   gt(key,value){this.filters.push(row=>row[key]>value);return this;}
   gte(key,value){this.filters.push(row=>key.endsWith('_at')?Date.parse(row[key])>=Date.parse(value):row[key]>=value);return this;}
   lt(key,value){this.filters.push(row=>Date.parse(row[key])<Date.parse(value));return this;}
   lte(key,value){this.filters.push(row=>row[key]<=value);return this;}
   or(value){if(value.startsWith('from_branch_id'))this.filters.push(row=>ids.includes(row.from_branch_id)||ids.includes(row.to_branch_id));return this;}
-  then(resolve,reject){calls.push(this);const result=rows.filter(row=>this.filters.every(fn=>fn(row))).sort((a,b)=>a.id.localeCompare(b.id)).slice(0,this.size).map(row=>Object.fromEntries(this.columns.split(',').map(key=>[key,row[key]??null])));return Promise.resolve({data:result,error:options.queryError?{message:'PRIVATE_DATABASE_ERROR'}:null}).then(resolve,reject);}
+  then(resolve,reject){calls.push(this);const result=rows.filter(row=>this.filters.every(fn=>fn(row))).sort((a,b)=>a.id.localeCompare(b.id)).slice(0,this.size).map(row=>Object.fromEntries(this.columns.split(',').map(key=>{const output=key.split(':')[0];return [output,row[output]??null];})));return Promise.resolve({data:result,error:options.queryError?{message:'PRIVATE_DATABASE_ERROR'}:null}).then(resolve,reject);}
  }
  const api=loadTypeScript('lib/data-exports/server.ts',{
   '@/lib/permissions-server':{requirePermission:async permission=>{assert.equal(permission,'administration.export_data');if(options.denied)throw Error('denied');return{user:{id:'actor'},permissions:options.permissions??['members.view','contributions.view','services.view','attendance.view','baptisms.view','follow_ups.view']};}},
@@ -57,4 +58,22 @@ test('export sanitizes spreadsheet formulas, fails closed on permission/query er
 test('movement exports use their recorded date and redact inaccessible branch identifiers/names',async()=>{
  const h=harness([{id:'one',member_id:'member',member_name:'Member Name',kind:'transfer',from_branch_id:'b',to_branch_id:'a',from_branch_name:'Private Branch',to_branch_name:'Alpha',recorded_at:'2026-11-07T02:00:00Z'}]);
  const result=await h.makeDataExport({kind:'migrations',format:'csv',from:'2026-11-07',to:'2026-11-07'});assert.equal(result.rows,1);assert.doesNotMatch(result.bytes.toString('utf8'),/Private Branch/);assert.match(result.bytes.toString('utf8'),/Outside accessible branches/);
+});
+
+test('service exports include stored and live counts only for users with attendance access',async()=>{
+ const rows=[
+  {id:'1',church_branch_id:'a',status:'completed',present_count:42,excused_count:2,absent_count:3},
+  {id:'2',church_branch_id:'a',status:'ongoing',present:[{count:9}],excused:[{count:1}],absent:[{count:0}]},
+ ];
+ const input={kind:'services',format:'csv',from:'',to:''};
+ const allowed=harness(rows);
+ const {bytes}=await allowed.makeDataExport(input);
+ const [header,completed,ongoing]=bytes.toString().split('\r\n');
+ assert.match(header,/"present_count","excused_count","absent_count"/);
+ assert.match(completed,/"42","2","3"/);
+ assert.match(ongoing,/"9","1","0"/);
+ assert.equal(allowed.calls.length,2);
+ const denied=harness(rows,{permissions:['services.view']});
+ assert.doesNotMatch((await denied.makeDataExport(input)).bytes.toString(),/present_count/);
+ assert.equal(denied.calls.length,1);
 });
