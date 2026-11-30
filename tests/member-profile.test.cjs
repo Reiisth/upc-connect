@@ -395,7 +395,7 @@ test('invitation suggestions expose only accounts allowed by the shared account 
     if (node?.props?.existingEmails) return node.props.members;
     for (const child of [node?.props?.children].flat(Infinity)) { const result = findMembers(child); if (result) return result; }
   }
-  assert.deepEqual(findMembers(tree).map(member => member.id), ['unlinked']);
+  assert.deepEqual(Array.from(findMembers(tree), member => member.id), ['unlinked']);
 });
 
 test('self-service preserves hidden values and normalizes optional blanks, configured choices and checkbox values', async () => {

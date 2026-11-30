@@ -3,7 +3,7 @@ import { formText, memberDate } from "@/lib/member-validation";
 export function validateChurchMember(form: FormData, { creating = false, identity }: { creating?: boolean; identity?: { first_name: string; middle_name: string | null; last_name: string } } = {}) {
   const allowed = new Set(["first_name", "middle_name", "last_name", "church_branch_id", "first_attendance_date", "member_status", "department_id", "position", "zone"]);
   for (const key of form.keys()) {
-    if (!allowed.has(key) && !key.startsWith("$ACTION_")) throw new Error("Only registration identity and church information can be edited here.");
+    if (key !== "returnTo" && !allowed.has(key) && !key.startsWith("$ACTION_")) throw new Error("Only registration identity and church information can be edited here.");
   }
   const first_name = identity ? identity.first_name : formText(form, "first_name", 120), last_name = identity ? identity.last_name : formText(form, "last_name", 120);
   if (!first_name || !last_name) throw new Error("First name and last name are required.");

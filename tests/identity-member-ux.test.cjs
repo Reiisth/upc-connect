@@ -104,6 +104,8 @@ test('New Member form omits initial status, retains attendance and church fields
   });
   const form = new FormData();
   for (const [key, value] of Object.entries({ first_name: 'A', last_name: 'B', church_branch_id: 'branch', member_status: 'inactive' })) form.set(key, value);
+  form.set('returnTo', '/portal/members?search=A');
+  assert.equal(Object.hasOwn(validation.validateChurchMember(form, { creating: true }), 'returnTo'), false);
   assert.equal(validation.validateChurchMember(form, { creating: true }).member_status, 'active');
   assert.equal(validation.validateChurchMember(form).member_status, 'inactive');
   assert.match(formSource, /name="first_attendance_date"/);

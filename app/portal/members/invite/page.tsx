@@ -1,3 +1,5 @@
+import { getAuthUsersByIds } from "../../accounts/auth-users";
+import { readAllPages, readIdBatches } from "@/lib/supabase/read-all-pages";
 import { Link2 } from "lucide-react";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
@@ -45,45 +47,26 @@ export default async function InviteMembersPage({
   let members: InviteMember[] = [];
 
   if (branchIds.length > 0) {
-    const { data, error } = await admin
-      .from("members")
-      .select(`
-    id,
-    first_name,
-    middle_name,
-    last_name,
-    account_status
-  `)
+    const candidates = await readAllPages((from, to) => admin.from("members")
+      .select("id, first_name, middle_name, last_name, account_status")
       .in("church_branch_id", branchIds)
       .eq("account_status", "no_account")
       .eq("is_archived", false)
-      .order("last_name");
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    const candidates = data ?? [];
-    if (candidates.length) {
-      const { data: links, error: linksError } = await admin.from("account_members")
-        .select("member_id").in("member_id", candidates.map(member => member.id)).eq("relationship", "member");
-      if (linksError) throw new Error("Unable to load available member profiles.");
-      const connectedIds = new Set((links ?? []).map(link => link.member_id));
-      members = candidates.filter(member => !connectedIds.has(member.id));
-    }
+      .order("last_name").order("id").range(from, to));
+    const { data: links, error } = await readIdBatches(candidates.map(member => member.id), ids =>
+      admin.from("account_members").select("member_id").in("member_id", ids).eq("relationship", "member"));
+    if (error) throw new Error("Unable to load available member profiles.");
+    const connectedIds = new Set((links ?? []).map(link => link.member_id));
+    members = candidates.filter(member => !connectedIds.has(member.id));
   }
-
-  const existingEmails: string[] = [];
 
   const targets = await getAccountTargetScopes(access, admin);
-  for (const target of targets.values()) {
-    if (!target.canViewMembers && !target.canViewStaff) continue;
-    const { data, error } = await admin.auth.admin.getUserById(target.userId);
-    if (error) throw new Error("Unable to load accessible accounts.");
-    if (data.user?.email) existingEmails.push(data.user.email);
-  }
-
-  existingEmails.sort((a, b) => a.localeCompare(b));
+  const visibleIds = [...targets.values()]
+    .filter(target => target.canViewMembers || target.canViewStaff)
+    .map(target => target.userId);
+  const accounts = await getAuthUsersByIds(admin, visibleIds);
+  const existingEmails = [...accounts.values()].flatMap(user => user.email ? [user.email] : [])
+    .sort((a, b) => a.localeCompare(b));
 
   async function action(formData: FormData): Promise<MemberConnectionResult> {
     "use server";
