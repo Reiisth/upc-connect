@@ -50,7 +50,6 @@ function inactivityServer(members, { threshold = 3, attendance = [], branchIds =
 
   const imports = {
     'server-only': {},
-    '@/lib/inactivity/participation': require('./helpers/load-typescript.cjs').loadTypeScript('lib/inactivity/participation.ts', { 'server-only': {} }),
     '@/lib/branch-access': { getUserBranchScope: async () => ({ branchIds, isSystemAdmin: false }) },
     '@/lib/permissions-server': {
       requirePermission: async (permission) => {
@@ -60,7 +59,25 @@ function inactivityServer(members, { threshold = 3, attendance = [], branchIds =
       },
     },
     '@/lib/permissions': permissions,
-    '@/lib/supabase/admin': { createAdminClient: () => ({ from: (table) => new Query(tables[table]) }) },
+    '@/lib/supabase/admin': { createAdminClient: () => ({ from: (table) => {
+      assert.equal(table, 'church_branches', 'The loader must not query raw attendance or members');
+      return new Query(tables[table]);
+    }, rpc: async (name, args) => {
+      assert.equal(name, 'get_branch_member_inactivity');
+      assert.equal(args.p_actor_id, 'viewer');
+      assert.equal(args.p_today, '2026-10-27');
+      const scoped = members.filter(m => !m.is_archived && m.church_branch_id === args.p_branch_id);
+      const rows = calculation.calculateWeeklyInactivity({
+        members: scoped.map(m => ({id:m.id, branchId:m.church_branch_id, registrationDate:calculation.manilaDateFromTimestamp(m.created_at)})),
+        services: services.map(s => ({id:s.id, branchId:s.church_branch_id, serviceDate:s.service_date, status:s.status})),
+        attendance: attendance.map(a => ({memberId:a.member_id, serviceId:a.service_id, status:a.attendance_status})),
+        thresholds: new Map([[args.p_branch_id, threshold]]), today:args.p_today,
+      });
+      return {data:rows.map(row => {
+        const m=scoped.find(m => m.id===row.memberId);
+        return {...row,memberName:[m.first_name,m.middle_name,m.last_name].filter(Boolean).join(' ')||'Unnamed member',memberStatus:m.member_status};
+      }),error:null};
+    } }) },
     './calculate': calculation,
   };
   const module = { exports: {} };

@@ -10,7 +10,8 @@ test('database monitoring matches the existing calculator for edge cases and fou
  sql(`CREATE DATABASE ${database};`,'postgres');
  try{
   sql(`DO $$BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon; END IF; IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated; END IF; IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role BYPASSRLS; END IF; END$$; CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb); CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;`);
-  for(const file of readdirSync('supabase/migrations').filter(n=>n.endsWith('.sql')).sort())sql(readFileSync('supabase/migrations/'+file,'utf8'));
+  const countsMigration='20261130110000_completed_service_counts.sql';
+  for(const file of readdirSync('supabase/migrations').filter(n=>n.endsWith('.sql')&&n!==countsMigration).sort())sql(readFileSync('supabase/migrations/'+file,'utf8'));
   const d=generatePresentation('2026-11-28',[{id:randomUUID(),name:'Faith Kid'}]);
   const members=d.members.map(m=>({id:m.id,first_name:m.first_name,last_name:m.last_name,church_branch_id:m.church_branch_id,created_at:m.created_at,member_status:m.member_status,is_archived:m.is_archived}));
   // Null/future/partial-week registrations and home/foreign excuse rules.
@@ -18,8 +19,35 @@ test('database monitoring matches the existing calculator for edge cases and fou
   const neverAttended=randomUUID();members.push({id:neverAttended,first_name:'Long',last_name:'Absence',church_branch_id:d.branches[0].id,created_at:'2020-01-01T00:00:00+08:00',member_status:'inactive',is_archived:false});
   sql(`INSERT INTO auth.users VALUES('${actor}','reader@example.test','{}'),('${other}','denied@example.test','{}'); INSERT INTO roles(id,key,name,display_name,is_staff) VALUES('${role}','report_reader','Reader','Reader',true); INSERT INTO permissions(key,name) VALUES('reports.view','Reports') ON CONFLICT(key) DO NOTHING; INSERT INTO user_roles(user_id,role_id) VALUES('${actor}','${role}'); INSERT INTO role_permissions SELECT '${role}',id,now() FROM permissions WHERE key='reports.view';`+insert('church_branches',d.branches)+insert('service_types',d.serviceTypes)+insert('user_branch_access',d.branches.map(b=>({user_id:actor,church_branch_id:b.id})))+insert('members',members)+insert('services',d.services));
   for(let offset=0;offset<d.attendance.length;offset+=10000)sql(insert('attendance_records',d.attendance.slice(offset,offset+10000)));
+  sql(readFileSync('supabase/migrations/'+countsMigration,'utf8'));
   sql('ANALYZE attendance_records; ANALYZE services; ANALYZE members;');
   const array=ids=>`ARRAY[${ids.map(literal).join(',')}]::uuid[]`;
+  const branchId=d.branches[0].id;
+  const invocation=`SELECT get_branch_member_inactivity('${actor}','${branchId}','${d.anchor}');`;
+  assert.match(sql('SET ROLE service_role; '+invocation,database,true),/outside your access/i);
+  sql(`INSERT INTO permissions(key,name) VALUES('inactivity.view','Inactivity') ON CONFLICT(key) DO NOTHING; INSERT INTO role_permissions(role_id,permission_id) SELECT '${role}',id FROM permissions WHERE key='inactivity.view' ON CONFLICT DO NOTHING;`);
+  for(const browserRole of ['anon','authenticated']){
+   assert.match(sql('SET ROLE '+browserRole+'; '+invocation,database,true),/permission denied/);
+  }
+  assert.match(sql(`SET ROLE service_role; SELECT compute_member_monitoring(${array([branchId])},'${d.anchor}');`,database,true),/permission denied/);
+  const branchStarted=performance.now();
+  const branchResult=JSON.parse(sql('SET ROLE service_role; '+invocation));
+  const branchMilliseconds=Math.round(performance.now()-branchStarted);
+  const reference=JSON.parse(sql(`SET ROLE service_role; SELECT get_report_monitoring('${actor}',${array([branchId])},'${d.anchor}');`));
+  assert.deepEqual(branchResult.map(({memberName,memberLastName,memberStatus,...summary})=>{
+   const member=members.find(m=>m.id===summary.memberId);
+   assert.equal(memberName,member.first_name+' '+member.last_name);
+   assert.equal(memberLastName,member.last_name);
+   assert.equal(memberStatus,member.member_status);
+   return summary;
+  }),reference);
+  const [rawRows,rawBytes]=sql(`SELECT count(*)||','||coalesce(sum(octet_length(to_jsonb(a)::text)),0)
+    FROM (SELECT a.id,a.member_id,a.service_id,a.attendance_status,
+      jsonb_build_object('church_branch_id',s.church_branch_id,'status',s.status,'service_date',s.service_date) services
+      FROM attendance_records a JOIN members m ON m.id=a.member_id JOIN services s ON s.id=a.service_id
+      WHERE m.church_branch_id='${branchId}' AND NOT m.is_archived AND s.status='completed'
+        AND s.service_date BETWEEN '2020-01-01' AND '${d.anchor}' AND a.attendance_status IN ('present','excused')) a;`).split(',').map(Number);
+  console.log(JSON.stringify({branchMilliseconds,rawRows,rawBytes,summaryRows:branchResult.length,summaryBytes:Buffer.byteLength(JSON.stringify(branchResult))}));
   for(const branches of [d.branches,[d.branches[0]]]){
    const ids=branches.map(b=>b.id),expected=calculateWeeklyInactivity({members:members.filter(m=>!m.is_archived&&ids.includes(m.church_branch_id)).map(m=>({id:m.id,branchId:m.church_branch_id,registrationDate:manilaDateFromTimestamp(m.created_at)})),services:d.services.map(s=>({id:s.id,branchId:s.church_branch_id,serviceDate:s.service_date,status:s.status})),attendance:d.attendance.map(a=>({memberId:a.member_id,serviceId:a.service_id,status:a.attendance_status})),thresholds:new Map(branches.map(b=>[b.id,b.inactivity_threshold_weeks])),today:d.anchor}).sort((a,b)=>a.memberId.localeCompare(b.memberId));
    const started=performance.now(),actual=JSON.parse(sql(`SET ROLE service_role; SELECT get_report_monitoring('${actor}',${array(ids)},'${d.anchor}');`));
