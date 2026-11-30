@@ -1,6 +1,7 @@
 import { BranchCard } from "@/components/ui/branch-card";
 import { selectPortalBranches } from "@/lib/portal-branch-server";
-import { cacheLife, cacheTag } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
+import { FeedbackMessage } from "@/components/ui/feedback-message";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { Suspense } from "react";
 import { Activity } from "lucide-react";
@@ -19,18 +20,21 @@ export default function InactivityPage(props: PageProps) {
 
 async function InactivityContent({ searchParams }: PageProps) {
   await searchParams;
-  return CachedInactivityContent();
-}
-
-async function CachedInactivityContent() {
-  "use cache: private";
-  cacheLife({ stale: 30 });
-  cacheTag("portal:inactivity");
   const { branches: availableBranches, canManageSettings, canCreateFollowUps, canViewFollowUps, canViewMemberStatus, canUpdateMemberStatus } = await getInactivityBranchOptions();
   const branches = await selectPortalBranches(availableBranches);
-  const rows = (await Promise.all(branches.map(async branch => (await getBranchMemberInactivity(branch.id)).map(row => ({ ...row, branchName: branch.name }))))).flat();
-
-
+  const rows = [];
+  let monitoringUnavailable = false;
+  try {
+    // A summary scans attendance history. Avoid competing branch scans on
+    // the same page request, especially on the hosted database.
+    for (const branch of branches) {
+      const summaries = await getBranchMemberInactivity(branch.id);
+      rows.push(...summaries.map(row => ({ ...row, branchName: branch.name })));
+    }
+  } catch (error) {
+    unstable_rethrow(error);
+    monitoringUnavailable = true;
+  }
 
   return (
     <PageContainer>
@@ -42,7 +46,9 @@ async function CachedInactivityContent() {
       ) : (
         <>
           <BranchCard branches={branches} />
-          <InactivityMonitoring rows={rows} canCreateFollowUps={canCreateFollowUps} canViewFollowUps={canViewFollowUps} canViewMemberStatus={canViewMemberStatus} canUpdateMemberStatus={canUpdateMemberStatus} />
+          {monitoringUnavailable ? <FeedbackMessage>
+            Inactivity summaries could not be loaded. Try a single branch or refresh the page.
+          </FeedbackMessage> : <InactivityMonitoring rows={rows} canCreateFollowUps={canCreateFollowUps} canViewFollowUps={canViewFollowUps} canViewMemberStatus={canViewMemberStatus} canUpdateMemberStatus={canUpdateMemberStatus} />}
           {canManageSettings && <details className="rounded-2xl border border-slate-200 bg-white p-4">
             <summary className="cursor-pointer text-sm font-medium text-slate-600">Follow-up Threshold Settings</summary>
             <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">{branches.map(branch => <ThresholdSettings key={branch.id} branch={branch} canManage={canManageSettings} />)}</div>

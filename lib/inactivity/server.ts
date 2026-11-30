@@ -37,7 +37,10 @@ export async function getBranchMemberInactivity(branchId: string): Promise<Inact
     p_branch_id: branchId,
     p_today: manilaDate(new Date()),
   });
-  if (error || !Array.isArray(data)) throw new Error("Unable to load branch inactivity.");
+  if (error || !Array.isArray(data)) {
+    console.error("Inactivity summary request failed.", { code: error?.code, branchId });
+    throw new Error("Unable to load branch inactivity.");
+  }
   return data as InactivityMemberRow[];
 }
 
