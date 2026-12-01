@@ -104,7 +104,7 @@ async function BranchesContent() {
               <TableHead>Code</TableHead>
               <TableHead>Location</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Actions</TableHead>
+              <TableHead data-actions-column aria-label="Row actions" />
             </TableRow>
           </TableHeader>
 
@@ -157,7 +157,7 @@ async function BranchesContent() {
                     </StatusBadge>
                   </TableCell>
 
-                  <TableCell>
+                  <TableCell data-label="Actions">
                     {canManageBranches ? (
                       <div className="flex flex-wrap items-center gap-2">
                         <TableActionButton

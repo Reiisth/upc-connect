@@ -1,6 +1,3 @@
-import MemberHistory from "./MemberHistory";
+import { legacyMemberHistory } from "@/app/portal/members/legacy-member-history";
 
-type Props = { params: Promise<{ memberId: string }>; searchParams: Promise<{ saved?: string; returnTo?: string | string[] }> };
-
-const Page: (props: Props) => ReturnType<typeof MemberHistory> = MemberHistory;
-export default Page;
+export default legacyMemberHistory("follow-ups");

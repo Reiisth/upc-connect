@@ -1,4 +1,5 @@
 "use client";
+import { memberRecordsHref } from "@/lib/member-history-navigation";
 import { ListMetricCard } from "@/components/ui/list-metric-card";
 
 import { useTableSort } from "@/components/ui/use-table-sort";
@@ -20,7 +21,7 @@ import {
   SearchX,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/intent-link";
 import { useRouter } from "next/navigation";
 
 import MemberAutocomplete from "../contributions/MemberAutocomplete";
@@ -416,7 +417,7 @@ export default function AttendanceView({
                 <TableHead>Check-in Time</TableHead>
                 <TableHead>Method</TableHead>
                 <TableHead>Recorded By</TableHead>
-                <TableHead>Actions</TableHead>
+                <TableHead data-actions-column aria-label="Row actions" />
               </TableRow>
             </TableHeader>
 
@@ -427,9 +428,9 @@ export default function AttendanceView({
                 const rowStatus = row.attendance?.status ?? "unrecorded";
 
                 return (
-                  <TableRow key={row.member.id} mobile={{title:formatMemberName(row.member),avatarName:formatMemberName(row.member),memberStatus:row.member.memberStatus,subtitle:isVisitingMember(row.member.churchBranchId,serviceBranchId) ? `Visiting member | ${row.member.homeBranchName ?? "Home branch unknown"}` : row.member.homeBranchName,href:`/portal/attendance/member/${row.member.id}?returnTo=${encodeURIComponent(`/portal/attendance/${serviceId}`)}`,linkLabel:"View History",details:row.member.isArchived ? <p className="text-xs text-slate-500">Historical attendee - Archived member</p> : null}}>
+                  <TableRow key={row.member.id} mobile={{title:formatMemberName(row.member),avatarName:formatMemberName(row.member),memberStatus:row.member.memberStatus,subtitle:isVisitingMember(row.member.churchBranchId,serviceBranchId) ? `Visiting member | ${row.member.homeBranchName ?? "Home branch unknown"}` : row.member.homeBranchName,href:memberRecordsHref(row.member.id, "attendance", { returnTo: `/portal/attendance/${serviceId}` }),linkLabel:"View History",details:row.member.isArchived ? <p className="text-xs text-slate-500">Historical attendee - Archived member</p> : null}}>
                     <TableCell data-label="Member" data-sort-value={memberNameSortKey(formatMemberName(row.member), row.member.lastName)}>
-                      <Link href={`/portal/attendance/member/${row.member.id}?returnTo=${encodeURIComponent(`/portal/attendance/${serviceId}`)}`} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:text-[#365FA6] hover:underline">
+                      <Link preserveContext href={memberRecordsHref(row.member.id, "attendance", { returnTo: `/portal/attendance/${serviceId}` })} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:text-[#365FA6] hover:underline">
                         {formatMemberName(row.member)}<ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       </Link>
                       {isVisitingMember(row.member.churchBranchId, serviceBranchId) && <p className="text-xs text-slate-500">Visiting Member · {row.member.homeBranchName ?? "Home branch unknown"}</p>}

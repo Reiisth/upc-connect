@@ -340,7 +340,7 @@ export default function MembersTable({
                 <TableHead>Profile Status</TableHead>
 
                 {hasActions && (
-                  <TableHead>Actions</TableHead>
+                  <TableHead data-actions-column aria-label="Row actions" />
                 )}
               </TableRow>
             </TableHeader>
@@ -425,7 +425,7 @@ export default function MembersTable({
                                 href={`/portal/members/invite?memberId=${member.id}&returnTo=${encodeURIComponent(paging ? memberListUrl(paging.filters) : "/portal/members")}`}
                                 icon={<MailPlus />}
                               >
-                                Connect Email
+                                Connect email
                               </TableActionButton>
                             ) : (
                               <DisconnectMemberButton

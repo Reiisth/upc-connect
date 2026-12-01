@@ -1,4 +1,4 @@
-import { memberHistoryNavigation } from "@/lib/member-history-navigation";
+import { memberHistoryNavigation, memberRecordsHref } from "@/lib/member-history-navigation";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { Suspense } from "react";
 
@@ -23,7 +23,7 @@ async function EditFollowUpContent({ params, searchParams }: Props) {
   const { followUpId } = await params;
   const row = await loadFollowUpForEdit(access, admin, followUpId);
   if (!row) notFound();
-  const navigation = memberHistoryNavigation(row.memberId, (await searchParams).returnTo, hasPermission(access.permissions, "follow_ups.view") ? `/portal/follow-ups/member/${row.memberId}` : "/portal", "Back to Follow-up History");
+  const navigation = memberHistoryNavigation(row.memberId, (await searchParams).returnTo, hasPermission(access.permissions, "follow_ups.view") ? memberRecordsHref(row.memberId, "follow-ups") : "/portal", "Back to Follow-up History");
   const back = navigation.backHref;
   return <PageContainer>
     <PageHeader inTopBar title="Edit Follow-up" backHref={back} backLabel={navigation.backLabel}

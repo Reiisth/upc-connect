@@ -22,17 +22,20 @@ test('mobile records retain one semantic table, all labels, filters and authoriz
   const readOnly=h.render({...props,canUpdate:false});assert.equal(findElement(readOnly,e=>e.props.children==='Edit'),undefined);
 });
 
-test('mobile More opens a labeled modal, marks secondary destinations and closes explicitly',()=>{
+test('floating mobile navigation opens its list, filters pages and closes explicitly',()=>{
   const h=clientHooks('app/portal/MobileNavigation.tsx',{'next/navigation':{usePathname:()=>'/portal/reports/migrations'}});
-  const props={primary:React.createElement('a',{href:'/portal/members'},'Members'),moreRoutes:['/portal/reports'],children:React.createElement('a',{href:'/portal/reports'},'Reports')};
-  let tree=h.render(props);const trigger=findElement(tree,e=>e.props['aria-haspopup']==='dialog');
-  assert.equal(trigger.props['aria-expanded'],false);assert.match(trigger.props['aria-label'],/current section/);
+  const props={groups:[{label:'Pages',items:[{label:'Members',href:'/portal/members',link:React.createElement('a',{href:'/portal/members'},'Members')},{label:'Dashboard',href:'/portal/reports',link:React.createElement('a',{href:'/portal/reports'},'Dashboard')}]}]};
+  let tree=h.render(props);const trigger=findElement(tree,e=>e.props['aria-label']==='Open navigation menu');
+  assert.equal(trigger.props['aria-expanded'],false);
   trigger.props.onClick();tree=h.render(props);
-  const dialog=findElement(tree,e=>e.type.name==='Dialog');assert.equal(dialog.props.open,true);
-  assert.equal(dialog.props.labelledBy,findElement(tree,e=>e.type==='h2').props.id);
-  assert.ok(findElement(tree,e=>e.props['aria-label']==='More navigation'));
-  findElement(tree,e=>e.props['data-dialog-initial-focus']!==undefined).props.onClick();
-  assert.equal(findElement(h.render(props),e=>e.type.name==='Dialog').props.open,false);
+  const panel=findElement(tree,e=>e.props['aria-label']==='Portal pages');assert.equal(panel.props.hidden,false);
+  assert.equal(panel.props.id,trigger.props['aria-controls']);
+  findElement(tree,e=>e.props['aria-label']==='Search portal pages').props.onChange({target:{value:'dash'}});
+  tree=h.render(props);
+  assert.ok(findElement(tree,e=>e.props.href==='/portal/reports'));
+  assert.equal(findElement(tree,e=>e.props.href==='/portal/members'),undefined);
+  findElement(tree,e=>e.props['aria-label']==='Close navigation menu').props.onClick();
+  assert.equal(findElement(h.render(props),e=>e.props['aria-label']==='Portal pages').props.hidden,true);
 });
 
 test('Record/Correct brings the selected attendance form into view without saving or changing permissions',()=>{

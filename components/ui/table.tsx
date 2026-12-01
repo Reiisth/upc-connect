@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { RecordMobileCard, type RecordMobileSummary } from "./record-mobile-card";
+import { RowActionsMenu } from "./row-actions-menu";
 import { TableSortMenu } from "./table-sort-menu";
 import { LoadingOverlay } from "./loading-overlay";
 import { useListState } from "@/lib/use-list-state";
@@ -181,7 +182,7 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
     </>;
 });
 TableRow.displayName = "TableRow";
-const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<HTMLTableCellElement>>(({ className, scope = "col", children, ...props }, ref) => {
+const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<HTMLTableCellElement> & { "data-actions-column"?: boolean }>(({ className, scope = "col", children, ...props }, ref) => {
     const context = React.useContext(TableContext), header = React.useContext(HeaderContext), column = React.useContext(ColumnContext);
     const label = tableText(children).trim();
     const sortable = header && context && label && !/^(?:actions?|select)$/i.test(label);
@@ -189,13 +190,27 @@ const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<
     const Icon = selected ? (context?.sort?.direction === "asc" ? ArrowUp : ArrowDown) : ChevronsUpDown;
     const sticky = column === context?.stickyColumn;
     const numeric = context?.numeric.includes(column);
-    return <th data-pinned={sticky || undefined} role={scope === 'row' || scope === 'rowgroup' ? 'rowheader' : 'columnheader'} scope={scope} ref={ref} aria-sort={sortable ? (selected ? (context?.sort?.direction === 'asc' ? 'ascending' : 'descending') : 'none') : undefined} className={cn("whitespace-nowrap bg-slate-50 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500", header && "sticky top-0 z-20", sticky && "sticky left-0 z-30", className, numeric && "text-right", selected && "font-bold")} {...props}>
+    return <th data-pinned={sticky || undefined} role={scope === 'row' || scope === 'rowgroup' ? 'rowheader' : 'columnheader'} scope={scope} ref={ref} aria-sort={sortable ? (selected ? (context?.sort?.direction === 'asc' ? 'ascending' : 'descending') : 'none') : undefined} className={cn("whitespace-nowrap bg-slate-50 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500", header && "sticky top-0 z-20", sticky && "sticky left-0 z-30", className, numeric && "text-right", selected && "font-bold", props["data-actions-column"] && "w-12 px-2")} {...props}>
   {sortable ? <button type="button" onClick={() => context.choose(column)} title={selected && context?.sort?.direction === "desc" ? "Remove sorting and restore default order" : "Sort this column"} aria-label={`Sort by ${label}${selected ? `, ${context.sort?.direction === 'asc' ? 'ascending' : 'descending'}` : ''}`} className={cn("inline-flex min-h-8 w-full items-center gap-2 rounded-md text-left uppercase tracking-wide outline-none focus-visible:ring-2 focus-visible:ring-[#5D94E8]", numeric && "justify-end text-right")}><span>{children}</span><Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0"/>{selected && <span className="text-[10px] font-medium normal-case tracking-normal text-[#365FA6]">{context.sort?.direction === "asc" ? "Ascending" : "Descending"}</span>}</button> : children}
  </th>;
 });
 TableHead.displayName = "TableHead";
-const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<HTMLTableCellElement>>(({ className, children, ...props }, ref) => {
+function hasRowActions(children: React.ReactNode): boolean {
+    return React.Children.toArray(children).some(child => {
+        if (!React.isValidElement<{ children?: React.ReactNode }>(child)) return false;
+        if (child.type === "a" || child.type === "button") return true;
+        if (typeof child.type === "string" || child.type === React.Fragment) return hasRowActions(child.props.children);
+        return true;
+    });
+}
+
+const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<HTMLTableCellElement> & {"data-label"?: string}>(({ className, children, ...props }, ref) => {
     const context = React.useContext(TableContext), column = React.useContext(ColumnContext);
+    if (/^actions?$/i.test(props["data-label"] ?? "")) {
+        return <td role="cell" ref={ref} className={cn("w-12 px-2 py-2 text-right align-middle", className)} {...props}>
+            {hasRowActions(children) && <RowActionsMenu>{children}</RowActionsMenu>}
+        </td>;
+    }
     const numeric = Boolean(decimalParts(tableText(children))) || Boolean(context?.numeric.includes(column));
     const sticky = column === context?.stickyColumn && !props.colSpan;
     // Cover scrolling headers and their shadows while keeping the pinned header above its own cells.

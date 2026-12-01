@@ -50,13 +50,13 @@ async function DepartmentsContent() {
         <EmptyState icon={<Network className="h-5 w-5" />} title="No departments yet" description={canManage ? "Add a department to make it available for Member assignments." : "There are no church departments to display."} />
       ) : (
         <Table mobileCards mobileLabels={["Department", "Status", "Actions"]}>
-          <TableHeader><TableRow><TableHead>Department</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Department</TableHead><TableHead>Status</TableHead><TableHead data-actions-column aria-label="Row actions" /></TableRow></TableHeader>
           <TableBody>
             {departments.map((department) => (
               <TableRow key={department.id} mobile={{ title: department.name }}>
                 <TableCell className="font-medium text-slate-900">{department.name}</TableCell>
                 <TableCell><StatusBadge variant={department.is_active ? "success" : "muted"}>{department.is_active ? "Active" : "Inactive"}</StatusBadge></TableCell>
-                <TableCell>
+                <TableCell data-label="Actions">
                   {canManage ? <div className="flex flex-wrap items-center gap-3">
                     <TableActionButton href={`/portal/administration/departments/${department.id}/edit`} icon={<Pencil />}>Edit</TableActionButton>
                     <DepartmentLifecycleAction departmentId={department.id} name={department.name} isActive={department.is_active} />

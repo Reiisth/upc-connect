@@ -72,11 +72,11 @@ async function MemberFollowUpContent({ params, searchParams, embedded }: History
         <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:gap-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Consecutive absences</p>
-            <p className="mt-2 text-2xl font-bold tabular-nums text-[#203264] sm:text-5xl">{summary.consecutiveAbsentWeeks ?? "--"}<span className="ml-2 text-sm font-medium text-slate-500 sm:text-lg">/ {summary.inactivityThresholdWeeks}</span></p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-[#203264] sm:text-5xl">{summary.consecutiveAbsentWeeks ?? "--"}<span className="ml-2 text-sm sm:text-lg">/ {summary.inactivityThresholdWeeks}</span></p>
           </div>
           <div>
             <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Present rate</p>
-            <p className="mt-2 text-2xl font-bold tabular-nums text-[#203264] sm:text-5xl">{summary.recentAttendanceRate === null ? "--" : `${new Intl.NumberFormat("en-PH", { maximumFractionDigits: 1 }).format(summary.recentAttendanceRate)}%`}</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-[#203264] sm:text-5xl">{summary.recentAttendanceRate === null ? "--" : `${new Intl.NumberFormat("en-PH", { maximumFractionDigits: 1 }).format(summary.recentAttendanceRate)}%`}</p>
           </div>
         </div>
       )}

@@ -138,7 +138,7 @@ function harness({ permissions = ['members.view', 'members.create', 'members.upd
     'next/cache': { revalidatePath: (path) => events.push({ revalidate: path }) },
     'next/image': { __esModule: true, default: () => null },
     'next/link': { __esModule: true, default: (props) => React.createElement('a', props) },
-    '@/lib/permissions-server': { requirePermission: async (permission) => { if (!permissions.includes(permission)) redirect('/access-denied'); return { user: { id: 'actor', email: 'owner@example.test' }, permissions }; } },
+    '@/lib/permissions-server': { getCurrentUserPermissions: async () => permissions, requirePermission: async (permission) => { if (!permissions.includes(permission)) redirect('/access-denied'); return { user: { id: 'actor', email: 'owner@example.test' }, permissions }; } },
     '@/lib/branch-access': { getUserBranchScope: async () => ({ branchIds, isSystemAdmin }) },
     '@/lib/supabase/admin': { createAdminClient: () => client }, '@/lib/supabase/server': { createClient: async () => client },
   };

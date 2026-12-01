@@ -195,14 +195,15 @@ export default function ServicesTable({
             <TableRow>
               <TableHead>Service</TableHead>
               <TableHead>Type</TableHead>
+              {canEdit && <TableHead data-actions-column aria-label="Row actions" />}
             </TableRow>
           </TableHeader>
 
           <TableBody>
             {filteredServices.length === 0 ? (
-              <TableRow><TableCell colSpan={2}><p role="status" className="py-3 text-center text-sm text-slate-500">No services match the current filters.</p></TableCell></TableRow>
+              <TableRow><TableCell colSpan={canEdit ? 3 : 2}><p role="status" className="py-3 text-center text-sm text-slate-500">No services match the current filters.</p></TableCell></TableRow>
             ) : paginatedServices.map((service) => (
-              <TableRow key={service.id} mobile={{title:service.name,subtitle:`${service.branch?.name ?? "Unknown branch"} | ${formatServiceDate(service.serviceDate)} ${formatStartTime(service.startTime)}`,meta:<ServiceStatusIcon status={service.status} />,href:`/portal/services/${service.id}`,linkLabel:"View Service",actions:canEdit ? <ServiceLifecycleActions id={service.id} status={service.status} toolbar /> : null}}>
+              <TableRow key={service.id} mobile={{title:service.name,subtitle:`${service.branch?.name ?? "Unknown branch"} | ${formatServiceDate(service.serviceDate)} ${formatStartTime(service.startTime)}`,meta:<ServiceStatusIcon status={service.status} />,href:`/portal/services/${service.id}`,linkLabel:"View Service"}}>
                 <TableCell data-label="Service" data-sort-value={service.name}>
                   <div className="flex items-start gap-3">
                     <div className="min-w-0">
@@ -211,7 +212,6 @@ export default function ServicesTable({
 
                       <p className="mt-1 text-xs text-slate-500">{service.branch?.name ?? "Unknown branch"}</p>
                       <p className="mt-1 text-xs text-slate-500">{formatServiceDate(service.serviceDate)} · {formatStartTime(service.startTime)}</p>
-                      {canEdit && <div className="mt-2"><ServiceLifecycleActions id={service.id} status={service.status} /></div>}
                     </div>
                   </div>
                 </TableCell>
@@ -219,6 +219,9 @@ export default function ServicesTable({
                 <TableCell data-label="Type">
                   {formatServiceType(service.serviceType, serviceTypeNames)}
                 </TableCell>
+                {canEdit && <TableCell data-label="Actions">
+                  {(service.status === "scheduled" || service.status === "ongoing") && <ServiceLifecycleActions id={service.id} status={service.status} />}
+                </TableCell>}
 
               </TableRow>
             ))}

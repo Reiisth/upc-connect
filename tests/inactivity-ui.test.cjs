@@ -60,10 +60,10 @@ test('rendered table shows administrative status separately from attendance flag
   assert.ok(html.includes('overflow-auto'));
   assert.ok(!html.includes('Low attendance'));
   const memberStatusVisible = renderToStaticMarkup(React.createElement(Table, { rows: data, canViewMemberStatus: true, canUpdateMemberStatus: true }));
-  assert.ok(memberStatusVisible.includes('aria-label="Member status: active"') && memberStatusVisible.includes('Review Member Status'));
+  assert.ok(memberStatusVisible.includes('aria-label="Member status: active"') && memberStatusVisible.includes('Review member status'));
   for (const heading of ['Member Status', 'Attendance Flag', 'Branch Threshold']) assert.ok(!new RegExp('<th[^>]*>' + heading + '</th>').test(memberStatusVisible));
   assert.ok(memberStatusVisible.includes('active'), 'Administrative status remains visible as its own field');
-  assert.ok(!/<th[^>]*>Member Status<\/th>/.test(html) && !html.includes('Review Member Status'));
+  assert.ok(!/<th[^>]*>Member Status<\/th>/.test(html) && !html.includes('Review member status'));
 });
 
 const branch = { id: 'a', name: 'Main Church', code: 'MAIN', inactivityThresholdWeeks: 3 };

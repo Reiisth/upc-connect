@@ -82,7 +82,7 @@ async function Content({ params, searchParams, embedded }: HistoryProps) {
       <dl className="grid grid-cols-3 gap-3 sm:gap-4">
         {([['present', 'Present'], ['absent', 'Absent'], ['excused', 'Excused']] as const).map(([key, label]) => <div key={key}>
           <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt>
-          <dd className="mt-2 text-2xl font-bold tabular-nums sm:text-5xl">{counts[key].toLocaleString("en-PH")}</dd>
+          <dd className="mt-2 text-2xl font-semibold tabular-nums text-[#203264] sm:text-5xl">{counts[key].toLocaleString("en-PH")}</dd>
         </div>)}
       </dl>
     </CardContent></Card>

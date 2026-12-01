@@ -82,7 +82,7 @@ test('migration report renders consistent metrics and chart from one filtered ag
 test('history UI preserves transfer/departure distinction and reporting filters target migration page',()=>{
  const {MigrationHistoryTable}=loadTypeScript('app/portal/members/MigrationHistoryTable.tsx');
  const html=renderToStaticMarkup(React.createElement(MigrationHistoryTable,{showMember:true,rows:[{id:'event',member_id:'member',member_name:'Ana Cruz',kind:'departure',recorded_at:'2026-11-16T00:00:00Z',from_branch_name:'North',to_branch_name:null}]}));
- assert.match(html,/Departure/);assert.match(html,/Outside the church/);assert.match(html,/\/portal\/members\/member\/migrations/);
+ assert.match(html,/Departure/);assert.match(html,/Outside the church/);assert.match(html,/\/portal\/members\/member\?tab=migrations/);
  const Filters=loadTypeScript('app/portal/reports/ReportFilters.tsx').default;
  const filters=renderToStaticMarkup(React.createElement(Filters,{action:'/portal/reports/migrations',branches:[],values:{branch:'',preset:'last_30_days',from:'2026-11-01',to:'2026-11-16',grouping:'month'}}));
  assert.match(filters,/action="\/portal\/reports\/migrations"/);

@@ -79,14 +79,14 @@ async function Content({ params, searchParams, embedded }: HistoryProps) {
         <h2 className="font-radio-canada text-2xl font-semibold text-[#203264] sm:text-3xl">{name}</h2>
       </div><p className="mt-2 text-sm text-slate-500">{currentBranch?.name ?? "Outside your branch access"}{showStatus && member.is_archived ? " · Archived member" : ""}</p></div>}
       <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {([['all', 'Total contributions'], ['tithe', 'Tithes'], ['love_offering', 'Love offerings'], ['other', 'Other']] as const).map(([key, label]) => <div key={key}><dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-2 break-words text-2xl font-bold tabular-nums text-[#203264] sm:text-3xl">{money(totals[key])}</dd></div>)}
+        {([['all', 'Total contributions'], ['tithe', 'Tithes'], ['love_offering', 'Love offerings'], ['other', 'Other']] as const).map(([key, label]) => <div key={key}><dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-2 break-words text-2xl font-semibold tabular-nums text-[#203264] sm:text-3xl">{money(totals[key])}</dd></div>)}
       </dl>
     </CardContent></Card>
     {!history.length ? <EmptyState title="No contributions recorded" description="No member contributions are available within your branch access." /> : <section aria-label="Member contribution records" className="space-y-3">
       {history.slice((page - 1) * 10, page * 10).map(record => <Card key={record.id}><CardContent className={`space-y-2 ${standardCardPadding}`}>
         <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <span className="inline-flex items-center gap-1.5 font-semibold text-[#203264]"><CalendarDays className="h-4 w-4 text-[#365FA6]" aria-hidden="true" />{new Date(`${record.contribution_date}T00:00:00+08:00`).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" })}</span>
-          <StatusBadge variant="info">{formatContributionType(record.contribution_type)}</StatusBadge></div><p className="text-xl font-bold tabular-nums text-[#203264]">{formatContributionAmount(record.amount)}</p></div>
+          <StatusBadge variant="info">{formatContributionType(record.contribution_type)}</StatusBadge></div><p className="text-xl font-semibold tabular-nums text-[#203264]">{formatContributionAmount(record.amount)}</p></div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500"><span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{branches.find(branch => branch.id === record.church_branch_id)?.name}</span><span className="inline-flex items-center gap-1.5"><Wallet className="h-3.5 w-3.5" aria-hidden="true" />{formatContributionType(record.payment_method)}</span>
           {hasPermission(access.permissions, "contributions.update") && <TableActionButton href={`/portal/contributions/${record.id}/edit`} icon={<Pencil />}>Edit</TableActionButton>}
         </div>{record.notes && <p className="whitespace-pre-wrap break-words text-sm text-slate-600">{record.notes}</p>}

@@ -156,7 +156,7 @@ export function MemberRecordsSkeleton({ tab = "profile" }: { tab?: MemberRecords
     </BranchCard></div>
     <MemberRecordsTabLayout tabStrip={
       <div className="max-w-full overflow-hidden" aria-hidden="true">
-        <div className="ui-tab-list flex max-w-none">
+        <div className="ui-tab-list flex w-max max-w-none">
           {Object.values(labels).map(label => (
             <span key={label} className="ui-tab-trigger">
               <span className="rounded bg-slate-200 text-transparent motion-safe:animate-pulse">{label}</span>

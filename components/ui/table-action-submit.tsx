@@ -44,6 +44,7 @@ export function TableActionSubmit({
   return (
     <button
       type="submit"
+      data-destructive={variant === "danger" || undefined}
       disabled={pending}
       aria-busy={pending}
       className={cn(

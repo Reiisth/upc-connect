@@ -1,4 +1,5 @@
 "use client";
+import { memberRecordsHref } from "@/lib/member-history-navigation";
 import { ListLoadingBoundary } from "@/components/ui/list-loading-boundary";
 import { useTableSort } from "@/components/ui/use-table-sort";
 import { TableSortMenu } from "@/components/ui/table-sort-menu";
@@ -234,7 +235,7 @@ export default function BaptismsTable({
               <TableHead>Officiated By</TableHead>
               <TableHead>Location</TableHead>
               <TableHead>Recorded By</TableHead>
-              <TableHead>Actions</TableHead>
+              <TableHead data-actions-column aria-label="Row actions" />
             </TableRow>
           </TableHeader>
 
@@ -242,7 +243,7 @@ export default function BaptismsTable({
             {filteredRecords.length === 0 ? (
               <TableRow><TableCell colSpan={7}><p role="status" className="py-3 text-center text-sm text-slate-500">No baptism records match the current filters.</p></TableCell></TableRow>
             ) : pageRecords.map((record) => (
-              <TableRow key={record.id} mobile={{title:record.memberName,avatarName:record.memberName,memberStatus:record.memberStatus,subtitle:`${record.branch?.name ?? "Unknown branch"} | ${formatBaptismDate(record.baptismDate)}`,href:`/portal/baptisms/member/${record.memberId}?returnTo=/portal/baptisms`,linkLabel:"View History"}}>
+              <TableRow key={record.id} mobile={{title:record.memberName,avatarName:record.memberName,memberStatus:record.memberStatus,subtitle:`${record.branch?.name ?? "Unknown branch"} | ${formatBaptismDate(record.baptismDate)}`,href:memberRecordsHref(record.memberId, "baptisms"),linkLabel:"View History"}}>
                 <TableCell data-label="Member" data-sort-value={memberNameSortKey(record.memberName, record.memberLastName)}>
                   <div className="flex items-start gap-3">
                     <div className={`mt-0.5 rounded-xl p-2 ${record.baptismType==="water"?"bg-sky-50 text-sky-600":"bg-amber-50 text-amber-600"}`}>
@@ -250,7 +251,7 @@ export default function BaptismsTable({
                     </div>
 
                     <div className="min-w-0">
-                      <Link preserveContext href={`/portal/baptisms/member/${record.memberId}?returnTo=/portal/baptisms`} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:text-[#365FA6] hover:underline">{record.memberName}<ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /></Link>
+                      <Link preserveContext href={memberRecordsHref(record.memberId, "baptisms")} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:text-[#365FA6] hover:underline">{record.memberName}<ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /></Link>
 
                       <p className="mt-1 text-xs text-slate-500">{formatBaptismDate(record.baptismDate)}</p>
                     </div>

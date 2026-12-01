@@ -3,7 +3,7 @@ import { FeedbackMessage } from "@/components/ui/feedback-message";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { RotateCcw } from "lucide-react";
+import { Archive, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TableActionButton } from "@/components/ui/table-action-button";
 import { ConfirmActionModal } from "@/components/ui/confirm-action-modal";
@@ -15,8 +15,8 @@ export function MemberArchiveControl({ memberId, memberName, archived, departed 
   const router = useRouter();
   return <div className="space-y-2">
     {compact ? (
-      <TableActionButton type="button" variant={archived ? "success" : "danger"} icon={archived ? <RotateCcw /> : undefined} onClick={() => { setError(""); setOpen(true); }}>
-        {archived ? "Restore Member" : "Archive Member"}
+      <TableActionButton type="button" variant={archived ? "success" : "danger"} icon={archived ? <RotateCcw /> : <Archive />} onClick={() => { setError(""); setOpen(true); }}>
+        {archived ? "Restore member" : "Archive member"}
       </TableActionButton>
     ) : (
       <Button variant={archived ? "outline" : "destructive"} onClick={() => { setError(""); setOpen(true); }}>
@@ -24,7 +24,9 @@ export function MemberArchiveControl({ memberId, memberName, archived, departed 
       </Button>
     )}
     <ConfirmActionModal open={open} title={archived ? "Restore member?" : "Archive member?"}
-      description={`${memberName ? `${memberName}: ` : ""}${archived ? departed ? "Restore this departed member and automatically record their return to the same branch dated now. Administrative member status is preserved; review it after restoring." : "Restore this member record. A previously recorded departure, if any, will automatically record a return dated now." : "Archive this member record. This does not count as leaving the church. Linked accounts and attendance, contribution, baptism, and follow-up history remain unchanged."}`}
+      description={archived
+        ? `${memberName ? `${memberName}: ` : ""}${departed ? "Restore this departed member and automatically record their return to the same branch dated now. Administrative member status is preserved; review it after restoring." : "Restore this member record. A previously recorded departure, if any, will automatically record a return dated now."}`
+        : `${memberName ? `${memberName}’s record` : "This member’s record"} will move to Archived Members. You can restore it later.`}
       destructive={!archived} confirmLabel={archived ? "Restore" : "Archive"} loading={pending} onClose={() => { if (!pending) setOpen(false); }}
       onConfirm={() => startTransition(async () => {
         try { await (archived ? restoreMember : archiveMember)(memberId); setOpen(false); router.refresh(); }

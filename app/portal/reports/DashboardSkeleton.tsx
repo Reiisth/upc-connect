@@ -85,8 +85,10 @@ export function DashboardSkeleton() {
           </div>
 
           <div className="min-w-0 space-y-4">
-            <div className="ui-tab-list flex flex-wrap">
-              {sections.map(label => <span key={label} className="ui-tab-trigger"><span className="rounded bg-slate-200 text-transparent motion-safe:animate-pulse">{label}</span></span>)}
+            <div className="max-w-full overflow-hidden">
+              <div className="ui-tab-list flex w-max max-w-none">
+                {sections.map(label => <span key={label} className="ui-tab-trigger"><span className="rounded bg-slate-200 text-transparent motion-safe:animate-pulse">{label}</span></span>)}
+              </div>
             </div>
             <Card className="min-w-0"><CardContent className="min-w-0 space-y-4 p-4 sm:p-6">
               <Skeleton className="h-7 w-32" />

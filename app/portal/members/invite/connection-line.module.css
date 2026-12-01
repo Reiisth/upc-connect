@@ -37,16 +37,17 @@
 }
 .fromAccount { top: 0; transform-origin: top; }
 .fromMembers { bottom: 0; transform-origin: bottom; }
-.connector[data-connecting="true"] .light { animation: fill-vertical 900ms ease-in-out forwards; }
-.connector[data-connecting="true"] .middle { animation: charge-link 1200ms ease-in-out forwards; }
+.connector[data-connecting="true"] .light { animation: fill-vertical 660ms ease-in-out 280ms forwards; }
+.connector[data-connecting="true"] .middle { animation: charge-link 260ms ease-out 940ms forwards; }
 @keyframes fill-vertical { to { transform: scaleY(1); } }
 @keyframes fill-horizontal { to { transform: scaleX(1); } }
 @keyframes charge-link {
-  0%, 70% { background: #eef3fb; border-color: #cbd5e1; color: #94a3b8; box-shadow: none; }
+  from { background: #eef3fb; border-color: #cbd5e1; color: #94a3b8; box-shadow: none; }
   100% { background: #8bbcff; border-color: #5d94e8; color: #203264; box-shadow: 0 0 12px 3px #5d94e855; }
 }
 @media (min-width: 1024px) {
-  .connector { height: auto; min-height: 14rem; }
+  /* Header center: the card's 20px padding, 1px border, and half its 28px heading. */
+  .connector { height: 70px; min-height: 0; }
   .track { inset: 50% 0 auto; width: auto; height: 3px; transform: translateY(-50%); }
   .light { top: calc(50% - 1.5px); height: 3px; width: 50%; transform: scaleX(0); }
   .fromAccount { left: 0; transform-origin: left; }
@@ -54,6 +55,12 @@
   .connector[data-connecting="true"] .light { animation-name: fill-horizontal; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .connection[data-connecting="true"] .card { animation: none; border-color: #8bbcff; }
   .connector[data-connecting="true"] .light { animation: none; transform: scale(1); }
   .connector[data-connecting="true"] .middle { animation: none; background: #8bbcff; border-color: #5d94e8; color: #203264; }
 }
+.connection[data-connecting="true"] .card { animation: charge-card 280ms ease-out forwards; }
+@keyframes charge-card {
+  to { border-color: #8bbcff; box-shadow: 0 0 0 1px #5d94e840, 0 0 16px 2px #5d94e829; }
+}
+

@@ -40,7 +40,7 @@ test('Baptism table has date-under-name, distinct icons, 10-row pages and a labe
  const desktop = [...document.querySelectorAll('[data-desktop-record]')].map(row=>row.outerHTML).join('');
  const mobile = [...document.querySelectorAll('[data-mobile-record]')];
  assert.equal(mobile.length, document.querySelectorAll('[data-desktop-record]').length);
- assert.match(html,/Page 1 of 2/);assert.match(html,/Showing 1-10 of 12 baptism records/);assert.equal((desktop.match(/href="\/portal\/baptisms\/member\//g)||[]).length,10);
+ assert.match(html,/Page 1 of 2/);assert.match(html,/Showing 1-10 of 12 baptism records/);assert.equal((desktop.match(/href="\/portal\/members\/[^?"]+\?tab=baptisms/g)||[]).length,10);
  assert.match(html,/lucide-droplets/);assert.match(html,/lucide-flame/);assert.doesNotMatch(html,/Historical member link|Do not show this note|>Baptism Date<\/th>/);
  assert.match(html,/Feb 21, 2026/);assert.match(html,/<h2 id="baptism-range-title"/);assert.match(html,/Recent 12 months/);assert.match(html,/All time/);assert.match(html,/Apply range/);
  const unknown=renderToStaticMarkup(React.createElement(Table,{records:[{...records[0],baptismDate:null}],branches:[],canUpdateWater:false,canUpdateHolyGhost:false}));assert.match(unknown,/Date unknown/);

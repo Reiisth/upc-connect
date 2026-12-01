@@ -4,7 +4,8 @@ import { MemberRecordsTabs } from "./MemberRecordsTabs";
 import { MemberRecordsPanelSkeleton } from "./MemberRecordsSkeleton";
 import { MemberRecordsRouteSkeleton } from "./MemberRecordsRouteSkeleton";
 import Link from "@/components/ui/intent-link";
-import { memberHistoryNavigation } from "@/lib/member-history-navigation";
+import { memberRecordsHref, memberRecordsNavigation } from "@/lib/member-history-navigation";
+import { getCurrentUserPermissions } from "@/lib/permissions-server";
 import { Suspense } from "react";
 import { MapPin, UserRound } from "lucide-react";
 import { BranchCard } from "@/components/ui/branch-card";
@@ -15,7 +16,7 @@ import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { hasPermission } from "@/lib/permissions";
-import { requireStaffMember } from "../data";
+import { findStaffMember, requireStaffMember } from "../data";
 import { MemberArchiveControl } from "../MemberArchiveControl";
 import { getAccessibleActiveBranches } from "../../services/access";
 import MemberChurchEditor from "../MemberChurchEditor";
@@ -51,8 +52,27 @@ async function Content({ params, searchParams }: Props) {
   cacheTag("portal:members");
   const { memberId } = await params;
   const query = (await searchParams) ?? {};
-  const navigation = memberHistoryNavigation(memberId, query.returnTo, "/portal/members", "Back to Members");
-  const { member, access, admin } = await requireStaffMember(memberId, "members.view");
+  const requestedTab = historyTabs.find(tab => tab.id === query.tab);
+  const navigation = memberRecordsNavigation(memberId, requestedTab?.id, query.returnTo);
+  let staffMember;
+  if (requestedTab) {
+    const permissions = await getCurrentUserPermissions();
+    if (hasPermission(permissions, requestedTab.permission)) {
+      staffMember = hasPermission(permissions, "members.view") ? await findStaffMember(memberId, "members.view") : null;
+      if (!staffMember) {
+        // Historical access is checked against the record's branch by its module.
+        return <PageContainer className="max-w-5xl">
+          <PageHeader inTopBar title="Member Records" backHref={navigation.backHref} backLabel={navigation.backLabel} />
+          <MemberRecordsTabs activeTab={requestedTab.id} tabs={[{ id: requestedTab.id, label: requestedTab.label, href: memberRecordsHref(memberId, requestedTab.id, { returnTo: navigation.backHref }) }]}>
+            <Suspense fallback={<MemberRecordsPanelSkeleton tab={requestedTab.id} />}>
+              <MemberHistoryPanel tab={requestedTab} memberId={memberId} query={{ ...query, returnTo: navigation.backHref }} />
+            </Suspense>
+          </MemberRecordsTabs>
+        </PageContainer>;
+      }
+    }
+  }
+  const { member, access, admin } = staffMember ?? await requireStaffMember(memberId, "members.view");
   const can = (permission: typeof access.permissions[number]) => hasPermission(access.permissions, permission);
   const visibleHistory = historyTabs.filter(tab => can(tab.permission));
   const historyTab = visibleHistory.find(tab => tab.id === query.tab);
@@ -60,7 +80,7 @@ async function Content({ params, searchParams }: Props) {
   const tabs = [{ id: "profile", label: "Profile" } as const, ...visibleHistory].map(({ id, label }) => {
     const params = new URLSearchParams();
     if (id !== "profile") params.set("tab", id);
-    if (query.returnTo && navigation.backHref === query.returnTo) params.set("returnTo", navigation.backHref);
+    params.set("returnTo", navigation.backHref);
     return { id, label, href: `/portal/members/${memberId}${params.size ? `?${params}` : ""}` };
   });
   const [{ data: branch }, { data: department }] = await Promise.all([
@@ -123,7 +143,7 @@ async function Content({ params, searchParams }: Props) {
 
     <MemberRecordsTabs tabs={tabs} activeTab={activeTab}>
     {historyTab ? <Suspense key={historyTab.id} fallback={<MemberRecordsPanelSkeleton tab={historyTab.id} />}>
-      <MemberHistoryPanel tab={historyTab} memberId={memberId} query={query} />
+      <MemberHistoryPanel tab={historyTab} memberId={memberId} query={{ ...query, returnTo: navigation.backHref }} />
     </Suspense> : <>
       <MemberChurchEditor memberId={memberId} member={member} branches={branches} departments={departmentOptions} canEdit={canEditChurch}>
           <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">

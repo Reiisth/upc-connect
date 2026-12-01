@@ -1,4 +1,5 @@
 "use client";
+import { memberRecordsHref } from "@/lib/member-history-navigation";
 import { useTableSort } from "@/components/ui/use-table-sort";
 import { TableSortMenu } from "@/components/ui/table-sort-menu";
 import { memberNameSortKey } from "@/lib/member-name";
@@ -108,20 +109,20 @@ export default function FollowUpsTable({ rows, today, canUpdate ,
             <TableHead>Outcome</TableHead>
             <TableHead>Followed Up By</TableHead>
             <TableHead>Next Follow-up</TableHead>
-            <TableHead>Actions</TableHead>
+            <TableHead data-actions-column aria-label="Row actions" />
           </TableRow></TableHeader>
           <TableBody>{!filtered.length ? (
             <TableRow><TableCell colSpan={7}><p role="status" className="py-3 text-center text-sm text-slate-500">No follow-ups match the current filters.</p></TableCell></TableRow>
           ) : pageRows.map((row) => {
             const due = getDueStatus(row.nextFollowUpDate, today);
-            return <TableRow key={row.id} mobile={{title:row.memberName,avatarName:row.memberName,subtitle:`${row.branchName} | ${formatAttendanceDate(row.followUpDate)}`,href:`/portal/follow-ups/member/${row.memberId}?returnTo=/portal/follow-ups`,linkLabel:"View History"}}>
+            return <TableRow key={row.id} mobile={{title:row.memberName,avatarName:row.memberName,subtitle:`${row.branchName} | ${formatAttendanceDate(row.followUpDate)}`,href:memberRecordsHref(row.memberId, "follow-ups"),linkLabel:"View History"}}>
               <TableCell data-sort-value={row.followUpDate} data-label="Follow-up date" className="whitespace-nowrap">{formatAttendanceDate(row.followUpDate)}</TableCell>
               <TableCell data-sort-value={memberNameSortKey(row.memberName, row.memberLastName)} data-label="Member" className="min-w-40"><p className="font-medium">{row.memberName}</p><p className="mt-1 text-xs text-slate-500">{row.branchName}</p></TableCell><TableCell data-label="Method">{METHOD_LABELS[row.method]}</TableCell>
               <TableCell data-label="Outcome"><FollowUpOutcomeBadge outcome={row.outcome} /></TableCell>
               <TableCell data-label="Followed up by">{row.performerName || "Not specified / account removed"}</TableCell>
               <TableCell data-sort-value={row.nextFollowUpDate ?? ""} data-label="Next follow-up" className="whitespace-nowrap">{formatAttendanceDate(row.nextFollowUpDate)}{due && <p className="mt-1 text-xs text-slate-500">{due === "today" ? "Due Today" : due === "overdue" ? "Overdue" : "Upcoming"}</p>}</TableCell>
               <TableCell data-label="Actions"><div className="flex flex-wrap gap-3">
-                <TableActionButton preserveContext href={`/portal/follow-ups/member/${row.memberId}?returnTo=/portal/follow-ups`} icon={<History />}>History</TableActionButton>
+                <TableActionButton preserveContext href={memberRecordsHref(row.memberId, "follow-ups")} icon={<History />}>History</TableActionButton>
                 {canUpdate && row.branchIsActive && <TableActionButton preserveContext href={`/portal/follow-ups/${row.id}/edit`} icon={<Pencil />}>Edit</TableActionButton>}
               </div></TableCell>
             </TableRow>;

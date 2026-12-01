@@ -7,7 +7,7 @@ import { MEMBER_PAGE_SIZE } from "./list-filters";
 
 const rows = Array.from({ length: MEMBER_PAGE_SIZE }, (_, index) => index);
 const labelWidths = ["w-24", "w-24", "w-20", "w-20"];
-const headings = ["w-14", "w-28", "w-28", "w-16"];
+const headings = ["w-14", "w-28", "w-28"];
 
 function Placeholder({ className }: { className: string }) {
   return <span className={cn("inline-block max-w-full rounded-lg bg-slate-200 align-middle motion-safe:animate-pulse", className)} />;
@@ -61,9 +61,9 @@ export function MembersSkeleton() {
             </div>
             <div className="portal-table-shell hidden max-h-[min(70vh,44rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white sm:block">
               <table className="portal-table w-full min-w-[850px] table-fixed text-sm">
-                <colgroup><col className="w-[32%]" /><col className="w-[18%]" /><col className="w-[18%]" /><col className="w-[32%]" /></colgroup>
+                <colgroup><col className="w-[44%]" /><col className="w-[28%]" /><col /><col className="w-12" /></colgroup>
                 <thead className="bg-slate-50">
-                  <tr>{headings.map((width, index) => <th key={index} className="px-4 py-2 text-left text-xs"><Placeholder className={cn("h-3", width)} /></th>)}</tr>
+                  <tr>{headings.map((width, index) => <th key={index} className="px-4 py-2 text-left text-xs"><Placeholder className={cn("h-3", width)} /></th>)}<th /></tr>
                 </thead>
                 <tbody>
                   {rows.map(index => <tr key={index}>
@@ -78,7 +78,7 @@ export function MembersSkeleton() {
                     </td>
                     <td className="px-4 py-3"><Placeholder className="h-6 w-24 rounded-full" /></td>
                     <td className="px-4 py-3"><Placeholder className="h-6 w-24 rounded-full" /></td>
-                    <td className="px-4 py-3"><div className="flex gap-4"><Placeholder className="h-4 w-24" /><Placeholder className="h-4 w-24" /></div></td>
+                    <td className="px-2 py-2 text-right"><Placeholder className="size-8 rounded-full" /></td>
                   </tr>)}
                 </tbody>
               </table>

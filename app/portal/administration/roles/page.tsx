@@ -1,7 +1,7 @@
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Plus, ShieldCheck } from "lucide-react";
+import { Eye, Pencil, Plus, ShieldCheck } from "lucide-react";
 
 import { hasAnyPermission, hasPermission } from "@/lib/permissions";
 
@@ -80,7 +80,7 @@ async function RolesContent() {
               <TableHead>Status</TableHead>
               <TableHead>Permissions</TableHead>
               <TableHead>Assigned Users</TableHead>
-              <TableHead>Actions</TableHead>
+              <TableHead data-actions-column aria-label="Row actions" />
             </TableRow>
           </TableHeader>
 
@@ -126,14 +126,14 @@ async function RolesContent() {
                 <TableCell>{role.assigned_permission_count}</TableCell>
                 <TableCell>{role.assigned_user_count}</TableCell>
 
-                <TableCell>
+                <TableCell data-label="Actions">
                   <div className="flex flex-wrap items-center gap-3">
                     {canEdit ? (
-                      <TableActionButton href={`/portal/administration/roles/${role.id}`}>
+                      <TableActionButton href={`/portal/administration/roles/${role.id}`} icon={<Pencil />}>
                         Edit
                       </TableActionButton>
                     ) : (
-                      <TableActionButton href={`/portal/administration/roles/${role.id}`}>
+                      <TableActionButton href={`/portal/administration/roles/${role.id}`} icon={<Eye />}>
                         View
                       </TableActionButton>
                     )}

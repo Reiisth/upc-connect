@@ -36,10 +36,10 @@ test('pending confirmations cannot dismiss by Escape, backdrop or Cancel, and st
  assert.match(html,/<dialog/);assert.match(html,/aria-labelledby=/);assert.match(html,/aria-describedby=/);assert.match(html,/data-dialog-initial-focus/);
  assert.match(html,/role="alertdialog"/);
  assert.match(html,/<button[^>]*data-dialog-initial-focus="true"[^>]*disabled=""[^>]*>Cancel<\/button>/);
- const h=clientHooks('components/ui/dialog.tsx',{},'Dialog');
- let tree=h.render({open:true,dismissible:false,labelledBy:'title',onClose:()=>closes++,children:'Content'});
+ const {Dialog}=loadTypeScript('components/ui/dialog.tsx',{react:{...React,useContext:()=>null,useRef:()=>({current:null}),useEffect(){}}});
+ let tree=Dialog({open:true,dismissible:false,labelledBy:'title',onClose:()=>closes++,children:'Content'});
  tree.props.onCancel({preventDefault(){}});tree.props.onClick({target:tree,currentTarget:tree});assert.equal(closes,0);
- tree=h.render({open:true,dismissible:true,labelledBy:'title',onClose:()=>closes++,children:'Content'});tree.props.onCancel({preventDefault(){}});assert.equal(closes,1);
+ tree=Dialog({open:true,dismissible:true,labelledBy:'title',onClose:()=>closes++,children:'Content'});tree.props.onCancel({preventDefault(){}});assert.equal(closes,1);
  const panel={getBoundingClientRect:()=>({left:100,right:300,top:100,bottom:300})};
  tree.props.onClick({target:panel,currentTarget:panel,clientX:150,clientY:150});assert.equal(closes,1);
  tree.props.onClick({target:panel,currentTarget:panel,clientX:20,clientY:20});assert.equal(closes,2);
@@ -56,7 +56,7 @@ test('dialog opens modally, focuses its safe control, locks scrolling and restor
  const events=[];let effect;const reference={current:null};
  class Element {constructor(){this.isConnected=true;}focus(){events.push('restore-trigger');}}
  const trigger=new Element();const document={activeElement:trigger,body:{style:{overflow:'scroll'}}};
- const {Dialog}=loadTypeScript('components/ui/dialog.tsx',{react:{...React,useRef:()=>reference,useEffect:callback=>{effect=callback;}}},{document,HTMLElement:Element});
+ const {Dialog}=loadTypeScript('components/ui/dialog.tsx',{react:{...React,useContext:()=>null,useRef:()=>reference,useEffect:callback=>{effect=callback;}}},{document,HTMLElement:Element});
  Dialog({open:true,labelledBy:'title',onClose(){},children:'Content'});
  reference.current={showModal:()=>events.push('showModal'),close:()=>events.push('close'),querySelector:()=>({focus:()=>events.push('focus-safe-control')})};
  const cleanup=effect();assert.equal(document.body.style.overflow,'hidden');assert.deepEqual(events,['showModal','focus-safe-control']);

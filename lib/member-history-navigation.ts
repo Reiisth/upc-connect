@@ -1,3 +1,35 @@
+const historySources = {
+  attendance: ["/portal/attendance", "Back to Attendance"],
+  baptisms: ["/portal/baptisms", "Back to Baptisms"],
+  contributions: ["/portal/contributions", "Back to Contributions"],
+  "follow-ups": ["/portal/follow-ups", "Back to Follow-ups"],
+  migrations: ["/portal/members/migrations", "Back to Migration Records"],
+} as const;
+
+export type MemberHistoryTab = keyof typeof historySources;
+
+export function memberRecordsNavigation(memberId: string, tab: MemberHistoryTab | undefined, returnTo: unknown) {
+  const [fallback, label] = tab ? historySources[tab] : ["/portal/members", "Back to Members"];
+  const sourcePath = typeof returnTo === "string" ? returnTo.split("?")[0] : "";
+  const source = sourcePath === `/portal/members/${memberId}` || sourcePath === `/portal/follow-ups/member/${memberId}`
+    ? undefined : returnTo;
+  return memberHistoryNavigation(memberId, source, fallback, label);
+}
+
+export function memberRecordsHref(
+  memberId: string,
+  tab: MemberHistoryTab,
+  query: { returnTo?: unknown; page?: unknown; sort?: unknown; saved?: unknown } = {},
+) {
+  const { backHref } = memberRecordsNavigation(memberId, tab, query.returnTo);
+  const params = new URLSearchParams({ tab, returnTo: backHref });
+  for (const key of ["page", "sort", "saved"] as const) {
+    const value = query[key];
+    if (typeof value === "string") params.set(key, value);
+  }
+  return `/portal/members/${encodeURIComponent(memberId)}?${params}`;
+}
+
 /** Only known portal entry points can become a history page's return link. */
 export function memberHistoryNavigation(memberId: string, returnTo: unknown, fallbackHref: string, fallbackLabel: string) {
   const destinations: Record<string, string> = {
@@ -19,7 +51,7 @@ export function memberHistoryNavigation(memberId: string, returnTo: unknown, fal
   const backHref = valid ? returnTo as string : fallbackHref;
   return {
     backHref,
-    backLabel: valid ? destinations[path] ?? "Back to Service Attendance" : fallbackLabel,
+    backLabel: valid ? (path === `/portal/members/${memberId}` && new URLSearchParams((backHref.split("?")[1] ?? "")).has("tab") ? "Back to Member Records" : destinations[path] ?? "Back to Service Attendance") : fallbackLabel,
     pageHref: (page: number) => `?${new URLSearchParams({ page: String(page), ...(valid ? { returnTo: backHref } : {}) })}`,
   };
 }

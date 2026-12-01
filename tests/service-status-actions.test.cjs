@@ -13,7 +13,7 @@ for (const status of ['ongoing', 'scheduled']) {
       'next/navigation': { useRouter: () => ({ refresh: () => calls.push(['refresh']) }) },
     });
     const render = () => h.render({ id: 'service', status });
-    const actionLabel = status === 'ongoing' ? 'Complete Service' : 'Cancel Service';
+    const actionLabel = status === 'ongoing' ? 'Complete service' : 'Cancel service';
     const modal = tree => findElement(tree, e => typeof e.props.onConfirm === 'function');
     let tree = render();
     findElement(tree, e => e.props.children === actionLabel).props.onClick();

@@ -13,6 +13,29 @@ const {TableFilters}=loadTypeScript('components/ui/table-filters.tsx',{},globals
 const {compareTableValues}=loadTypeScript('lib/table-values.ts');
 const h=React.createElement;
 async function mount(element){const host=document.createElement('div');document.body.append(host);const root=createRoot(host);await act(async()=>root.render(element));return{host,async close(){await act(async()=>root.unmount());host.remove();}};}
+
+test('row actions stay collapsed for editable rows and expose no trigger for view-only rows',async()=>{
+ let pressed=0;
+ const ui=await mount(h(Table,null,
+  h(TableHeader,null,h(TableRow,null,h(TableHead,null,'Name'),h(TableHead,{'data-actions-column':true,'aria-label':'Row actions'}))),
+  h(TableBody,null,
+   h(TableRow,null,h(TableCell,null,'Editable'),h(TableCell,{'data-label':'Actions'},h('div',null,
+    h('button',{type:'button',onClick:()=>pressed++},'Edit'),h('button',{type:'button'},'Archive')))),
+   h(TableRow,null,h(TableCell,null,'Read only'),h(TableCell,{'data-label':'Actions'},h('span',null,'View only'))))));
+ try{
+  const triggers=ui.host.querySelectorAll('button[aria-haspopup=menu]');
+  assert.equal(triggers.length,1);assert.equal(ui.host.querySelector('thead th:last-child').textContent,'');
+  assert.equal(ui.host.querySelector('[role=menu]').hidden,true);
+  triggers[0].getBoundingClientRect=()=>({left:160,right:192,top:40,bottom:72,width:32,height:32});
+  await act(async()=>triggers[0].click());
+  const menu=document.body.querySelector('[role=menu]');
+  assert.equal(menu.parentElement,document.body);
+  assert.equal(menu.hidden,false);assert.equal(menu.querySelectorAll('[role=menuitem]').length,2);
+  await act(async()=>menu.querySelector('button').click());
+  assert.equal(pressed,1);assert.equal(menu.hidden,true);assert.equal(document.activeElement,triggers[0]);
+ }finally{await ui.close();}
+});
+
 function fixture(props={}){return h(Table,{stickyColumn:1,...props},h(TableHeader,null,h(TableRow,null,...['Amount','Member','Actions'].map(label=>h(TableHead,{key:label},label)))),h(TableBody,null,...[['9007199254740999.99','Zulu'],['9007199254740999.98','Alpha'],['-0.50','Middle']].map(([amount,name])=>h(TableRow,{key:name},h(TableCell,null,amount),h(TableCell,null,h('a',{href:`#${name}`},name)),h(TableCell,null,h('button',null,'Edit'))))));}
 test('column sorting precedes pagination and persists without losing filters',async()=>{
  const ui=await mount(fixture({stateKey:'columnSort',pagination:{page:1,pageSize:2}}));

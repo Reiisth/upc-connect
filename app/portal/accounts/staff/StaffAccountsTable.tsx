@@ -273,7 +273,7 @@ export default function StaffAccountsTable({
               <TableHead>Status</TableHead>
               <TableHead>Last Sign-in</TableHead>
               <TableHead>Created</TableHead>
-              <TableHead>Actions</TableHead>
+              <TableHead data-actions-column aria-label="Row actions" />
             </TableRow>
           </TableHeader>
 
@@ -343,7 +343,7 @@ export default function StaffAccountsTable({
                   {formatDate(account.createdAt)}
                 </TableCell>
 
-                <TableCell>
+                <TableCell data-label="Actions">
                   {account.status === "archived" && canRestore && account.canChangeAccount ? (
                     <TableActionButton
                       type="button"

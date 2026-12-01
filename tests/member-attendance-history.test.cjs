@@ -24,7 +24,7 @@ function harness({ permitted = true, home = 'outside', history = true } = {}) {
     async maybeSingle() { const result = this.result(); return { ...result, data: result.data[0] ?? null }; }
     then(resolve, reject) { return Promise.resolve(this.result()).then(resolve, reject); }
   }
-  const Page = loadTypeScript('app/portal/attendance/member/[memberId]/page.tsx', {
+  const Page = loadTypeScript('app/portal/attendance/member/[memberId]/MemberHistory.tsx', {
     'next/link': { __esModule: true, default: props => React.createElement('a', props) },
     'next/navigation': { notFound: () => { throw Error('not-found'); } },
     '@/lib/supabase/admin': { createAdminClient: () => ({ from: table => new Query(table) }) },

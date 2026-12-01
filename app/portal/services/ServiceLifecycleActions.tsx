@@ -21,8 +21,8 @@ export default function ServiceLifecycleActions({id,status,toolbar=false}:{id:st
       {status==="ongoing"&&<Button type="button" variant="outline" loading={pending&&target===null} disabled={pending} onClick={reviewCompletion}><CheckCircle2 aria-hidden="true" />{pending&&target===null?"Reviewing attendance...":"Complete Service"}</Button>}
       <Button type="button" variant="destructive" disabled={pending} onClick={reviewCancellation}><XCircle aria-hidden="true" />Cancel Service</Button>
     </> : <>
-      {status==="ongoing"&&<TableActionButton type="button" icon={<CheckCircle2 />} disabled={pending} onClick={reviewCompletion}>{pending&&target===null?"Reviewing attendance...":"Complete Service"}</TableActionButton>}
-      <TableActionButton type="button" variant="danger" icon={<XCircle />} disabled={pending} onClick={reviewCancellation}>Cancel Service</TableActionButton>
+      {status==="ongoing"&&<TableActionButton type="button" data-keep-menu-open icon={<CheckCircle2 />} disabled={pending} onClick={reviewCompletion}>{pending&&target===null?"Reviewing attendance...":"Complete service"}</TableActionButton>}
+      <TableActionButton type="button" variant="danger" icon={<XCircle />} disabled={pending} onClick={reviewCancellation}>Cancel service</TableActionButton>
     </>}
   </div>
   {error&&<FeedbackMessage>{error}</FeedbackMessage>}

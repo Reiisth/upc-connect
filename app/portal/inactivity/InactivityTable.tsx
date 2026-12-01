@@ -1,4 +1,5 @@
 "use client";
+import { memberRecordsHref } from "@/lib/member-history-navigation";
 import { ListMetricCard } from "@/components/ui/list-metric-card";
 import type { TableSort } from "@/lib/table-values";
 import { useTableSort } from "@/components/ui/use-table-sort";
@@ -89,7 +90,7 @@ export default function InactivityTable({ rows, canCreateFollowUps = false, canV
                 <TableHead>Absent Weeks</TableHead>
                 <TableHead>Last Attendance</TableHead>
                 <TableHead>Recent Rate</TableHead>
-                {(canCreateFollowUps || canViewFollowUps || canUpdateMemberStatus) && <TableHead>Actions</TableHead>}
+                {(canCreateFollowUps || canViewFollowUps || canUpdateMemberStatus) && <TableHead data-actions-column aria-label="Row actions" />}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -121,9 +122,9 @@ export default function InactivityTable({ rows, canCreateFollowUps = false, canV
                     {(canCreateFollowUps || canViewFollowUps || canUpdateMemberStatus) && <TableCell data-label="Actions">
                       <div className="flex min-w-44 max-w-sm flex-wrap items-center gap-x-3 gap-y-0 sm:[&_a]:min-h-8">
                         {canCreateFollowUps && derivedStatus === "needs_follow_up" && <TableActionButton preserveContext href={`/portal/follow-ups/new?memberId=${row.memberId}&branchId=${row.branchId}`}
-                          icon={<ClipboardPen />} className="text-[#203264]">Record Follow-up</TableActionButton>}
-                        {canViewFollowUps && <TableActionButton preserveContext href={`/portal/follow-ups/member/${row.memberId}?returnTo=/portal/inactivity`} icon={<History />}>View Follow-ups</TableActionButton>}
-                        {canUpdateMemberStatus && <TableActionButton preserveContext href={`/portal/members/${row.memberId}/edit`} icon={<UserRoundCog />}>Review Member Status</TableActionButton>}
+                          icon={<ClipboardPen />} className="text-[#203264]">Record follow-up</TableActionButton>}
+                        {canViewFollowUps && <TableActionButton preserveContext href={memberRecordsHref(row.memberId, "follow-ups", { returnTo: "/portal/inactivity" })} icon={<History />}>View follow-ups</TableActionButton>}
+                        {canUpdateMemberStatus && <TableActionButton preserveContext href={`/portal/members/${row.memberId}/edit`} icon={<UserRoundCog />}>Review member status</TableActionButton>}
                       </div>
                     </TableCell>}
                   </TableRow>

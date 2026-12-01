@@ -418,7 +418,7 @@ export default function FieldManagementTable({
               <TableHead className="px-4 py-4">Placeholder</TableHead>
               <TableHead className="px-4 py-4">Required</TableHead>
               <TableHead className="px-4 py-4">Visible</TableHead>
-              <TableHead className="px-4 py-4">Actions</TableHead>
+              <TableHead data-actions-column aria-label="Row actions" />
             </TableRow>
           </TableHeader>
 
@@ -606,12 +606,12 @@ export default function FieldManagementTable({
                       />
                     </TableCell>
 
-                    <TableCell className="px-4 py-4">
+                    <TableCell data-label="Actions">
                       {!field.is_builtin ? (
                         <Button
                           type="button"
                           onClick={() => setFieldToDelete(field)}
-                          variant="ghost" className="text-red-600 hover:bg-red-50"
+                          variant="ghost" data-destructive className="text-red-600 hover:bg-red-50"
                         >
                           <Trash2 className="h-4 w-4" />
                           Delete

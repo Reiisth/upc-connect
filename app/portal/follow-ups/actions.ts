@@ -1,5 +1,6 @@
 "use server";
 import { safeListReturnHref } from "@/lib/list-context-navigation";
+import { memberRecordsHref } from "@/lib/member-history-navigation";
 
 import { revalidatePortalPath as revalidatePath } from "@/lib/portal-invalidation";
 import { redirect } from "next/navigation";
@@ -58,7 +59,7 @@ function finish(access: FollowUpAccess, memberId: string, recordId: string, edit
   revalidatePath("/portal/inactivity");
   revalidatePath("/portal/reports");
   const memberRecords = `/portal/members/${memberId}`;
-  if (hasPermission(access.permissions, "members.view") && hasPermission(access.permissions, "follow_ups.view")) {
+  if (hasPermission(access.permissions, "follow_ups.view")) {
     const target = new URL(safeListReturnHref(memberRecords, returnTo), "http://portal.invalid");
     if (target.searchParams.get("tab") === "follow-ups") {
       target.searchParams.set("saved", "1");
@@ -75,7 +76,7 @@ function finish(access: FollowUpAccess, memberId: string, recordId: string, edit
     target.searchParams.set("saved", "1");
     redirect(target.pathname + target.search);
   }
-  if (hasPermission(access.permissions, "follow_ups.view")) redirect(`/portal/follow-ups/member/${memberId}?saved=1`);
+  if (hasPermission(access.permissions, "follow_ups.view")) redirect(memberRecordsHref(memberId, "follow-ups", { saved: "1" }));
   redirect(edit ? `/portal/follow-ups/${recordId}/edit?saved=1` : "/portal/follow-ups/new?saved=1");
 }
 

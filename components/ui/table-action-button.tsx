@@ -67,6 +67,7 @@ export function TableActionButton(
     return (
       <Link
         href={href}
+        data-destructive={variant === "danger" || undefined}
         preserveContext={preserveContext}
         className={cn(
           baseClasses,
@@ -90,6 +91,7 @@ export function TableActionButton(
 
   return (
     <button
+      data-destructive={variant === "danger" || undefined}
       className={cn(
         baseClasses,
         variantClasses[variant],

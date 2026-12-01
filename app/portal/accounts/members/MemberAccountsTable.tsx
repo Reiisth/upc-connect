@@ -218,7 +218,7 @@ export default function MemberAccountsTable({
               <TableHead>Email</TableHead>
               <TableHead>Linked Members</TableHead>
               <TableHead>Count</TableHead>
-              <TableHead>Actions</TableHead>
+              <TableHead data-actions-column aria-label="Row actions" />
             </TableRow>
           </TableHeader>
 
@@ -294,7 +294,7 @@ export default function MemberAccountsTable({
                         )}&returnTo=/portal/accounts/members`}
                         icon={<UserPlus />}
                       >
-                        Link Members
+                        Link members
                       </TableActionButton>
                     )}
                   </div>

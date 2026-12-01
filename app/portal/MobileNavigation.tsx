@@ -1,50 +1,104 @@
-"use client";
+﻿"use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { MoreHorizontal, X } from "lucide-react";
-import { Dialog } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { Menu, Search, X } from "lucide-react";
 
-export default function MobileNavigation({ primary, moreRoutes, children }: {
-  primary: ReactNode; moreRoutes: string[]; children: ReactNode;
-}) {
+type NavigationGroup = { label: string; items: { href: string; label: string; link: ReactNode }[] };
+
+export default function MobileNavigation({ groups }: { groups: NavigationGroup[] }) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const pathname = usePathname();
   const id = useId();
-  const active = moreRoutes.some(href => pathname === href || pathname.startsWith(`${href.startsWith("/portal/accounts/") ? "/portal/accounts" : href}/`));
-  useEffect(() => { setOpen(false); }, [pathname]);
+  const root = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const menu = useRef<HTMLButtonElement>(null);
+  const term = query.trim().toLowerCase();
+  const results = groups.map(group => ({
+    ...group,
+    items: group.items.filter(item => !term || item.label.toLowerCase().includes(term)),
+  })).filter(group => group.items.length > 0);
+
+  function close() { setOpen(false); setQuery(""); }
+
+  useEffect(() => { setOpen(false); setQuery(""); }, [pathname]);
+
   useEffect(() => {
     if (!open) return;
     const desktop = window.matchMedia("(min-width: 768px)");
-    const closeOnDesktop = () => { if (desktop.matches) setOpen(false); };
+    const closeOnDesktop = () => { if (desktop.matches) close(); };
+    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) close(); };
+    const viewport = window.visualViewport;
+    const dock = root.current;
+    const syncViewport = () => {
+      if (!viewport || !dock) return;
+      dock.style.setProperty("--portal-keyboard-inset", `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
+      dock.style.setProperty("--portal-mobile-viewport", `${viewport.height}px`);
+    };
+    document.addEventListener("pointerdown", outside, true);
     desktop.addEventListener("change", closeOnDesktop);
+    viewport?.addEventListener("resize", syncViewport);
+    viewport?.addEventListener("scroll", syncViewport);
     closeOnDesktop();
-    return () => desktop.removeEventListener("change", closeOnDesktop);
+    syncViewport();
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      desktop.removeEventListener("change", closeOnDesktop);
+      viewport?.removeEventListener("resize", syncViewport);
+      viewport?.removeEventListener("scroll", syncViewport);
+      dock?.style.removeProperty("--portal-keyboard-inset");
+      dock?.style.removeProperty("--portal-mobile-viewport");
+    };
   }, [open]);
 
-  return <>
-    <nav aria-label="Primary navigation" className="portal-mobile-nav fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/95 shadow-[0_-4px_24px_rgba(32,50,100,0.06)] backdrop-blur-md md:hidden">
-      <div className="flex items-stretch gap-1 px-2 pt-2">
-        {primary}
-        {moreRoutes.length > 0 && <button type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined}
-          aria-label={active ? "More navigation, current section" : "More navigation"} onClick={() => setOpen(true)}
-          className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#365FA6] ${active ? "bg-[#EEF3FB] text-[#203264]" : "text-slate-600 hover:bg-slate-50"}`}>
-          <MoreHorizontal className="h-5 w-5" aria-hidden="true" /><span>More</span>
-        </button>}
+  return <div ref={root} className="portal-mobile-nav fixed inset-x-0 z-50 mx-auto md:hidden"
+    onKeyDown={event => {
+      if (open && event.key === "Escape") {
+        event.preventDefault();
+        if (panel.current?.contains(event.target as Node)) menu.current?.focus();
+        close();
+      }
+    }}>
+    <div className="flex items-center gap-1 rounded-full border border-slate-200 bg-white/95 p-1 shadow-lg shadow-[#203264]/15 backdrop-blur-md">
+      <div className="relative min-w-0 flex-1">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#365FA6]" aria-hidden="true" />
+        <input type="search" aria-label="Search portal pages" aria-controls={id} placeholder="Search pages…" value={query}
+          className="h-11 w-full min-w-0 rounded-full bg-[#F4F8FD] pl-9 pr-3 text-base text-[#203264] outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-[#5D94E8]/50"
+          onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
+          onChange={event => { setQuery(event.target.value); setOpen(true); }}
+          onKeyDown={event => {
+            if (event.key !== "ArrowDown" && event.key !== "Enter") return;
+            const first = panel.current?.querySelector<HTMLAnchorElement>("a[href]");
+            if (!first || !open) return;
+            event.preventDefault();
+            if (event.key === "Enter") first.click(); else first.focus();
+          }} />
       </div>
+      <button ref={menu} type="button" aria-label={open ? "Close navigation menu" : "Open navigation menu"} aria-controls={id} aria-expanded={open}
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[#EEF3FB] text-[#203264] hover:bg-[#DCEAFE] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6]"
+        onClick={() => open ? close() : setOpen(true)}>
+        {open ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}
+      </button>
+    </div>
+    <nav ref={panel} id={id} hidden={!open} aria-label="Portal pages"
+      className="ui-popup-surface portal-mobile-nav-results absolute inset-x-0 bottom-full mb-2 space-y-3 overflow-y-auto overscroll-contain p-2.5"
+      onKeyDown={event => {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>("a[href]"));
+        const current = links.indexOf(event.target as HTMLAnchorElement);
+        if (current < 0) return;
+        event.preventDefault();
+        links[(current + (event.key === "ArrowDown" ? 1 : links.length - 1)) % links.length]?.focus();
+      }}
+      onClick={event => { if ((event.target as Element).closest("a[href]")) { menu.current?.focus(); close(); } }}>
+      <p role="status" className={results.length ? "sr-only" : "px-3 py-4 text-sm text-slate-600"}>
+        {results.length ? `${results.reduce((count, group) => count + group.items.length, 0)} pages` : "No matching pages."}
+      </p>
+      {results.map(group => <section key={group.label} aria-label={group.label}>
+        <h2 className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{group.label}</h2>
+        <div className="space-y-0.5">{group.items.map(item => <div key={item.href}>{item.link}</div>)}</div>
+      </section>)}
     </nav>
-    <Dialog open={open} onClose={() => setOpen(false)} labelledBy={`${id}-title`}
-      className="portal-navigation-sheet inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none rounded-b-none rounded-t-3xl p-4 sm:mx-auto sm:max-w-lg">
-      <div id={id} className="space-y-4">
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-3">
-          <div><p className="text-xs font-semibold uppercase tracking-wider text-[#365FA6]">UPC Connect</p><h2 id={`${id}-title`} className="font-radio-canada text-xl font-semibold text-[#203264]">All workspaces</h2></div>
-          <Button variant="ghost" type="button" data-dialog-initial-focus onClick={() => setOpen(false)}><X aria-hidden="true" />Close</Button>
-        </div>
-        <nav aria-label="More navigation" onClick={event => {
-          if (event.target instanceof Element && event.target.closest("a")) setOpen(false);
-        }}>{children}</nav>
-      </div>
-    </Dialog>
-  </>;
+  </div>;
 }

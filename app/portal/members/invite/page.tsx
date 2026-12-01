@@ -65,8 +65,35 @@ export default async function InviteMembersPage({
     .filter(target => target.canViewMembers || target.canViewStaff)
     .map(target => target.userId);
   const accounts = await getAuthUsersByIds(admin, visibleIds);
-  const existingEmails = [...accounts.values()].flatMap(user => user.email ? [user.email] : [])
-    .sort((a, b) => a.localeCompare(b));
+  const emailAccounts = [...accounts.values()].flatMap(user => user.email ? [{ email: user.email, id: user.id }] : []);
+  const existingEmails = emailAccounts.map(account => account.email).sort((a, b) => a.localeCompare(b));
+
+  async function loadConnectedMembers(value: string): Promise<string[] | null> {
+    "use server";
+
+    if (typeof value !== "string" || value.length > 254) return null;
+    const lookupAccess = await requireMembersPermission("members.link_account");
+    const normalized = value.trim().toLowerCase();
+    const account = emailAccounts.find(item => item.email.toLowerCase() === normalized);
+    if (!account) return null;
+    const lookupAdmin = createAdminClient();
+    const scopes = await getAccountTargetScopes(lookupAccess, lookupAdmin, account.id);
+    const scope = scopes.get(account.id);
+    if ((!scope?.canViewMembers && !scope?.canViewStaff) || (!lookupAccess.isSystemAdmin && !lookupAccess.branchIds.length)) return null;
+    const { data, error } = await lookupAdmin.auth.admin.getUserById(account.id);
+    if (error || data.user?.email?.toLowerCase() !== normalized) return null;
+    const links = await readAllPages((from, to) => {
+      let query = lookupAdmin.from("account_members")
+        .select("member_id, members!inner(first_name, middle_name, last_name, church_branch_id)")
+        .eq("user_id", account.id).eq("relationship", "member");
+      if (!lookupAccess.isSystemAdmin) query = query.in("members.church_branch_id", lookupAccess.branchIds);
+      return query.order("member_id").range(from, to);
+    });
+    return links.flatMap(link => {
+      const member = Array.isArray(link.members) ? link.members[0] : link.members;
+      return member ? [[member.first_name, member.middle_name, member.last_name].filter(Boolean).join(" ")] : [];
+    }).sort((a, b) => a.localeCompare(b));
+  }
 
   async function action(formData: FormData): Promise<MemberConnectionResult> {
     "use server";
@@ -90,12 +117,12 @@ export default async function InviteMembersPage({
     <PageContainer className="max-w-5xl">
       <PageHeader {...navigation}
         inTopBar
-        title="Connect Members to Account"
-        description="Connect member profiles to an existing account, or invite a new account by email." />
+        title="Connect Members to Account" />
         <InviteMembersForm
           key={`${memberId ?? ""}:${email ?? ""}`}
           members={members}
           existingEmails={existingEmails}
+          loadConnectedMembers={loadConnectedMembers}
           defaultEmail={email ?? ""}
           defaultMemberId={memberId}
           action={action}

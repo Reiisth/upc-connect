@@ -83,7 +83,7 @@ test('history uses the existing derived inactivity loader; a resolved outcome do
   h.tables.member_follow_ups[0].outcome = 'resolved';
   h.tables.member_follow_ups[0].notes = '<script>unsafe</script>\nPastoral notes';
   let calculations = 0;
-  const Page = h.load('app/portal/follow-ups/member/[memberId]/page.tsx', {
+  const Page = h.load('app/portal/follow-ups/member/[memberId]/MemberHistory.tsx', {
     ...withLinks,
     '@/lib/inactivity/server': { getBranchMemberInactivity: async (branchId) => {
       assert.equal(branchId, ids.a); calculations++;
@@ -100,7 +100,7 @@ test('history uses the existing derived inactivity loader; a resolved outcome do
 
 test('transferred-member history remains accessible without revealing the inaccessible current branch context', async () => {
   const h = followUpsHarness({ transferred: true });
-  const Page = h.load('app/portal/follow-ups/member/[memberId]/page.tsx', {
+  const Page = h.load('app/portal/follow-ups/member/[memberId]/MemberHistory.tsx', {
     ...withLinks, '@/lib/inactivity/server': { getBranchMemberInactivity: () => { throw new Error('Must not read outside scope'); } },
   }).default;
   const html = await contentHtml(Page, { params: Promise.resolve({ memberId: ids.member }), searchParams: Promise.resolve({}) });
@@ -121,11 +121,11 @@ test('inactivity table offers follow-up actions only when the attendance flag ne
  const desktop = [...document.querySelectorAll('[data-desktop-record]')].map(row=>row.outerHTML).join('');
  const mobile = [...document.querySelectorAll('[data-mobile-record]')];
  assert.equal(mobile.length, document.querySelectorAll('[data-desktop-record]').length);
-  assert.equal((desktop.match(/Record Follow-up/g) || []).length, 1);
+  assert.equal((desktop.match(/Record follow-up/g) || []).length, 1);
   assert.ok(html.includes(`/portal/follow-ups/new?memberId=${rows[0].memberId}&amp;branchId=${ids.a}`));
   const readOnly = renderToStaticMarkup(React.createElement(Table, { rows, canViewFollowUps: true }));
-  assert.ok(!readOnly.includes('Record Follow-up'));
-  assert.ok(readOnly.includes('View Follow-ups'));
+  assert.ok(!readOnly.includes('Record follow-up'));
+  assert.ok(readOnly.includes('View follow-ups'));
 });
 
 test('navigation and default routing use follow_ups.view rather than role names', async () => {

@@ -105,7 +105,7 @@ const Select = React.forwardRef<HTMLSelectElement, React.ComponentProps<"select"
           {sections.map((section,index) => <SelectPrimitive.Group key={index}>
             {section.group && <SelectPrimitive.Label className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">{section.group}</SelectPrimitive.Label>}
             {section.options.map((option,itemIndex) => <SelectPrimitive.Item key={`${option.value}:${itemIndex}`} value={`option:${option.value}`} disabled={option.disabled} textValue={option.label}
-              className="relative flex min-h-11 md:min-h-7 cursor-default select-none items-center break-words rounded-xl py-1.5 pl-2.5 pr-8 text-sm outline-none data-[highlighted]:bg-[#EEF3FB] data-[highlighted]:text-[#203264] data-[state=checked]:bg-[#EEF3FB] data-[state=checked]:font-semibold data-[state=checked]:text-[#203264] data-[disabled]:pointer-events-none data-[disabled]:opacity-40">
+              className="relative flex min-h-11 md:min-h-7 cursor-default select-none items-center break-words rounded-xl py-1.5 pl-2.5 pr-8 text-sm outline-none data-[highlighted]:bg-[#EEF3FB]/75 data-[highlighted]:text-[#203264] data-[state=checked]:bg-[#EEF3FB]/75 data-[state=checked]:font-semibold data-[state=checked]:text-[#203264] data-[disabled]:pointer-events-none data-[disabled]:opacity-40">
               <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
               <SelectPrimitive.ItemIndicator className="absolute right-3 flex items-center text-[#365FA6]"><Check className="h-4 w-4" aria-hidden="true" /></SelectPrimitive.ItemIndicator>
             </SelectPrimitive.Item>)}

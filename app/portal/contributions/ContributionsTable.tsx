@@ -1,4 +1,5 @@
 "use client";
+import { memberRecordsHref } from "@/lib/member-history-navigation";
 import { ListLoadingBoundary } from "@/components/ui/list-loading-boundary";
 import { useTableSort } from "@/components/ui/use-table-sort";
 import { TableSortMenu } from "@/components/ui/table-sort-menu";
@@ -217,7 +218,7 @@ export default function ContributionsTable({
               <TableHead>Payment Method</TableHead>
               <TableHead>Amount</TableHead>
               <TableHead>Recorded By</TableHead>
-              <TableHead>Actions</TableHead>
+              <TableHead data-actions-column aria-label="Row actions" />
             </TableRow>
           </TableHeader>
 
@@ -225,7 +226,7 @@ export default function ContributionsTable({
             {records.length === 0 ? (
               <TableRow><TableCell colSpan={9}><p role="status" className="py-3 text-center text-sm text-slate-500">No contributions match the current filters.</p></TableCell></TableRow>
             ) : records.map((record) => (
-              <TableRow key={record.id} mobile={{title:contributorName(record),avatarName:record.contributorType === "member" ? contributorName(record) : undefined,subtitle:`${record.branch?.name ?? "Unknown branch"} | ${formatContributionDate(record.contributionDate)}`,href:record.memberId ? `/portal/contributions/member/${record.memberId}?returnTo=/portal/contributions` : undefined,linkLabel:"View History",details:record.notes ? <p className="break-words text-xs text-slate-600">{record.notes}</p> : null}}>
+              <TableRow key={record.id} mobile={{title:contributorName(record),avatarName:record.contributorType === "member" ? contributorName(record) : undefined,subtitle:`${record.branch?.name ?? "Unknown branch"} | ${formatContributionDate(record.contributionDate)}`,href:record.memberId ? memberRecordsHref(record.memberId, "contributions") : undefined,linkLabel:"View History",details:record.notes ? <p className="break-words text-xs text-slate-600">{record.notes}</p> : null}}>
                 <TableCell data-sort-value={record.contributionDate ?? ""} data-label="Date" className="whitespace-nowrap">
                   {formatContributionDate(record.contributionDate)}
                 </TableCell>
@@ -234,7 +235,7 @@ export default function ContributionsTable({
                   <div className="flex items-start gap-3">
 
                     <div className="min-w-0">
-                      {record.contributorType === "member" && record.memberId ? <Link preserveContext href={`/portal/contributions/member/${record.memberId}?returnTo=/portal/contributions`} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:text-[#365FA6] hover:underline">{contributorName(record)}<ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /></Link> : <p className="font-medium text-slate-900">{contributorName(record)}</p>}
+                      {record.contributorType === "member" && record.memberId ? <Link preserveContext href={memberRecordsHref(record.memberId, "contributions")} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:text-[#365FA6] hover:underline">{contributorName(record)}<ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /></Link> : <p className="font-medium text-slate-900">{contributorName(record)}</p>}
 
                       <p className="text-xs text-slate-500">{formatContributionType(record.contributorType)}{record.contributorType === "member" && record.memberHomeBranchName ? ` · ${record.memberHomeBranchName}` : ""}</p>
                       {record.notes && (

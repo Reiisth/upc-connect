@@ -10,10 +10,6 @@ function nav(pathname, permissions, variant = 'desktop') {
   const Navigation = loadTypeScript('app/portal/PortalNavigation.tsx', {
     'next/link': link,
     'next/navigation': { usePathname: () => pathname },
-    // Inspect server-selected destinations independently from the closed modal island.
-    './MobileNavigation': { __esModule: true, default: ({primary,moreRoutes,children}) => React.createElement('div', null,
-      React.createElement('nav', { 'data-mobile-bar': true }, primary, moreRoutes.length ? React.createElement('button',null,'More') : null),
-      moreRoutes.length ? React.createElement('section', { 'data-more-panel': true }, children) : null) },
     '@/lib/permissions': {
       PERMISSION_KEYS: ['reports.view', 'members.view', 'services.view', 'attendance.view', 'inactivity.view',
         'follow_ups.view', 'baptisms.view', 'contributions.view', 'accounts.view', 'accounts.manage_branch_access',
@@ -70,9 +66,10 @@ test('desktop navigation groups workspaces and personal destinations', () => {
     'Baptisms', 'Contributions', 'Accounts', 'Administration', 'My Profiles', 'My Account']) assert.ok(html.includes(label), label);
 });
 
-test('mobile navigation uses a compact bar and More contains permission-filtered grouped destinations', () => {
+test('mobile navigation groups only permitted destinations and marks the active page', () => {
   const html = nav('/portal/members', ['members.view', 'services.view', 'attendance.view', 'profile.view'], 'mobile');
-  assert.ok(html.includes('More'));
+  assert.match(html, /aria-label="Open navigation menu"/);
+  assert.match(html, /href="\/portal\/members" aria-current="page"/);
   assert.ok(!html.includes('overflow-x-auto'));
   assert.ok(html.includes('Attendance') && html.includes('Services'));
   assert.ok(html.includes('My Profiles'));
@@ -191,19 +188,15 @@ test('member and follow-up contextual account/member actions are permission-gate
   assert.match(followUp, /canCreate && <Button[^\n]*Record Follow-up/);
 });
 
-test('mobile bar shows up to four destinations and prioritizes people and attendance when More is needed', () => {
+test('mobile dock searches all permitted destinations', () => {
   for (const permissions of [[], ['profile.view'], ['members.view', 'services.view']]) {
     const html = nav('/portal', permissions, 'mobile');
     assert.ok(!html.includes('<summary'));
     assert.equal((html.match(/<a /g) || []).length, permissions.length ? permissions.length + 1 : 0);
   }
-  const small = nav('/portal', ['reports.view', 'members.view', 'services.view'], 'mobile');
-  assert.equal((small.match(/<a /g) || []).length, 4);
-  assert.ok(!small.includes('More'));
   const html = nav('/portal', ['reports.view', 'members.view', 'services.view', 'attendance.view', 'profile.view'], 'mobile');
-  const bar = html.split('</nav>')[0];
-  assert.equal((bar.match(/<a /g) || []).length, 3);
-  assert.ok(bar.includes('Members') && bar.includes('Services') && bar.includes('Attendance') && bar.includes('More'));
-  assert.ok(!bar.includes('Reports'));
-  assert.ok(html.includes('Dashboard') && html.includes('My Profiles') && html.includes('My Account'));
+  assert.match(html, /type="search"[^>]*aria-label="Search portal pages"/);
+  assert.match(html, /aria-label="Open navigation menu"/);
+  for (const label of ['Members','Services','Attendance','Dashboard','My Profiles','My Account']) assert.ok(html.includes(label));
+  assert.doesNotMatch(html, />Administration<|>More</);
 });

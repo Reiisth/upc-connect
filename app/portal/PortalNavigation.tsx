@@ -70,20 +70,18 @@ function itemIsVisible(item: Item, permissions: readonly PermissionKey[]) {
     : item.canView?.(permissions) ?? false;
 }
 
-function NavigationLink({ item, mobile = false }: { item: Item; mobile?: boolean }) {
+function NavigationLink({ item }: { item: Item }) {
   const Icon = item.icon;
   return (
     <ActiveNavigationLink
       href={item.href}
       label={item.label}
-      className={mobile
-        ? "portal-nav-link flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6]"
-        : "portal-nav-link flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 md:min-h-9 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6]"}
+      className="portal-nav-link flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 md:min-h-9 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6]"
       activeClassName="bg-[#EEF3FB] text-[#203264]"
       inactiveClassName="text-muted-foreground hover:bg-[#EEF3FB] hover:text-[#203264]"
     >
       <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-      <span className={mobile ? "max-w-full break-words text-center leading-tight" : "portal-nav-label"}>{mobile ? ({ "Inactivity Monitoring": "Inactivity", "My Profiles": "Profiles", "My Account": "Account" }[item.label] ?? item.label) : item.label}</span>
+      <span className="portal-nav-label">{item.label}</span>
     </ActiveNavigationLink>
   );
 }
@@ -104,31 +102,11 @@ export default function PortalNavigation({ permissions, variant }: PortalNavigat
   })).filter((group) => group.items.length > 0);
 
   if (variant === "mobile") {
-    const items = visibleGroups.flatMap((group) => group.items);
-    if (!items.length) return null;
-    const priority = ["/portal/members", "/portal/attendance", "/portal/services", "/portal/reports", "/portal/profile"];
-    const primary = items.length <= 4 ? items : [...items].sort((a, b) => {
-      const rank = (href: string) => priority.includes(href) ? priority.indexOf(href) : priority.length;
-      return rank(a.href) - rank(b.href);
-    }).slice(0, 3);
-    const primaryHrefs = new Set(primary.map((item) => item.href));
-    const moreGroups = visibleGroups.map((group) => ({
-      ...group,
-      items: group.items.filter((item) => !primaryHrefs.has(item.href)),
-    })).filter((group) => group.items.length > 0);
-
-    return (
-      <MobileNavigation primary={primary.map((item) => <NavigationLink key={item.href} item={item} mobile />)} moreRoutes={moreGroups.flatMap(group => group.items.map(item => item.href))}>
-              {moreGroups.map((group) => (
-                <section key={group.label} className="mb-3 last:mb-0">
-                  <h3 className="px-4 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">{group.label}</h3>
-                  <div className="space-y-1">
-                    {group.items.map((item) => <NavigationLink key={item.href} item={item} />)}
-                  </div>
-                </section>
-              ))}
-      </MobileNavigation>
-    );
+    if (!visibleGroups.length) return null;
+    return <MobileNavigation groups={visibleGroups.map(group => ({
+      label: group.label,
+      items: group.items.map(item => ({ href: item.href, label: item.label, link: <NavigationLink item={item} /> })),
+    }))} />;
   }
 
   return (

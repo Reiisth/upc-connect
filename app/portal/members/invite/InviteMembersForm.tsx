@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { FormActions } from "@/components/ui/form-actions";
 import { FormField } from "@/components/ui/form-field";
 import { FormSection } from "@/components/ui/form-section";
-import { Input } from "@/components/ui/input";
+import { connectionGrid, connectionCard, memberProfilesDescription } from "./layout-styles";
+import { AccountEmailSearch } from "./AccountEmailSearch";
 import styles from "./connection-line.module.css";
 
 type Member = {
@@ -26,6 +27,7 @@ type Member = {
 type InviteMembersFormProps = {
   members: Member[];
   existingEmails: string[];
+  loadConnectedMembers: (email: string) => Promise<string[] | null>;
   defaultEmail: string;
   defaultMemberId?: string;
   action: (formData: FormData) => Promise<MemberConnectionResult>;
@@ -65,7 +67,7 @@ function InviteMembersFormSession({ action, ...props }: InviteMembersFormProps) 
   </form>;
 }
 
-function ConnectionFields({ members, existingEmails, defaultEmail, defaultMemberId, error, completed, onAnimationComplete }: Omit<InviteMembersFormProps, "action"> & { error: string; completed: boolean; onAnimationComplete: () => void }) {
+function ConnectionFields({ members, existingEmails, loadConnectedMembers, defaultEmail, defaultMemberId, error, completed, onAnimationComplete }: Omit<InviteMembersFormProps, "action"> & { error: string; completed: boolean; onAnimationComplete: () => void }) {
   const { pending: submitting } = useFormStatus();
   const pending = submitting || completed;
   useEffect(() => {
@@ -76,6 +78,18 @@ function ConnectionFields({ members, existingEmails, defaultEmail, defaultMember
   }, [submitting, onAnimationComplete]);
   const prefilledMember = members.find(member => member.id === defaultMemberId);
   const [email, setEmail] = useState(defaultEmail);
+  const [connections, setConnections] = useState<{ email: string; names: string[] | null } | null>(null);
+  const normalizedEmail = email.trim().toLowerCase();
+  const existingEmail = existingEmails.find(value => value.toLowerCase() === normalizedEmail);
+  useEffect(() => {
+    if (!existingEmail || pending) return;
+    let active = true;
+    loadConnectedMembers(existingEmail).then(
+      names => { if (active) setConnections({ email: existingEmail, names }); },
+      () => { if (active) setConnections({ email: existingEmail, names: null }); },
+    );
+    return () => { active = false; };
+  }, [existingEmail, loadConnectedMembers, pending]);
   const [rows, setRows] = useState([{ key: 0, memberId: prefilledMember?.id ?? "" }]);
   const nextKey = useRef(1);
   const hasEmail = Boolean(email.trim());
@@ -88,18 +102,21 @@ function ConnectionFields({ members, existingEmails, defaultEmail, defaultMember
   const ready = hasEmail && rows.every(row => Boolean(row.memberId));
 
   return <>
-    <div className="grid items-start gap-0 lg:grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)]">
-      <FormSection className="lg:self-center" title="Account" icon={<Mail />} description="Choose an existing account or invite someone new.">
-        <FormField label="Account email" htmlFor="connection-email" required description="New email addresses receive an invitation. Existing accounts are connected directly.">
-          <Input id="connection-email" name="email" type="email" list="existing-accounts" value={email}
-            onChange={event => setEmail(event.target.value)} placeholder="Enter or search an email address"
-            autoComplete="off" required disabled={pending} />
-          <datalist id="existing-accounts">{existingEmails.map(value => <option key={value} value={value} />)}</datalist>
+    <div className={`${styles.connection} ${connectionGrid}`} data-connecting={pending}>
+      <FormSection className={`${styles.card} relative z-10 ${connectionCard}`} title="Account" icon={<Mail />}>
+        <FormField label="Account email" htmlFor="connection-email" required>
+          <AccountEmailSearch emails={existingEmails} value={email} onChange={setEmail} disabled={pending} />
         </FormField>
+        {existingEmail && <div className="space-y-2 border-t border-slate-200 pt-3">
+          <h3 className="text-sm font-semibold text-[#203264]">Connected members</h3>
+          {connections?.email !== existingEmail ? <p role="status" className="text-sm text-slate-500">Loading connected members…</p> :
+            connections.names === null ? <p role="status" className="text-sm text-slate-500">Connected members are unavailable.</p> :
+            connections.names.length ? <ul className="space-y-1 text-sm text-slate-700">{connections.names.map((name, index) => <li key={`${name}:${index}`} className="break-words">{name}</li>)}</ul> :
+            <p role="status" className="text-sm text-slate-500">No connected members in your branch access.</p>}
+        </div>}
       </FormSection>
 
-      <div className={`${styles.connector} lg:self-stretch`} data-connecting={pending} role="img"
-        aria-label={pending ? "Connecting account and members" : "Account to member connection"}>
+      <div className={styles.connector} data-connecting={pending} aria-hidden="true">
         <span className={styles.track} />
         <span className={`${styles.light} ${styles.fromAccount}`} />
         <span className={`${styles.light} ${styles.fromMembers}`} />
@@ -108,7 +125,8 @@ function ConnectionFields({ members, existingEmails, defaultEmail, defaultMember
         </span>
       </div>
 
-      <FormSection title="Member profiles" icon={<UsersRound />} description="Search for each member you want this account to manage.">
+      <FormSection className={`${styles.card} ${connectionCard}`} title="Member Profiles" icon={<UsersRound />}
+        description={memberProfilesDescription}>
         {!members.length ? <p role="status" className="text-sm text-slate-500">No unconnected members are available in your accessible branches.</p> : <>
           <div className="space-y-4">
             {rows.map((row, index) => {
@@ -116,14 +134,14 @@ function ConnectionFields({ members, existingEmails, defaultEmail, defaultMember
               const available = options.filter(option => option.id === row.memberId || !rows.some(other => other.memberId === option.id));
               return <div key={row.key} className="flex items-start gap-2">
                 <FormField label={`Member ${index + 1}`} htmlFor={`connection-member-${row.key}`} required className="min-w-0 flex-1"
-                  description={!hasEmail && row.key === 0 ? prefilledMember ? "Selected from the member page. Enter an email to connect." : "Enter an account email to search members." : undefined}>
+                  description={!hasEmail && row.key === 0 && !prefilledMember ? "Enter an account email to search members." : undefined}>
                   <MemberAutocomplete id={`connection-member-${row.key}`} members={available} value={row.memberId}
                     name="member_ids" disabled={disabled} showContext={false}
+                    trailingAction={rows.length > 1 && <Button type="button" variant="ghost" size="icon" className="!size-6 !min-h-0 !min-w-0 !rounded-full !p-0"
+                      disabled={pending} aria-label={`Remove member ${index + 1}`} title="Remove member"
+                      onClick={() => setRows(current => current.filter(item => item.key !== row.key))}><X aria-hidden="true" className="!size-3.5" /></Button>}
                     onChange={memberId => setRows(current => current.map(item => item.key === row.key ? { ...item, memberId } : item))} />
                 </FormField>
-                {rows.length > 1 && <Button type="button" variant="ghost" size="icon" className="mt-7 shrink-0"
-                  disabled={pending} aria-label={`Remove member ${index + 1}`} title="Remove member"
-                  onClick={() => setRows(current => current.filter(item => item.key !== row.key))}><X /></Button>}
               </div>;
             })}
           </div>
@@ -136,9 +154,6 @@ function ConnectionFields({ members, existingEmails, defaultEmail, defaultMember
     </div>
     {error && !pending && <FeedbackMessage>{error}</FeedbackMessage>}
     <FormActions>
-      <p role="status" aria-live="polite" className="self-center text-sm text-slate-500 sm:mr-auto">
-        {pending ? "Connecting account and member profiles..." : "Each member can be connected to one account."}
-      </p>
       <Button type="submit" disabled={!ready || !members.length || pending} loading={pending} pendingLabel="Connecting members...">
         <Link2 />Connect Members
       </Button>

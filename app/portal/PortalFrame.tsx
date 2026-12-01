@@ -88,6 +88,16 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
       }catch{setError("Unable to change branch. Try again.");}
     });
   }
+  function renderBranchSelector(selectId: string) {
+    return <Select id={selectId} aria-label="Current branch throughout the portal" value={branchId ?? "all"}
+      disabled={pending || !branches.length} onChange={event => changeBranch(event.target.value)}
+      title={branchId ? branches.find(branch => branch.id === branchId)?.name : "All branches"}
+      className="h-9 min-h-9 w-full px-2 py-2 text-sm md:w-36 lg:w-40">
+      <option value="all">All branches</option>
+      {branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}{branch.isActive ? "" : " (inactive)"}</option>)}
+    </Select>;
+  }
+
   return <PortalHeadingContext.Provider value={registerHeading}>
   <PortalNavigationContext.Provider value={reportDestination}>
   <PortalBranchContext.Provider value={{branchId,branches}}>
@@ -119,36 +129,56 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
         </aside>
       </div>
       <div className="min-w-0 flex-1">
-        <header data-scrolled={scrolled || undefined} className="portal-topbar portal-topbar-glow sticky top-0 z-40 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur-md sm:px-5 sm:py-0">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:min-h-[63px] sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-            <Link href="/portal" aria-label="UPC Connect home" className="col-span-2 col-start-1 row-start-1 flex h-11 w-11 items-center justify-center justify-self-center sm:hidden">
-              <Image src="/upc-logo.webp" alt="" width={36} height={36} priority />
-            </Link>
-            <div className="col-start-1 row-start-2 flex min-w-0 items-center gap-1.5 sm:row-start-1 sm:gap-2">
-              {displayedHeading.backHref && <Button asChild variant="ghost" size="icon" className="portal-topbar-back shrink-0">
-                <Link restoreContext href={displayedHeading.backHref} aria-label={displayedHeading.backLabel} title={displayedHeading.backLabel}>
-                  <ArrowLeft aria-hidden="true" />
+        <header data-scrolled={scrolled || undefined} className="portal-topbar portal-topbar-glow sticky top-0 z-40 border-b border-slate-200 bg-white/95 px-3 pb-2.5 backdrop-blur-md md:px-5 md:py-0">
+          <div className="portal-topbar-grid grid items-center gap-x-2 gap-y-1 md:min-h-[63px] md:gap-x-3">
+            <div className="contents md:flex md:min-w-0 md:items-center md:gap-2">
+              <div className="col-start-1 row-start-1 justify-self-start md:contents">
+                {displayedHeading.backHref && <Button asChild variant="ghost" size="icon" className="portal-topbar-back size-11 shrink-0 [&_svg]:size-5 md:size-9 md:[&_svg]:size-4">
+                  <Link restoreContext href={displayedHeading.backHref} aria-label={displayedHeading.backLabel} title={displayedHeading.backLabel}>
+                    <span className="flex size-9 items-center justify-center rounded-full bg-[#EEF3FB] text-[#365FA6] md:contents md:text-inherit">
+                      <ArrowLeft aria-hidden="true" />
+                    </span>
+                  </Link>
+                </Button>}
+              </div>
+              <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-center gap-1 md:justify-start">
+                <Link href="/portal" aria-label="UPC Connect home" className="flex size-6 shrink-0 items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6] md:hidden">
+                  <Image src="/upc-logo.webp" alt="" width={24} height={24} priority />
                 </Link>
-              </Button>}
-              <p key={`${displayedPath}:${displayedHeading.title}`} aria-hidden={currentHeading ? true : undefined} className="portal-topbar-title min-w-0 break-words font-body text-lg font-semibold leading-tight text-[#203264] sm:text-2xl">
-                {displayedHeading.title}
-              </p>
+                <p key={`${displayedPath}:${displayedHeading.title}`} aria-hidden={currentHeading ? true : undefined} className="portal-topbar-title min-w-0 text-center font-body text-lg font-semibold leading-tight text-[#203264] [overflow-wrap:anywhere] md:text-left md:text-2xl">
+                  {displayedHeading.title}
+                </p>
+              </div>
             </div>
-            <div className="col-start-2 row-start-2 flex items-center gap-1.5 sm:gap-2 sm:row-start-1">
-              <label className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-600" htmlFor={`${id}-branch`}><Building2 className="h-4 w-4 text-[#365FA6]" aria-hidden="true" /><span className="sr-only lg:not-sr-only">Branch</span></label>
-              <Select id={`${id}-branch`} aria-label="Current branch throughout the portal" value={branchId??"all"} disabled={pending||!branches.length} onChange={event=>changeBranch(event.target.value)} title={branchId ? branches.find(branch => branch.id === branchId)?.name : "All branches"} className="h-9 min-h-9 w-[6.5rem] min-w-0 gap-1 px-1.5 py-1 text-xs [&>svg]:h-3 [&>svg]:w-3 sm:h-9 sm:min-h-9 sm:w-36 sm:gap-2 sm:px-2 sm:py-2 sm:text-sm sm:[&>svg]:h-4 sm:[&>svg]:w-4 lg:w-40">
-                <option value="all">All branches</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}{branch.isActive?"":" (inactive)"}</option>)}
-              </Select>
+            <div className="col-start-2 row-start-1 hidden w-full min-w-0 items-center gap-2 md:flex">
+              <label className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-600" htmlFor={`${id}-branch`}><Building2 className="size-3 text-[#365FA6] md:size-4" aria-hidden="true" /><span className="sr-only lg:not-sr-only">Branch</span></label>
+              {renderBranchSelector(`${id}-branch`)}
             </div>
-            <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className="col-start-2 row-start-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 justify-self-end rounded-lg px-1 text-left hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6] sm:col-start-3 xl:max-w-64 xl:justify-start xl:px-2" aria-label={`Account menu for ${identity.displayName}`}>
+            <DropdownMenu modal={false}><DropdownMenuTrigger asChild><button type="button" className="col-start-3 row-start-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 justify-self-end rounded-lg px-1 text-left hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6] xl:max-w-64 xl:justify-start xl:px-2" aria-label={`Account menu for ${identity.displayName}`}>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EEF3FB] text-[#365FA6]"><UserRound className="h-5 w-5" aria-hidden="true"/></span>
               <span className="hidden min-w-0 xl:block"><span className="block truncate text-sm font-semibold text-[#203264]">{identity.displayName}</span><span className="block truncate text-xs text-slate-500">{identity.roles[0]?.displayName??"Account"}{identity.roles.length>1?` +${identity.roles.length-1}`:""}</span></span><ChevronDown className="hidden h-4 w-4 shrink-0 text-slate-500 xl:block" aria-hidden="true"/>
             </button></DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuContent align="end" className="w-64" onInteractOutside={event => {
+                const listbox = event.target instanceof Element ? event.target.closest('[role="listbox"]') : null;
+                if (listbox && listbox.id === document.getElementById(`${id}-mobile-branch`)?.getAttribute("aria-controls")) {
+                  event.preventDefault();
+                }
+              }}>
                 <DropdownMenuLabel className="break-words">{identity.displayName}</DropdownMenuLabel>
                 <div className="space-y-1 px-2 pb-2 text-xs text-slate-600">{identity.roles.map(role=><p key={role.key}>{role.displayName}</p>)}</div>
+                <div className="md:hidden" onKeyDown={event => {
+                  if (event.key !== "Escape") event.stopPropagation();
+                }}>
+                  <DropdownMenuSeparator />
+                  <div className="flex items-center gap-2 px-2 py-2">
+                    <label htmlFor={`${id}-mobile-branch`} className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-600">
+                      <Building2 className="size-4 text-[#365FA6]" aria-hidden="true" />Branch
+                    </label>
+                    {renderBranchSelector(`${id}-mobile-branch`)}
+                  </div>
+                </div>
                 <DropdownMenuSeparator/><DropdownMenuItem asChild><Link href="/portal/account">My Account</Link></DropdownMenuItem>
-                <form action={logoutPortal}><DropdownMenuItem asChild onSelect={event=>event.preventDefault()}><Button type="submit" variant="ghost" pendingLabel="Signing out..." className="w-full justify-start text-red-700"><LogOut aria-hidden="true"/>Log out</Button></DropdownMenuItem></form>
+                <form action={logoutPortal}><DropdownMenuItem asChild onSelect={event=>event.preventDefault()}><Button type="submit" variant="ghost" data-destructive pendingLabel="Signing out..." className="w-full justify-start text-[#203264]"><LogOut aria-hidden="true"/>Log out</Button></DropdownMenuItem></form>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
