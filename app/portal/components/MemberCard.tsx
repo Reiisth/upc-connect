@@ -172,7 +172,7 @@ export default function MemberCard({
               <div className="flex items-center gap-3">
                 <div className="rounded-full p-1">
                   <Image
-                    src="/upc-logo.png"
+                    src="/upc-logo.webp"
                     alt="UPC Batangas"
                     width={50}
                     height={50}

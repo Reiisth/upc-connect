@@ -8,7 +8,7 @@ export default function Home() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Link href="/" className="flex items-center gap-3">
             <Image
-              src="/upc-logo.png"
+              src="/upc-logo.webp"
               alt="UPC Connect"
               width={44}
               height={44}
@@ -46,7 +46,7 @@ export default function Home() {
           <div>
             <div className="mb-6 inline-flex items-center gap-3 rounded-full border border-white/20 bg-white/10 px-4 py-2 backdrop-blur">
               <Image
-                src="/upc-logo.png"
+                src="/upc-logo.webp"
                 alt="UPC Connect logo"
                 width={34}
                 height={34}
@@ -88,7 +88,7 @@ export default function Home() {
               <div className="rounded-2xl bg-white p-6 text-foreground shadow-lg">
                 <div className="flex items-center gap-4">
                   <Image
-                    src="/upc-logo.png"
+                    src="/upc-logo.webp"
                     alt="UPC Connect"
                     width={56}
                     height={56}

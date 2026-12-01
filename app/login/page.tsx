@@ -128,7 +128,7 @@ export default function LoginPage() {
       <section className="hidden bg-gradient-to-br from-[#5D94E8] to-[#203264] p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="flex items-center gap-3">
           <Image
-            src="/upc-logo.png"
+            src="/upc-logo.webp"
             alt="UPC Batangas"
             width={52}
             height={52}
@@ -170,7 +170,7 @@ export default function LoginPage() {
           {/* MOBILE BRAND */}
           <div className="mb-8 flex items-center gap-3 lg:hidden">
             <Image
-              src="/upc-logo.png"
+              src="/upc-logo.webp"
               alt="UPC Batangas"
               width={48}
               height={48}

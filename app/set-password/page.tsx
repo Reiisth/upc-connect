@@ -100,7 +100,7 @@ export default function SetPasswordPage() {
           <div className="flex items-center gap-3">
             <div className="shrink-0">
               <Image
-                src="/upc-logo.png"
+                src="/upc-logo.webp"
                 alt="UPC Connect"
                 width={52}
                 height={52}
@@ -144,7 +144,7 @@ export default function SetPasswordPage() {
             <div className="mb-8 flex lg:hidden">
               <div className="flex items-center gap-3">
                 <Image
-                  src="/upc-logo.png"
+                  src="/upc-logo.webp"
                   alt="UPC Connect"
                   width={52}
                   height={52}

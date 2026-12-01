@@ -95,7 +95,7 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
       <div className="portal-sidebar-slot sticky top-0 z-50 hidden h-dvh shrink-0 md:block" data-sidebar-mode={sidebarMode} data-menu-open={sidebarMenuOpen || undefined}>
         <aside id={`${id}-sidebar`} className="portal-sidebar portal-sidebar-glow flex h-full flex-col border-r border-slate-200 bg-white">
           <Link href="/portal" aria-label="UPC Connect home" className="portal-sidebar-home flex h-16 shrink-0 items-center gap-1.5 border-b border-slate-200 px-4">
-            <Image src="/upc-logo.png" alt="" width={56} height={56} priority className="shrink-0" />
+            <Image src="/upc-logo.webp" alt="" width={56} height={56} priority className="shrink-0" />
             <span className="portal-sidebar-brand flex min-w-0 flex-col gap-0"><span className="block whitespace-nowrap font-heading text-xl font-semibold leading-none text-[#203264]">UPC CONNECT</span><span className="block text-sm leading-none text-slate-500">Unified Portal</span></span>
           </Link>
           {desktopNavigation}
@@ -122,7 +122,7 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
         <header data-scrolled={scrolled || undefined} className="portal-topbar portal-topbar-glow sticky top-0 z-40 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur-md sm:px-5 sm:py-0">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:min-h-[63px] sm:grid-cols-[minmax(0,1fr)_auto_auto]">
             <Link href="/portal" aria-label="UPC Connect home" className="col-span-2 col-start-1 row-start-1 flex h-11 w-11 items-center justify-center justify-self-center sm:hidden">
-              <Image src="/upc-logo.png" alt="" width={36} height={36} priority />
+              <Image src="/upc-logo.webp" alt="" width={36} height={36} priority />
             </Link>
             <div className="col-start-1 row-start-2 flex min-w-0 items-center gap-1.5 sm:row-start-1 sm:gap-2">
               {displayedHeading.backHref && <Button asChild variant="ghost" size="icon" className="portal-topbar-back shrink-0">
