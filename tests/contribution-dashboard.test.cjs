@@ -42,7 +42,7 @@ test('monetary charts default to stable PHP coordinates and allow explicit relat
  renderToStaticMarkup(React.createElement(Chart,{...props,moneyScale:'relative'}));assert.equal(chart.options.scales.y.max,100);assert.equal(chart.data.datasets[0].data[0],100);
 });
 test('cards compare total/count/average in selected branch and both charts use absolute money over actual selected months',()=>{
- const charts=[];const Dashboard=loadTypeScript('components/module-summary.tsx',{'@/app/portal/reports/ReportChart':{__esModule:true,default:props=>{charts.push(props);return null;}}}).default;
+ const charts=[];const Dashboard=loadTypeScript('components/module-summary.tsx',{'@/app/portal/reports/ScopedReportChart':{__esModule:true,default:props=>{charts.push(props);return null;}}}).default;
  const data={module:'contributions',from:'2026-02-20',to:'2026-03-02',totals:[{branchId:'b',amount:'200.00',count:2,average:'100.00'}],trend:[{branchId:'b',period:'2026-02-01',value:'200.00'}],breakdown:[],comparison:{from:'2026-02-09',to:'2026-02-19',totals:[{branchId:'b',amount:'100.00',count:4,average:'25.00'}]}};
  const html=renderToStaticMarkup(React.createElement(Dashboard,{data,branchId:'b',branchName:'Receiving Branch'}));
  assert.match(html,/up 100% vs previous period/);assert.match(html,/down 50% vs previous period/);assert.match(html,/up 300% vs previous period/);assert.match(html,/text-emerald-700/);assert.match(html,/text-rose-700/);assert.equal(charts.length,2);assert.ok(charts.every(c=>c.moneyScale==='absolute'));

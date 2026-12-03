@@ -22,13 +22,15 @@ const sources:Record<ExportKind,{table:string;columns:string;date:string;branch:
 
 export function safeCsvCell(value:unknown){const text=value==null?"":String(value);const safe=/^[\s\uFEFF]*[=+\-@]/.test(text)&&!/^[-]?\d+(?:\.\d+)?$/.test(text)?"'"+text:text;return `"${safe.replaceAll('"','""')}"`;}
 
-export async function makeDataExport(input:{kind:unknown;format:unknown;from:unknown;to:unknown}) {
+export async function makeDataExport(input:{kind:unknown;format:unknown;from:unknown;to:unknown;branch?:unknown}) {
  if(!isExportKind(input.kind)||!['csv','xlsx'].includes(String(input.format))||typeof input.from!=="string"||typeof input.to!=="string"||
   input.from&&!validAnalyticsDate(input.from)||input.to&&!validAnalyticsDate(input.to)||input.from&&input.to&&input.from>input.to)throw new Error("Choose a record type, format and valid date range.");
  const kind=input.kind,format=String(input.format),from=input.from,to=input.to;
  const access=await requirePermission("administration.export_data");
  if(!hasPermission(access.permissions,EXPORT_CATALOG[kind].permission))throw new Error("Your account cannot export this record type.");
- const context=await getPortalBranchContext(),branches=context.branches.filter(b=>!context.branchId||b.id===context.branchId),ids=branches.map(b=>b.id);
+ const context=await getPortalBranchContext();
+ const selected=context.branchId??input.branch;
+ const branches=context.branches.filter(b=>selected===undefined||selected===null||b.id===selected),ids=branches.map(b=>b.id);
  if(!ids.length)throw new Error("No branches are available for this export.");
  const includeServiceCounts=kind==='services'&&hasPermission(access.permissions,'attendance.view');
  const baseSource=sources[kind];

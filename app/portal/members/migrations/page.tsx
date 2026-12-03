@@ -7,6 +7,7 @@ import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { TableFilters } from "@/components/ui/table-filters";
+import { PageBranchFilter } from "@/components/ui/page-branch-filter";
 import { TableToolbar, SearchInput } from "@/components/ui/table-toolbar";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -28,7 +29,8 @@ async function CachedContent({ searchParams }: { searchParams: Search }) {
   const access = await requireMembersPermission("members.view");
 
   const text = (key: string) => typeof searchParams[key] === "string" ? searchParams[key] as string : "";
-  const filters = { search: text("search").slice(0,100), branch: (await getPortalBranchId()) ?? "", kind: text("kind"), sort:text("sort"), from: text("from"), to: text("to"), page: Number(text("page")) || 1 };
+  const portalBranch = await getPortalBranchId();
+  const filters = { search: text("search").slice(0,100), branch: portalBranch ?? text("branch"), kind: text("kind"), sort:text("sort"), from: text("from"), to: text("to"), page: Number(text("page")) || 1 };
   let result: Awaited<ReturnType<typeof getMigrationEvents>> | null = null, error = "";
   try { result = await getMigrationEvents(filters); } catch (failure) { error = failure instanceof Error ? failure.message : "Movement records could not be loaded."; }
   function href(page: number) { const query = new URLSearchParams();for (const [key,value] of Object.entries(filters)) if (value && key !== "page") query.set(key,String(value));query.set("page",String(page));return `/portal/members/migrations?${query}`; }
@@ -39,7 +41,7 @@ async function CachedContent({ searchParams }: { searchParams: Search }) {
  />
       <input type="hidden" name="sort" value={filters.sort} />
       <TableToolbar actions={hasPermission(access.permissions,"reports.view") ? <Button variant="outline" asChild><Link href="/portal/reports/migrations">Migration Analytics</Link></Button> : undefined}><SearchInput name="search" aria-label="Search movement records by member" placeholder="Search member name at movement..." defaultValue={filters.search} />
-        <TableFilters activeCount={Number(Boolean(filters.kind))}>        <Select name="kind" aria-label="Filter movement type" defaultValue={filters.kind}><option value="">All movements</option><option value="transfer">Transfers</option><option value="departure">Departures</option><option value="return">Returns</option></Select>
+        <TableFilters activeCount={Number(Boolean(filters.kind)) + Number(!portalBranch && Boolean(filters.branch))}><PageBranchFilter name="branch" defaultValue={filters.branch} /><Select name="kind" aria-label="Filter movement type" defaultValue={filters.kind}><option value="">All movements</option><option value="transfer">Transfers</option><option value="departure">Departures</option><option value="return">Returns</option></Select>
 <Button type="submit">Apply filters</Button></TableFilters>
       <Button variant="ghost" asChild><Link href="/portal/members/migrations">Clear filters</Link></Button>
       </TableToolbar>

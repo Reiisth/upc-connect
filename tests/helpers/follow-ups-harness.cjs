@@ -32,6 +32,7 @@ function followUpsHarness(options = {}) {
       { user_id: ids.inactiveRole, role_id: id(42), roles: { is_staff: true, is_active: false } },
       { user_id: ids.nonstaff, role_id: id(41), roles: { is_staff: false, is_active: true } },
     ],
+    member_follow_up_cases: [],
     member_follow_ups: [{ id: ids.record, member_id: ids.member, church_branch_id: ids.a, follow_up_date: '2026-10-25',
       method: 'call', outcome: 'no_response', followed_up_by: "Staff Performer", notes: 'Original notes', next_follow_up_date: '2026-10-27',
       created_by: ids.creator, created_at: '2026-10-25T00:00:00Z', updated_at: '2026-10-25T00:00:00Z' }],
@@ -67,7 +68,7 @@ function followUpsHarness(options = {}) {
         }
         return 0;
       }).slice(this.start, this.end + 1);
-      if (this.table === 'member_follow_ups') rows = rows.map((row) => ({ ...row,
+      if (this.table === 'member_follow_ups' || this.table === 'member_follow_up_cases') rows = rows.map((row) => ({ ...row,
         member: tables.members.find((m) => m.id === row.member_id) ?? null,
         branch: tables.church_branches.find((b) => b.id === row.church_branch_id) ?? null,
         performer: tables.profiles.find((p) => p.id === row.followed_up_by) ?? null,
@@ -78,7 +79,10 @@ function followUpsHarness(options = {}) {
     single() { return this.maybeSingle(); }
     then(resolve, reject) { return Promise.resolve().then(() => this.result()).then(resolve, reject); }
   }
-  const admin = { from: (table) => { assert.ok(Object.hasOwn(tables, table), `Unexpected table ${table}`); return new Query(table); } };
+  const admin = {
+    from: (table) => { assert.ok(Object.hasOwn(tables, table), `Unexpected table ${table}`); return new Query(table); },
+    rpc: async (name) => { assert.equal(name, 'sync_member_follow_up_cases'); return { error: null }; },
+  };
   const access = { user: { id: ids.actor }, permissions: permissionKeys, branchIds, isSystemAdmin: options.isSystemAdmin ?? false };
   const stubs = {
     'server-only': {},

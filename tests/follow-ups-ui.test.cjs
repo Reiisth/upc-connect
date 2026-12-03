@@ -37,13 +37,16 @@ test('due filters use Manila date boundaries, null dates and dates independently
 test('list renders joined history, useful filters and permission-gated edit actions without delete', async () => {
   for (const permissionKeys of [['follow_ups.view'], ['follow_ups.view', 'follow_ups.update', 'follow_ups.create']]) {
     const h = followUpsHarness({ permissions: permissionKeys });
+    h.tables.member_follow_up_cases.push({ id: id(90), member_id: ids.member, church_branch_id: ids.a,
+      opened_at: '2024-01-01T00:00:00Z', closed_at: null, close_reason: null, next_due_date: '2024-01-05' });
+    h.tables.member_follow_ups[0].case_id = id(90);
     const Page = h.load('app/portal/follow-ups/page.tsx', withLinks).default;
     const html = await contentHtml(Page);
-    for (const text of ['Juan Cruz', 'Main Church', 'Staff Performer', 'No Response', 'History']) assert.ok(html.includes(text), text);
+    for (const text of ['Juan Cruz', 'Main Church', 'Staff Performer', 'No Response', 'View history']) assert.ok(html.includes(text), text);
     const tableSource = fs.readFileSync('app/portal/follow-ups/FollowUpsTable.tsx', 'utf8');
     for (const dueOption of ['Overdue', 'Due Today', 'Upcoming']) assert.ok(tableSource.includes(dueOption), dueOption);
     assert.equal(html.includes('Record Follow-up'), permissionKeys.includes('follow_ups.create'));
-    assert.equal(html.includes('>Edit<'), permissionKeys.includes('follow_ups.update'));
+    assert.equal(html.includes('>Edit contact<'), permissionKeys.includes('follow_ups.update'));
     assert.ok(!/>Delete</.test(html));
   }
 });
@@ -56,13 +59,62 @@ test('create page validates query preselection and offers a simple optional perf
   const html = await contentHtml(Page, { searchParams: Promise.resolve({ memberId: ids.member, branchId: ids.a }) });
   assert.ok(html.includes(`name="member_id" value="${ids.member}"`));
   assert.ok(html.includes('role="combobox"'));
-  assert.ok(html.includes('Follow-ups'));
+  assert.ok(html.includes('Follow-up Details'));
+  assert.doesNotMatch(html, /Members do not need to be inactive|regardless of the member/);
   assert.ok(html.includes(`value="${ids.a}" selected=""`));
   assert.ok(html.includes('name="followed_up_by"'));
   assert.ok(!html.includes('<select id="follow-up-performer"'));
   assert.ok(!html.includes('Staff and Member'));
   await assert.rejects(contentHtml(Page, { searchParams: Promise.resolve({ memberId: ids.member, branchId: ids.b }) }), /not-found/);
   await assert.rejects(contentHtml(Page, { searchParams: Promise.resolve({ memberId: id(999) }) }), /not-found/);
+});
+
+test('follow-up groups show due indicators and open the selected record on desktop and mobile', () => {
+  const { clientHooks, findElement } = require('./helpers/client-hooks.cjs');
+  const table = clientHooks('app/portal/follow-ups/FollowUpsTable.tsx');
+  const today = '2026-10-26';
+  const rows = ['2026-10-25', today, '2026-10-27', null].map((nextFollowUpDate, index) => ({
+    id: String(index), memberId: String(index), memberName: 'Member ' + index, branchId: ids.a,
+    branchName: 'Main Church', followUpDate: '2026-10-01', method: 'call', outcome: 'contacted',
+    nextFollowUpDate, notes: 'Notes for record ' + index,
+  }));
+  const props = { rows, branches: [], today, canUpdate: false };
+  let tree = table.render(props);
+  for (const title of ['Due and Overdue', 'Upcoming Follow-ups', 'History']) {
+    assert.ok(findElement(tree, node => node.props.role === 'tab' && node.props.children[0] === title));
+  }
+  const row = index => findElement(tree, node => node.props.mobile?.title === 'Member ' + index);
+  assert.equal(row(0).props.mobile.meta.props.status, 'overdue');
+  assert.equal(row(1).props.mobile.meta.props.status, 'today');
+  findElement(row(1), node => node.props['aria-haspopup'] === 'dialog').props.onClick();
+  tree = table.render(props);
+  const modal = () => findElement(tree, node => node.type.name === 'FollowUpDetails');
+  assert.equal(modal().props.record.notes, 'Notes for record 1');
+  modal().props.onClose();
+  tree = table.render(props);
+  findElement(tree, node => node.props.role === 'tab' && node.props.children[0] === 'Upcoming Follow-ups').props.onClick();
+  tree = table.render(props);
+  assert.equal(row(0), undefined);
+  row(2).props.mobile.onTitleClick();
+  tree = table.render(props);
+  assert.equal(modal().props.record.notes, 'Notes for record 2');
+});
+
+test('a case without a first contact is due and closed cases appear only in History', () => {
+  const { clientHooks, findElement } = require('./helpers/client-hooks.cjs');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const table = clientHooks('app/portal/follow-ups/FollowUpsTable.tsx');
+  const caseData = { id: id(91), memberId: ids.member, memberName: 'Juan Cruz', branchId: ids.a, branchName: 'Main Church',
+    branchIsActive: true, openedDate: '2026-10-26', closedAt: null, nextDueDate: null };
+  const first = { ...caseData, followUpCase: caseData, attempts: [], awaitingFirstContact: true,
+    followUpDate: caseData.openedDate, nextFollowUpDate: null, method: 'call', outcome: 'needs_follow_up' };
+  const closed = { ...first, id: id(92), memberName: 'Former case', followUpCase: { ...caseData, closedAt: '2026-10-26T10:00:00Z' } };
+  const props = { rows: [first, closed], branches: [], today: '2026-10-26', canCreate: true, canUpdate: false };
+  const tree = table.render(props);
+  const firstRow = findElement(tree, node => node.props.mobile?.title === 'Juan Cruz');
+  assert.match(renderToStaticMarkup(firstRow.props.mobile.meta), /Needs First Contact/);
+  assert.ok(findElement(firstRow, node => node.props.href?.includes('caseId=' + caseData.id)));
+  assert.equal(findElement(tree, node => node.props.mobile?.title === 'Former case'), undefined);
 });
 
 test('edit renders immutable historical identity after a transfer', async () => {

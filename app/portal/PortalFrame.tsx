@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState, useTransition, type ReactNode } from "react";
+import { useFormStatus } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "@/components/ui/intent-link";
-import { ArrowLeft, Building2, ChevronDown, LogOut, PanelLeft, UserRound } from "lucide-react";
+import { ArrowLeft, Building2, ChevronDown, LogOut, PanelLeft } from "lucide-react";
 import { LoadingOverlay } from "@/components/ui/loading-overlay";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -26,6 +27,18 @@ function isSidebarMode(value: string | null): value is SidebarMode {
   return value === "expanded" || value === "collapsed" || value === "hover";
 }
 
+function LogoutMenuItem() {
+  const { pending } = useFormStatus();
+  return (
+    <DropdownMenuItem asChild disabled={pending} onSelect={event => event.preventDefault()}>
+      <button type="submit" data-destructive className="w-full text-left" disabled={pending} aria-busy={pending || undefined}>
+        <LogOut aria-hidden="true" />
+        {pending ? "Signing out..." : "Log out"}
+      </button>
+    </DropdownMenuItem>
+  );
+}
+
 export default function PortalFrame({userId,identity,branches,branchId,desktopNavigation,mobileNavigation,children}:{
   userId:string;identity:PortalUserContext;branches:readonly PortalBranchOption[];branchId:string|null;
   desktopNavigation:ReactNode;mobileNavigation:ReactNode;children:ReactNode;
@@ -35,6 +48,7 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
   const [pending,startTransition]=useTransition();
   const [error,setError]=useState("");
   const pathname=usePathname(),router=useRouter(),id=useId();
+  const memberOnly = identity.roles.length === 1 && identity.roles[0].key === "member";
   const [heading, setHeading] = useState<PortalHeading | null>(null);
   const [destination, setDestination] = useState<{ pathname: string; from: string } | null>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -150,12 +164,17 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
                 </p>
               </div>
             </div>
-            <div className="col-start-2 row-start-1 hidden w-full min-w-0 items-center gap-2 md:flex">
+            {!memberOnly && <div className="col-start-2 row-start-1 hidden w-full min-w-0 items-center gap-2 md:flex">
               <label className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-600" htmlFor={`${id}-branch`}><Building2 className="size-3 text-[#365FA6] md:size-4" aria-hidden="true" /><span className="sr-only lg:not-sr-only">Branch</span></label>
               {renderBranchSelector(`${id}-branch`)}
-            </div>
-            <DropdownMenu modal={false}><DropdownMenuTrigger asChild><button type="button" className="col-start-3 row-start-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 justify-self-end rounded-lg px-1 text-left hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6] xl:max-w-64 xl:justify-start xl:px-2" aria-label={`Account menu for ${identity.displayName}`}>
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EEF3FB] text-[#365FA6]"><UserRound className="h-5 w-5" aria-hidden="true"/></span>
+            </div>}
+            <DropdownMenu modal={false}><DropdownMenuTrigger asChild><button type="button" className="group col-start-3 row-start-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 justify-self-end rounded-full px-1 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6] xl:max-w-64 xl:justify-start xl:px-2 xl:hover:bg-[#EEF3FB] xl:data-[state=open]:bg-[#EEF3FB]" aria-label={`Account menu for ${identity.displayName}`}>
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#365FA6] text-white transition-colors group-hover:bg-[#203264] group-data-[state=open]:bg-[#203264]">
+                <svg className="size-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="7.5" r="4" />
+                  <path d="M4 19a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6 1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19Z" />
+                </svg>
+              </span>
               <span className="hidden min-w-0 xl:block"><span className="block truncate text-sm font-semibold text-[#203264]">{identity.displayName}</span><span className="block truncate text-xs text-slate-500">{identity.roles[0]?.displayName??"Account"}{identity.roles.length>1?` +${identity.roles.length-1}`:""}</span></span><ChevronDown className="hidden h-4 w-4 shrink-0 text-slate-500 xl:block" aria-hidden="true"/>
             </button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64" onInteractOutside={event => {
@@ -166,7 +185,7 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
               }}>
                 <DropdownMenuLabel className="break-words">{identity.displayName}</DropdownMenuLabel>
                 <div className="space-y-1 px-2 pb-2 text-xs text-slate-600">{identity.roles.map(role=><p key={role.key}>{role.displayName}</p>)}</div>
-                <div className="md:hidden" onKeyDown={event => {
+                {!memberOnly && <div className="md:hidden" onKeyDown={event => {
                   if (event.key !== "Escape") event.stopPropagation();
                 }}>
                   <DropdownMenuSeparator />
@@ -176,9 +195,9 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
                     </label>
                     {renderBranchSelector(`${id}-mobile-branch`)}
                   </div>
-                </div>
+                </div>}
                 <DropdownMenuSeparator/><DropdownMenuItem asChild><Link href="/portal/account">My Account</Link></DropdownMenuItem>
-                <form action={logoutPortal}><DropdownMenuItem asChild onSelect={event=>event.preventDefault()}><Button type="submit" variant="ghost" data-destructive pendingLabel="Signing out..." className="w-full justify-start text-[#203264]"><LogOut aria-hidden="true"/>Log out</Button></DropdownMenuItem></form>
+                <form action={logoutPortal}><LogoutMenuItem /></form>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

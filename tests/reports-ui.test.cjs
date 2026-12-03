@@ -324,11 +324,14 @@ test('selected and all-branch requests use only scope IDs; system administrator 
   assert.equal(h.calls.insightFilters.range.from, rangeCall.args.p_from);
   assert.equal(h.calls.insightFilters.range.to, rangeCall.args.p_to);
   assert.equal(h.calls.insightFilters.grouping, 'day');
-  assert.ok(!html.includes('name="branch"'), 'Branch selection belongs to the top bar');
+  assert.ok(!html.includes('name="branch"'), 'The page filter is hidden when a global branch is selected');
   assert.ok(!html.includes('Branch Comparison'));
+  const local = pageHarness();
+  assert.match(await local.html({ branch: id(2) }), /name="branch"/);
+  assert.deepEqual(Array.from(local.calls.rpc[0].args.p_branch_ids), [id(2)]);
   const rejected = pageHarness();
-  await rejected.html({ branch: id(3) });
-  assert.deepEqual(Array.from(rejected.calls.rpc[0].args.p_branch_ids),[id(1),id(2)], 'URL branch is ignored; only authorized shared context applies');
+  await assert.rejects(rejected.html({ branch: id(3) }), /redirect:\/access-denied/);
+  assert.equal(rejected.calls.rpc.length, 0);
 });
 
 test('invalid dates show a repairable filter error, failed loads never display zeros or private errors, and no scope has its own state', async () => {
@@ -354,7 +357,8 @@ test('GET filters restore applied values, stack on mobile and enable date contro
   const values = parseReportFilters({ branch: id(2), range: 'custom', from: '2026-10-01', to: today, grouping: 'month' }, today).values;
   const html = renderToStaticMarkup(React.createElement(Filters, { branches: branches.slice(0, 2), values }));
   assert.ok(html.includes('action="/portal/reports"') && html.includes('method="get"'));
-  assert.ok(!html.includes('name="branch"'));
+  assert.ok(html.includes('name="branch"'));
+  assert.ok(html.includes(`value="${id(2)}" selected=""`));
   assert.ok(html.includes('value="custom" selected=""') && html.includes('value="month" selected=""'));
   assert.ok(html.includes('value="2026-10-01"') && html.includes('value="2026-10-29"'));
   assert.ok(!html.includes('disabled=""'));
@@ -477,4 +481,22 @@ test('Departments tab contains the department comparison while Membership retain
  const membership=renderToStaticMarkup(groups.find(group=>group.id==='membership').content);
  assert.doesNotMatch(membership,/Members by Department/);assert.match(membership,/Member Status Distribution/);assert.match(membership,/Member Registrations/);assert.match(membership,/Active and Inactive Members|Member status history could not be loaded/);
  assert.match(chart.description,/Current department assignments/);
+});
+
+test('Contribution Trend renders the total and each contribution type as visible legend series', () => {
+  const Dashboard = loadTypeScript('app/portal/reports/ReportsDashboard.tsx', {
+    './ReportDashboardGroups': { __esModule: true, default: ({ groups }) => groups.find(group => group.id === 'contributions').content },
+  }).default;
+  const overview = overviewFixture();
+  overview.contributions.byContributionType.push({ contributionType: 'tithe', count: 1, totalAmount: '0.10', averageAmount: '0.10' });
+  overview.contributions.trendByType = [
+    { contributionType: 'love_offering', periodStart: '2026-10-05', totalAmount: '99999999999900.01' },
+    { contributionType: 'tithe', periodStart: '2026-10-05', totalAmount: '0.10' },
+  ];
+  const html = renderToStaticMarkup(React.createElement(Dashboard, { overview }));
+  const trendLegend = html.match(/aria-label="Contribution Trend data visibility"[\s\S]*?<\/div>/)?.[0];
+  assert.ok(trendLegend);
+  for (const label of ['Total', 'Love Offering', 'Tithe']) {
+    assert.match(trendLegend, new RegExp(`aria-pressed="true" aria-label="Hide ${label}"`));
+  }
 });

@@ -33,9 +33,10 @@ async function DashboardContent({ searchParams }: { searchParams: ReportSearchPa
   // This read requires reports.view before accessing request filters or branch metadata.
   // Its request-scoped context is reused by getAnalyticsOverview below.
   const branches = await getAnalyticsBranchOptions();
-  const parsed = parseReportFilters({...searchParams,branch: (await getPortalBranchId()) ?? ""}, analyticsToday(new Date()));
-  if (parsed.values.branch && !branches.some((branch) => branch.id === parsed.values.branch)) redirect("/access-denied");
-  const branchOverview = await getDashboardServiceOverview();
+  const portalBranch = await getPortalBranchId();
+  const parsed = parseReportFilters({...searchParams,branch: portalBranch ?? searchParams.branch}, analyticsToday(new Date()));
+  if (parsed.request?.branchId && !branches.some((branch) => branch.id === parsed.request?.branchId)) redirect("/access-denied");
+  const branchOverview = await getDashboardServiceOverview(undefined, parsed.request?.branchId);
   let departmentCounts: DepartmentMemberCount[] | null = null;
   let overview: AnalyticsOverview | null = null;
   let previous: AnalyticsOverview | null = null;
@@ -76,7 +77,7 @@ async function DashboardContent({ searchParams }: { searchParams: ReportSearchPa
   return <PageContainer className="min-w-0">
     <PageHeader variant="overview" title="Dashboard"
        />
-    <ReportsView key={reportFilterUrl(parsed.values)} branches={branches} values={parsed.values}
+    <ReportsView key={reportFilterUrl(parsed.values)} branches={branches} values={parsed.values} showBranchFilter={!portalBranch}
       branchOverview={<DashboardBranchOverview overview={branchOverview} serviceTypeNames={serviceTypeNames} showReports={Boolean(overview && parsed.request)} />}
       insightFilters={overview && parsed.request ? {
         ...(parsed.request.branchId ? { branchId: parsed.request.branchId } : {}),
@@ -89,7 +90,7 @@ async function DashboardContent({ searchParams }: { searchParams: ReportSearchPa
       <p className="mt-2 text-sm text-slate-600">Your data could not be retrieved. Try again or choose another filter.</p>
       <Button asChild variant="outline" className="mt-4"><a href={reportFilterUrl(parsed.values)}>Try again</a></Button>
     </div> : !branches.length ? <EmptyState title="No branch access" description="Your account has no accessible branches for reporting." /> :
-      overview && <ReportsDashboard departmentCounts={departmentCounts} overview={overview} previous={previous} serviceTypeNames={serviceTypeNames} migration={migration} mostAttendedService={mostAttendedService} statusHistory={statusHistory} previousStatusHistory={previousStatusHistory} />}
+      overview && <ReportsDashboard allBranches={!parsed.values.branch} departmentCounts={departmentCounts} overview={overview} previous={previous} serviceTypeNames={serviceTypeNames} migration={migration} mostAttendedService={mostAttendedService} statusHistory={statusHistory} previousStatusHistory={previousStatusHistory} />}
     </ReportsView>
   </PageContainer>;
 }

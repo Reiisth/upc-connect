@@ -24,7 +24,7 @@ test('Baptism range refresh requires its own view permission and uses stored-rec
  authorized=false;await assert.rejects(refreshBaptismSummary('2026-01-01','2026-01-31'),/denied/);assert.equal(checks,2);
 });
 test('Baptism trend renders independently scoped Water and Holy Ghost lines, zero-filled months and three count tickers',()=>{
- const charts=[];const Dashboard=loadTypeScript('components/module-summary.tsx',{'@/app/portal/reports/ReportChart':{__esModule:true,default:props=>{charts.push(props);return null;}}}).default;
+ const charts=[];const Dashboard=loadTypeScript('components/module-summary.tsx',{'@/app/portal/reports/ScopedReportChart':{__esModule:true,default:props=>{charts.push(props);return null;}}}).default;
  const data={module:'baptisms',from:'2026-02-20',to:'2026-03-02',totals:[{branchId:'a',count:6,water:4,holyGhost:2,undated:1}],trend:[{branchId:'a',period:'2026-02-01',value:6,water:4,holyGhost:2},{branchId:'foreign',period:'2026-03-01',value:99,water:50,holyGhost:49}],breakdown:[],comparison:{from:'2026-02-09',to:'2026-02-19',totals:[{branchId:'a',count:6,water:2,holyGhost:4}]}};
  const html=renderToStaticMarkup(React.createElement(Dashboard,{data,branchId:'a',branchName:'Stored Branch'}));
  assert.equal(charts[0].kind,'line');assert.equal(charts[0].series.length,2);assert.deepEqual(Array.from(charts[0].series[0].values),[4,0]);assert.deepEqual(Array.from(charts[0].series[1].values),[2,0]);

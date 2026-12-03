@@ -1,5 +1,10 @@
 export const dashboardOverviewGrid = "grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.9fr)]";
 export const dashboardSecondaryGrid = "grid grid-cols-2 gap-3";
 export const dashboardSecondaryCardBody = "flex h-full min-w-0 flex-col justify-center p-4";
+export const dashboardChartGrid = "grid min-w-0 items-stretch gap-3 xl:grid-cols-2";
+export const dashboardChartHeader = "p-4 pb-1";
+export const dashboardChartTitle = "font-radio-canada text-base font-semibold leading-snug tracking-tight text-[#203264]";
+export const dashboardMetricGrid = "grid grid-cols-2 gap-3";
+export const dashboardMetricCard = "grid min-w-0 grid-cols-1 content-start gap-y-1 p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-3";
 export const membershipChartsGrid = "grid min-w-0 items-stretch gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]";
 export const membershipPlotHeight = { distribution: 272, registrations: 160, status: 136 };

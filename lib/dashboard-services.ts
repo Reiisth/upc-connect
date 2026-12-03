@@ -20,11 +20,12 @@ export type DashboardServiceOverview = {
 };
 
 /** Dashboard permission permits this minimal, read-only service summary, not service actions. */
-export async function getDashboardServiceOverview(now = new Date()): Promise<DashboardServiceOverview> {
+export async function getDashboardServiceOverview(now = new Date(), pageBranch?: string): Promise<DashboardServiceOverview> {
   // Auth and branch validation stay outside the recoverable service-query boundary.
-  const [available, selected, permissions] = await Promise.all([
+  const [available, portalBranch, permissions] = await Promise.all([
     getAnalyticsBranchOptions(), getPortalBranchId(), getCurrentUserPermissions(),
   ]);
+  const selected = portalBranch ?? pageBranch;
   if (selected && !available.some(branch => branch.id === selected)) throw new Error("Dashboard branch is outside your access.");
   const branches = available.filter(branch => !selected || branch.id === selected);
   const base: DashboardServiceOverview = {

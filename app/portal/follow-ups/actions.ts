@@ -86,6 +86,12 @@ export async function createFollowUp(_state: FollowUpActionState, form: FormData
   let memberId = "", recordId = "";
   try {
     const payload = validate(form);
+    const caseAction = form.has("case_action") ? text(form, "case_action") : null;
+    const caseId = text(form, "case_id");
+    if (caseAction !== null && !["history", "schedule", "resolve"].includes(caseAction)) throw new FollowUpValidationError("Choose what should happen after this contact.");
+    if (caseAction === "schedule" && !payload.fields.next_follow_up_date) throw new FollowUpValidationError("Choose a date for the next follow-up.");
+    if (caseId && !isUuid(caseId)) throw new FollowUpValidationError("The follow-up case is invalid. Reopen the form and try again.");
+    if (caseAction === "resolve") payload.fields.next_follow_up_date = null;
     await assertBranch(admin, access, payload.branchId);
     const { data: member, error } = await admin.from("members").select("id, church_branch_id").eq("id", payload.memberId).maybeSingle();
     if (error) throw error;
@@ -93,7 +99,14 @@ export async function createFollowUp(_state: FollowUpActionState, form: FormData
     payload.fields.followed_up_by = await performerName(admin, payload.fields.followed_up_by, access.user.id);
     const result = await admin.from("member_follow_ups").insert({ ...payload.fields,
       member_id: payload.memberId, church_branch_id: payload.branchId, created_by: access.user.id,
+      ...(caseAction && { case_action: caseAction, ...(caseId && { case_id: caseId }) }),
     }).select("id").single();
+    if (result.error?.message === "Schedule the next follow-up or resolve the active case.") {
+      throw new FollowUpValidationError(result.error.message);
+    }
+    if (result.error?.message === "The active follow-up case has changed.") {
+      throw new FollowUpValidationError("This case has changed. Open the Follow-ups list and try again.");
+    }
     if (result.error) throw result.error;
     if (!result.data) throw new Error("Insert returned no follow-up.");
     recordId = result.data.id; memberId = payload.memberId;
@@ -126,4 +139,13 @@ export async function updateFollowUp(id: string, _state: FollowUpActionState, fo
     memberId = existing.member_id;
   } catch (error) { return failure(error); }
   finish(access, memberId, id, true, form.get("returnTo"));
+}
+
+export async function reopenFollowUpCase(id: string): Promise<FollowUpActionState> {
+  const access = await requireFollowUpsPermission("follow_ups.update");
+  if (!isUuid(id)) return { error: "The follow-up case is invalid." };
+  const { error } = await createAdminClient().rpc("reopen_member_follow_up_case", { p_actor_id: access.user.id, p_case_id: id });
+  if (error) return { error: "This case could not be reopened. It may have been replaced or the member may be outside your branch." };
+  revalidatePath("/portal/follow-ups");
+  return { error: null };
 }

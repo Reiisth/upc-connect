@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 
 export type RecordMobileSummary = {
   title: string;
+  titleHref?: string;
+  onTitleClick?: () => void;
   subtitle?: ReactNode;
   meta?: ReactNode;
   metaClassName?: string;
@@ -26,7 +28,14 @@ export function RecordMobileCard({ summary, fields, actions }: { summary: Record
   return <details className="group/record rounded-3xl border border-slate-200 bg-white">
     <summary className={cn("flex min-h-16 cursor-pointer list-none items-center gap-2.5 rounded-3xl p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5D94E8] [&::-webkit-details-marker]:hidden", summary.paddingClassName)}>
       {summary.avatarName && <MemberAvatar name={summary.avatarName} status={summary.memberStatus} showStatus={summary.memberStatus === "active" || summary.memberStatus === "inactive"} />}
-      <div className="min-w-0 flex-1"><p title={summary.title} className="line-clamp-2 break-words text-sm font-semibold leading-snug text-[#203264]">{summary.title}</p>{summary.subtitle && <div className="mt-1 break-words text-xs leading-relaxed text-slate-500">{summary.subtitle}</div>}</div>
+      <div className="min-w-0 flex-1">
+        {summary.onTitleClick ? <button type="button" aria-haspopup="dialog" onClick={summary.onTitleClick} className="inline-flex max-w-full items-center gap-1.5 text-left text-sm font-semibold leading-snug text-[#203264] hover:underline">
+          <span className="line-clamp-2 break-words">{summary.title}</span><ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
+        </button> : summary.titleHref ? <Link preserveContext href={summary.titleHref} title={summary.title} className="inline-flex max-w-full items-center gap-1.5 text-sm font-semibold leading-snug text-[#203264] hover:underline">
+          <span className="line-clamp-2 break-words">{summary.title}</span><ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
+        </Link> : <p title={summary.title} className="line-clamp-2 break-words text-sm font-semibold leading-snug text-[#203264]">{summary.title}</p>}
+        {summary.subtitle && <div className="mt-1 break-words text-xs leading-relaxed text-slate-500">{summary.subtitle}</div>}
+      </div>
       <div className={`min-w-0 max-w-[45%] shrink-0 space-y-2 text-right ${summary.metaClassName ?? ""}`}><div className="overflow-x-auto text-xs tabular-nums text-slate-600">{summary.meta}</div><ChevronDown aria-hidden="true" className="ml-auto h-3 w-3 text-slate-400 transition-transform group-open/record:rotate-180" /></div>
     </summary>
     <div className={cn("space-y-3 border-t border-slate-100 p-3", summary.paddingClassName)}>

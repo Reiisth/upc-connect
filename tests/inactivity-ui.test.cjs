@@ -40,6 +40,15 @@ test('name, derived-status and minimum-absence filters operate on calculated res
   assert.equal(filterInactivityRows(data, { search: 'missing', status: 'all', minimumAbsences: 0 }).length, 0);
 });
 
+test('attendance action opens the member attendance tab and preserves the inactivity return path', () => {
+  const Table = loadTypeScript('app/portal/inactivity/InactivityTable.tsx').default;
+  const render = canViewAttendance => renderToStaticMarkup(React.createElement(Table, { rows: rows(), canViewAttendance }));
+  assert.doesNotMatch(render(false), /View attendance records/);
+  const html = render(true);
+  assert.match(html, /\/portal\/members\/absent\?tab=attendance&amp;returnTo=%2Fportal%2Finactivity/);
+  assert.match(html, /View attendance records/);
+});
+
 test('low recent rate has no bearing on active status and percentages show their actual denominator', () => {
   const data = rows(4);
   assert.equal(data[0].recentAttendanceRate, 0);

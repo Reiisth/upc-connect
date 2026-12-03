@@ -57,6 +57,8 @@ export type ContributionMetrics = ContributionAmounts & {
   byContributionType: (ContributionAmounts & { contributionType: string })[];
   byPaymentMethod: (ContributionAmounts & { paymentMethod: string })[];
   trend: (ContributionAmounts & { periodStart: string })[];
+  trendByType?: { contributionType: string; periodStart: string; totalAmount: string }[];
+  byPaymentAndType?: { contributionType: string; paymentMethod: string; totalAmount: string }[];
 };
 export type BaptismCounts = { total: number; water: number; holyGhost: number; undatedRecords: number };
 export type BaptismMetrics = BaptismCounts & {
@@ -89,7 +91,7 @@ export type AnalyticsAggregates = {
   membershipTrend: Group<{ periodStart: string; recordsAdded: number; firstAttendances: number }>[];
   attendance: Group<AttendanceCounts>[];
   attendanceByType: Group<AttendanceCounts & { serviceType: string }>[];
-  attendanceTrendByType?: AttendanceTypePoint[];
+  attendanceTrendByType?: (AttendanceTypePoint & { branchId?: string | null })[];
   attendanceTrend: Group<AttendanceSeriesPoint>[];
   weeklyAttendance: Group<WeeklyAttendancePoint>[];
   followUps: Group<{ total: number; uniqueMembers: number }>[];
@@ -102,6 +104,8 @@ export type AnalyticsAggregates = {
   contributionByType: Group<ContributionAmounts & { contributionType: string }>[];
   contributionByPaymentMethod: Group<ContributionAmounts & { paymentMethod: string }>[];
   contributionTrend: Group<ContributionAmounts & { periodStart: string }>[];
+  contributionTrendByType?: Group<NonNullable<ContributionMetrics["trendByType"]>[number]>[];
+  contributionByPaymentAndType?: Group<NonNullable<ContributionMetrics["byPaymentAndType"]>[number]>[];
   baptisms: Group<BaptismCounts>[];
   baptismTrend: Group<{ periodStart: string; total: number; water: number; holyGhost: number }>[];
 };

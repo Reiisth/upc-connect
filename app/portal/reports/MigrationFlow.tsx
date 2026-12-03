@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowRight, ArrowRightLeft, RotateCcw } from "lucide-react";
+import { dashboardChartTitle } from "./dashboard-layout";
+import { MIGRATION_CHART_COLORS } from "@/lib/chart-colors";
 import { Card, CardContent } from "@/components/ui/card";
 import { ChartLegend } from "@/components/ui/chart-legend";
 import { ChartTooltip } from "@/components/ui/chart-tooltip";
@@ -25,10 +27,14 @@ export default function MigrationFlow({ data, compact = false, range }: { data: 
   const svg=useRef<SVGSVGElement>(null);
   const closeTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   const [anchor,setAnchor]=useState<ChartTooltipAnchor|null>(null);
-  const flowKinds=[{key:"transfer",label:"Transfers",color:"#5D94E8"},{key:"departure",label:"Departures",color:"#B96D63"},{key:"return",label:"Returns",color:"#82B685"}];
+  const flowKinds = [
+    { key: "transfer", label: "Transfers", color: MIGRATION_CHART_COLORS.transfer },
+    { key: "departure", label: "Departures", color: MIGRATION_CHART_COLORS.departure },
+    { key: "return", label: "Returns", color: MIGRATION_CHART_COLORS.return },
+  ];
   const [inspected, setInspected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
-  const model = useMemo(() => {const all=migrationFlowModel(data,true);return {...all,flows:all.flows.filter(flow=>visibleKinds.includes(flow.kind)).map(flow=>({...flow,color:flow.kind==="transfer"?"#5D94E8":flow.color}))};},[data,visibleKinds]);
+  const model = useMemo(() => {const all=migrationFlowModel(data,true);return {...all,flows:all.flows.filter(flow=>visibleKinds.includes(flow.kind)).map(flow=>({...flow,color:MIGRATION_CHART_COLORS[flow.kind]}))};},[data,visibleKinds]);
   const layout = useMemo(() => layoutMigrationFlows(model,compact),[model,compact]);
   const nodes = new Map(model.nodes.map(node => [node.id,node]));
   const branches = model.nodes.filter(node => node.category === "branch");
@@ -99,10 +105,9 @@ export default function MigrationFlow({ data, compact = false, range }: { data: 
     </ul>;
   }
 
-  return <Card className="h-full min-w-0"><CardContent className="space-y-4 p-4 sm:p-5">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h3 id={`${prefix}-title`} className="flex items-center gap-2 text-lg font-semibold text-[#203264]"><ArrowRightLeft className="h-5 w-5 text-[#365FA6]" aria-hidden="true" />Member Flow</h3>
-      </div>
+  return <Card className="h-full min-w-0"><CardContent className="space-y-3 p-4">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <h3 id={`${prefix}-title`} className={`flex items-center gap-2 ${dashboardChartTitle}`}><ArrowRightLeft className="size-4 text-[#365FA6]" aria-hidden="true" />Member Flow</h3>
       <span className="rounded-full bg-[#EEF3FB] px-3 py-1.5 text-sm font-semibold tabular-nums text-[#203264]">{number(total)} {includeExternal ? "movements" : "transfers"}</span>
     </div>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

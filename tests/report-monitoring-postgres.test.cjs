@@ -67,6 +67,22 @@ test('database monitoring matches the existing calculator for edge cases and fou
   }
   for(const r of ['anon','authenticated'])assert.match(sql(`SET ROLE ${r}; SELECT get_report_monitoring('${actor}',${array(d.branches.map(b=>b.id))},'${d.anchor}');`,database,true),/permission denied/);
   for(const r of ['anon','authenticated'])assert.match(sql(`SET ROLE ${r}; SELECT get_report_monitoring_totals('${actor}',${array(d.branches.map(b=>b.id))},'${d.anchor}');`,database,true),/permission denied/);
+  const signal = flag => `SELECT reconcile_member_follow_up_signals('[{"memberId":"${neverAttended}","branchId":"${branchId}","needsFollowUp":${flag}}]');`;
+  const caseState = () => sql(`SELECT count(*) || ':' || coalesce(max(next_due_date)::text, 'none') FROM member_follow_up_cases WHERE member_id='${neverAttended}' AND closed_at IS NULL;`);
+  const attempt = (date, action, next = 'NULL') => `INSERT INTO member_follow_ups (member_id,church_branch_id,follow_up_date,method,outcome,case_action,next_follow_up_date)
+    VALUES ('${neverAttended}','${branchId}','${date}','call','contacted','${action}',${next});`;
+  sql(signal(true) + signal(true));
+  assert.equal(caseState(), '1:none');
+  sql(attempt('2026-11-20', 'schedule', "'2026-11-27'"));
+  assert.equal(caseState(), '1:2026-11-27');
+  sql(attempt('2026-11-19', 'resolve'));
+  assert.equal(caseState(), '1:2026-11-27', 'A backdated entry must preserve the current task');
+  sql(attempt('2026-11-26', 'resolve') + signal(true));
+  assert.equal(caseState(), '0:none', 'A continuous flag must not recreate a resolved case');
+  assert.equal(sql(`SELECT count(*) FROM member_follow_ups WHERE member_id='${neverAttended}' AND case_id IS NOT NULL;`), '3');
+  sql(signal(false) + signal(true));
+  assert.equal(caseState(), '1:none', 'A new flag opens a new case');
+  assert.match(sql(`SET ROLE service_role; ${signal(true)}`,database,true), /permission denied/);
   sql(`UPDATE church_branches SET is_active=false WHERE id='${d.branches[1].id}';`);
   assert.deepEqual(JSON.parse(sql(`SET ROLE service_role; SELECT get_report_monitoring('${actor}',${array([d.branches[1].id])},'${d.anchor}');`)),[]);
   assert.match(sql(`SET ROLE service_role; SELECT get_report_monitoring('${other}',${array([d.branches[0].id])},'${d.anchor}');`,database,true),/outside your access/);

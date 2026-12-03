@@ -44,7 +44,9 @@ export function assembleAnalytics(input: {
         recordCreationTrend: membershipTrend.map((point) => ({ periodStart: point.periodStart, value: point.recordsAdded })),
         firstAttendanceTrend: membershipTrend.map((point) => ({ periodStart: point.periodStart, value: point.firstAttendances })),
       },
-      attendance: { ...attendance, byServiceType: group(data.attendanceByType, id), trend: group(data.attendanceTrend, id), trendByServiceType: id === null ? data.attendanceTrendByType : undefined, weekly,
+      attendance: { ...attendance, byServiceType: group(data.attendanceByType, id), trend: group(data.attendanceTrend, id),
+        trendByServiceType: data.attendanceTrendByType && (id === null || data.attendanceTrendByType.some(row => row.branchId != null))
+          ? group(data.attendanceTrendByType.map(row => ({ ...row, branchId: row.branchId ?? null })), id) : undefined, weekly,
         eligibleCompletedServiceWeeks: weekly.filter((week) => week.isFinished && !week.isPartialRange).length },
       inactivity: input.inactivityTotals
         ? group(input.inactivityTotals,id)[0] ?? summarizeInactivity([])
@@ -54,7 +56,9 @@ export function assembleAnalytics(input: {
         byMethod: group(data.followUpByMethod, id), byOutcome: group(data.followUpByOutcome, id),
         latestByOutcome: group(data.followUpLatestByOutcome, id), trend: group(data.followUpTrend, id) },
       contributions: { ...group(data.contributions, id)[0] ?? { count: 0, totalAmount: "0.00", averageAmount: null },
-        byContributionType: group(data.contributionByType, id), byPaymentMethod: group(data.contributionByPaymentMethod, id), trend: group(data.contributionTrend, id) },
+        byContributionType: group(data.contributionByType, id), byPaymentMethod: group(data.contributionByPaymentMethod, id), trend: group(data.contributionTrend, id),
+        trendByType: data.contributionTrendByType && group(data.contributionTrendByType, id),
+        byPaymentAndType: data.contributionByPaymentAndType && group(data.contributionByPaymentAndType, id) },
       baptisms: { ...group(data.baptisms, id)[0] ?? { total: 0, water: 0, holyGhost: 0, undatedRecords: 0 }, trend: group(data.baptismTrend, id) },
     };
   }

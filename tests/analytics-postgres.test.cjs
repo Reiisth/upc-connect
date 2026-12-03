@@ -157,6 +157,18 @@ test('analytics RPC against disposable PostgreSQL', { skip: !enabled }, async (t
       assert.equal(money.totalAmount, '0.31');
       assert.equal(money.averageAmount, '0.16');
     });
+    await t.test('chart breakdowns include exact amounts and attendance types within authorized branch scope', () => {
+      sql(readFileSync(path.join(__dirname, '../supabase/migrations/20261203090000_dashboard_chart_breakdowns.sql'), 'utf8'));
+      const data = report([a, b]);
+      assert.equal(data.contributionTrendByType.find(row => row.branchId === null && row.periodStart === '2026-10-12' && row.contributionType === 'tithe').totalAmount, '0.05');
+      assert.equal(data.contributionByPaymentAndType.find(row => row.branchId === a && row.paymentMethod === 'gcash' && row.contributionType === 'love_offering').totalAmount, '0.20');
+      assert.equal(data.contributionByPaymentAndType.find(row => row.branchId === null && row.paymentMethod === 'cash' && row.contributionType === 'tithe').totalAmount, '0.10');
+      assert.ok(data.attendanceTrendByType.some(row => row.branchId === a && row.serviceType === 'prayer_meeting' && row.physicalCheckIns === 1));
+      for (const key of ['attendanceTrendByType', 'contributionTrendByType', 'contributionByPaymentAndType']) {
+        assert.ok(data[key].every(row => [a, b, null].includes(row.branchId)));
+        assert.ok(report([a])[key].every(row => [a, null].includes(row.branchId)));
+      }
+    });
     await t.test('direct browser RPC roles cannot supply arbitrary branch arrays', () => {
       for (const role of ['anon', 'authenticated']) assert.match(sql(`SET ROLE ${role}; SELECT get_reports_analytics(ARRAY['${a}'::uuid], '2026-10-01','2026-10-25','day','2026-10-29');`, { fail: true }), /42501/);
       assert.equal(JSON.parse(sql(`SET ROLE service_role; SELECT get_reports_analytics(ARRAY['${a}'::uuid], '2026-10-01','2026-10-25','day','2026-10-29');`)).version, 1);

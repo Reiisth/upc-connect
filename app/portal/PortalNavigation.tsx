@@ -103,9 +103,15 @@ export default function PortalNavigation({ permissions, variant }: PortalNavigat
 
   if (variant === "mobile") {
     if (!visibleGroups.length) return null;
-    return <MobileNavigation groups={visibleGroups.map(group => ({
+    return <MobileNavigation profilesShortcut={hasPermission(permissions, "profile.view") && (
+      <ActiveNavigationLink href="/portal/profile" label="My Profiles"
+        className="flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6]"
+        activeClassName="bg-[#DCEAFE] text-[#203264]" inactiveClassName="bg-[#F4F8FD] text-[#203264] hover:bg-[#EEF3FB]">
+        <IdCardLanyard className="size-4" aria-hidden="true" /> My Profiles
+      </ActiveNavigationLink>
+    )} groups={visibleGroups.map(group => ({
       label: group.label,
-      items: group.items.map(item => ({ href: item.href, label: item.label, link: <NavigationLink item={item} /> })),
+      items: group.items.map(item => ({ href: item.href, link: <NavigationLink item={item} /> })),
     }))} />;
   }
 

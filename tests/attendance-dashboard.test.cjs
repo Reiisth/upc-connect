@@ -99,12 +99,13 @@ test('large service scopes paginate metadata and batch SQL counts without downlo
 test('effective authorized branch count drives date charts and Attendance palette is explicit',()=>{
  const {attendanceChartMode,ATTENDANCE_COLORS}=loadTypeScript('lib/attendance-dashboard-model.ts');
  assert.equal(attendanceChartMode('2026-11-01',null,1),'doughnut');assert.equal(attendanceChartMode('2026-11-01',null,2),'stacked');assert.equal(attendanceChartMode(null,null,1),'line');
- assert.equal(ATTENDANCE_COLORS.present,'#365FA6');assert.equal(ATTENDANCE_COLORS.excused,'#8BAFE5');assert.equal(ATTENDANCE_COLORS.absent,'#CBD5E1');
+ const {CHART_COLORS}=loadTypeScript('lib/chart-colors.ts');
+ assert.deepEqual(Object.values(ATTENDANCE_COLORS),[CHART_COLORS[0],CHART_COLORS[2],CHART_COLORS[1]]);
  const React=require('react'),{renderToStaticMarkup}=require('react-dom/server');let chart,stateIndex=0;
  const Dashboard=loadTypeScript('app/portal/attendance/AttendanceMiniDashboard.tsx',{'./dashboard-actions':{},'@/app/portal/reports/ReportChart':{__esModule:true,default:props=>{chart=props;return null;}},react:{...React,useState:initial=>[stateIndex++===0?'2026-11-01':initial,()=>{}]}}).default;
  const initial={branchId:null,date:'2026-11-01',from:'2026-11-01',to:'2026-11-01',latest:null,average:null,totalMembers:10,qualifyingServices:0,trend:[],byBranch:[{id:'a',name:'South',present:2,excused:1,absent:1}]};
  renderToStaticMarkup(React.createElement(Dashboard,{initial,branches:[{id:'a',name:'South'}],branchFilter:'all',onBranchChange(){}}));
- assert.equal(chart.kind,'doughnut');assert.match(chart.description,/South/);assert.deepEqual(Array.from(chart.categoryColors),['#365FA6','#8BAFE5','#CBD5E1']);
+ assert.equal(chart.kind,'doughnut');assert.match(chart.description,/South/);assert.deepEqual(Array.from(chart.categoryColors),Object.values(ATTENDANCE_COLORS));
 });
 
 test('camera-first scanner renders square target and sanitized QR-only recent list without manual entry',()=>{

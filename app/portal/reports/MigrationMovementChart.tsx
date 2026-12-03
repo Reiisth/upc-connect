@@ -1,5 +1,7 @@
 "use client";
 
+import { MIGRATION_CHART_COLORS } from "@/lib/chart-colors";
+
 import { useEffect, useId, useRef, useState } from "react";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -10,10 +12,10 @@ import ReportChart from "./ReportChart";
 import { formatReportDate } from "./presentation";
 
 const MOVEMENTS = [
-  { key: "incoming", label: "Transfers In", color: "#5D94E8" },
-  { key: "outgoing", label: "Transfers Out", color: "#94A3B8" },
-  { key: "departures", label: "Departures", color: "#B96D63" },
-  { key: "returns", label: "Returns", color: "#82B685" },
+  { key: "incoming", label: "Transfers In", color: MIGRATION_CHART_COLORS.transfer },
+  { key: "outgoing", label: "Transfers Out", color: MIGRATION_CHART_COLORS.outgoing },
+  { key: "departures", label: "Departures", color: MIGRATION_CHART_COLORS.departure },
+  { key: "returns", label: "Returns", color: MIGRATION_CHART_COLORS.return },
 ] as const;
 
 export default function MigrationMovementChart({ trend, branches = [], range, grouping = "week" }: {

@@ -8,7 +8,7 @@ import { BranchCard } from "@/components/ui/branch-card";
 import { useRecordDateRange } from "@/components/ui/record-date-range";
 import { TableFilters } from "@/components/ui/table-filters";
 
-import { usePortalBranch } from "@/components/portal-branch-context";
+import { PageBranchFilter, usePageBranchFilter } from "@/components/ui/page-branch-filter";
 import { useListState } from "@/lib/use-list-state";
 
 import { Pagination } from "@/components/ui/pagination";
@@ -61,6 +61,7 @@ export default function ServicesTable({
   services,
   serviceTypes,
   serviceTypeNames,
+  branches,
   canEdit,
   actions,
   introduction,
@@ -68,7 +69,7 @@ export default function ServicesTable({
   const [page, setPage] = useListState("page", 1);
   const [sortBy] = useListState("sortBy", "schedule");
   const [search, setSearch] = useListState("search", "");
-  const branchFilter = usePortalBranch().branchId ?? "all";
+  const { branch: branchFilter, localBranch, setBranch, showBranch } = usePageBranchFilter(branches);
   const [typeFilter, setTypeFilter] = useListState("typeFilter", "all");
   const [statusFilter, setStatusFilter] = useListState("statusFilter", "all");
 
@@ -116,13 +117,14 @@ export default function ServicesTable({
   const currentPage = Math.min(page, totalPages);
   const paginatedServices = filteredServices;
 
-  const hasFilters =
+  const hasFilters = localBranch !== "all" ||
     dates.active || search.trim() !== "" ||
 
     typeFilter !== "all" ||
     statusFilter !== "all";
 
   function clearFilters() {
+    setBranch("all");
     dates.clear();
     setPage(1);
     setSearch("");
@@ -168,7 +170,7 @@ export default function ServicesTable({
           />
 
 
-      <TableFilters activeCount={[statusFilter !== "all", typeFilter !== "all"].filter(Boolean).length}><TableColumnFilter label="Service Status" value={statusFilter} onChange={(value) => { setStatusFilter(value); setPage(1); }} options={[{ value: "all", label: "All statuses" }, ...SERVICE_STATUSES.map((status) => ({ value: status, label: formatServiceStatus(status) }))]} />
+      <TableFilters activeCount={Number(localBranch !== "all") + [statusFilter !== "all", typeFilter !== "all"].filter(Boolean).length}><PageBranchFilter branches={branches} value={localBranch} onChange={value => { setBranch(value); setPage(1); }} /><TableColumnFilter label="Service Status" value={statusFilter} onChange={(value) => { setStatusFilter(value); setPage(1); }} options={[{ value: "all", label: "All statuses" }, ...SERVICE_STATUSES.map((status) => ({ value: status, label: formatServiceStatus(status) }))]} />
 <TableColumnFilter label="Service Type" value={typeFilter} onChange={(value) => { setTypeFilter(value); setPage(1); }} options={[{ value: "all", label: "All types" }, ...serviceTypes.map((type) => ({ value: type.key, label: type.name }))]} />
 </TableFilters>
 <TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort services" />
@@ -203,14 +205,14 @@ export default function ServicesTable({
             {filteredServices.length === 0 ? (
               <TableRow><TableCell colSpan={canEdit ? 3 : 2}><p role="status" className="py-3 text-center text-sm text-slate-500">No services match the current filters.</p></TableCell></TableRow>
             ) : paginatedServices.map((service) => (
-              <TableRow key={service.id} mobile={{title:service.name,subtitle:`${service.branch?.name ?? "Unknown branch"} | ${formatServiceDate(service.serviceDate)} ${formatStartTime(service.startTime)}`,meta:<ServiceStatusIcon status={service.status} />,href:`/portal/services/${service.id}`,linkLabel:"View Service"}}>
+              <TableRow key={service.id} mobile={{title:service.name,subtitle:`${showBranch ? (service.branch?.name ?? "Unknown branch") + " | " : ""}${formatServiceDate(service.serviceDate)} ${formatStartTime(service.startTime)}`,meta:<ServiceStatusIcon status={service.status} />,href:`/portal/services/${service.id}`,linkLabel:"View Service"}}>
                 <TableCell data-label="Service" data-sort-value={service.name}>
                   <div className="flex items-start gap-3">
                     <div className="min-w-0">
                       <div className="mb-2"><ServiceStatusIcon status={service.status} /></div>
                       <Link preserveContext href={`/portal/services/${service.id}`} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:text-[#365FA6] hover:underline">{service.name}<ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /></Link>
 
-                      <p className="mt-1 text-xs text-slate-500">{service.branch?.name ?? "Unknown branch"}</p>
+                      {showBranch && <p className="mt-1 text-xs text-slate-500">{service.branch?.name ?? "Unknown branch"}</p>}
                       <p className="mt-1 text-xs text-slate-500">{formatServiceDate(service.serviceDate)} · {formatStartTime(service.startTime)}</p>
                     </div>
                   </div>

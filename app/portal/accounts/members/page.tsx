@@ -60,6 +60,7 @@ async function MemberAccountsContent() {
       userId: string;
       members: string[];
       memberSortNames: string[];
+      branchIds: Set<string>;
     }
   >();
 
@@ -95,11 +96,13 @@ async function MemberAccountsContent() {
     if (existing) {
       existing.members.push(fullName);
       existing.memberSortNames.push(memberNameSortKey(fullName,member.last_name));
+      if (member.church_branch_id) existing.branchIds.add(member.church_branch_id);
     } else {
       accountMap.set(link.user_id, {
         userId: link.user_id,
         members: [fullName],
         memberSortNames: [memberNameSortKey(fullName,member.last_name)],
+        branchIds: new Set(member.church_branch_id ? [member.church_branch_id] : []),
       });
     }
   }
@@ -125,6 +128,7 @@ async function MemberAccountsContent() {
       email: user.email ?? "—",
       members: account.members,
       memberSortNames: account.memberSortNames,
+      branchIds: [...account.branchIds],
       archivedAt: profile.archived_at,
       canChangeAccount: targets.get(account.userId)?.canChangeAccount ?? false,
     };

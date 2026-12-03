@@ -2,8 +2,9 @@ import { getPortalBranchId } from "@/lib/portal-branch-server";
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { FollowUpAccess } from "./access";
+import { manilaDateFromTimestamp } from "@/lib/inactivity/calculate";
 import {
-  isUuid, memberName, type FollowUpBranch, type FollowUpMember, type FollowUpPerformer, type FollowUpRecord,
+  isUuid, memberName, type FollowUpBranch, type FollowUpMember, type FollowUpPerformer, type FollowUpRecord, type FollowUpListRow,
 } from "./types";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -56,7 +57,7 @@ export async function loadFollowUpFormOptions(access: FollowUpAccess, admin: Adm
 }
 
 const recordSelect = `id, church_branch_id, member_id, follow_up_date, method, outcome,
-  followed_up_by, notes, next_follow_up_date, created_by,
+  followed_up_by, notes, next_follow_up_date, created_by, case_id,
   member:members!member_follow_ups_member_id_fkey(first_name, middle_name, last_name),
   branch:church_branches!member_follow_ups_church_branch_id_fkey(name, is_active)`;
 
@@ -64,7 +65,7 @@ type Related<T> = T | T[] | null;
 type RecordRow = {
   id: string; church_branch_id: string; member_id: string; follow_up_date: string;
   method: FollowUpRecord["method"]; outcome: FollowUpRecord["outcome"];
-  followed_up_by: string | null; notes: string | null; next_follow_up_date: string | null; created_by: string | null;
+  followed_up_by: string | null; notes: string | null; next_follow_up_date: string | null; created_by: string | null; case_id: string | null;
   member: Related<{ first_name: string | null; middle_name: string | null; last_name: string | null }>;
   branch: Related<{ name: string; is_active: boolean }>;
 };
@@ -76,6 +77,7 @@ function mapRecord(row: RecordRow): FollowUpRecord {
     branchId: row.church_branch_id, branchName: branch?.name ?? "Unknown branch", branchIsActive: branch?.is_active ?? false,
     followUpDate: row.follow_up_date, method: row.method, outcome: row.outcome, followedUpBy: row.followed_up_by,
     performerName: row.followed_up_by, notes: row.notes, nextFollowUpDate: row.next_follow_up_date, createdBy: row.created_by,
+    caseId: row.case_id,
   };
 }
 
@@ -89,6 +91,52 @@ export async function loadFollowUpRecords(access: FollowUpAccess, admin: Admin, 
     return query.order("follow_up_date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(from, to);
   });
   return (rows as unknown as RecordRow[]).map(mapRecord);
+}
+
+export async function loadFollowUpQueue(access: FollowUpAccess, admin: Admin, branches: FollowUpBranch[]): Promise<FollowUpListRow[]> {
+  const selected = await getPortalBranchId();
+  const ids = branches.filter(branch => !selected || branch.id === selected).map(branch => branch.id);
+  if (!ids.length) return [];
+  const activeIds = branches.filter(branch => branch.isActive && ids.includes(branch.id)).map(branch => branch.id);
+  if (activeIds.length) {
+    const { error } = await admin.rpc("sync_member_follow_up_cases", {
+      p_actor_id: access.user.id, p_branch_ids: activeIds, p_permission: "follow_ups.view",
+    });
+    if (error) throw new Error("Unable to refresh follow-up cases. Please try again.");
+  }
+  const [records, cases] = await Promise.all([
+    loadFollowUpRecords(access, admin),
+    allRows((from, to) => admin.from("member_follow_up_cases")
+      .select("id,member_id,church_branch_id,opened_at,closed_at,close_reason,next_due_date,member:members(first_name,middle_name,last_name)")
+      .in("church_branch_id", ids).order("opened_at", { ascending: false }).order("id").range(from, to)),
+  ]);
+  const attemptsByCase = new Map<string, FollowUpRecord[]>();
+  for (const record of records) {
+    if (!record.caseId) continue;
+    const attempts = attemptsByCase.get(record.caseId) ?? [];
+    attempts.push(record);
+    attemptsByCase.set(record.caseId, attempts);
+  }
+  const caseRows = cases.map((entry): FollowUpListRow => {
+    const member = related(entry.member);
+    const branch = branches.find(branch => branch.id === entry.church_branch_id);
+    const followUpCase = {
+      id: entry.id, memberId: entry.member_id, memberName: member ? memberName(member) : "Unknown member",
+      memberLastName: member?.last_name ?? null, branchId: entry.church_branch_id, branchName: branch?.name ?? "Unknown branch",
+      branchIsActive: branch?.isActive ?? false, openedDate: manilaDateFromTimestamp(entry.opened_at) ?? "",
+      closedAt: entry.closed_at, closeReason: entry.close_reason, nextDueDate: entry.next_due_date,
+    };
+    const attempts = attemptsByCase.get(entry.id) ?? [];
+    const contact = attempts[0] ?? {
+      method: "call", outcome: "needs_follow_up", followUpDate: followUpCase.openedDate,
+      followedUpBy: null, performerName: null, notes: null, createdBy: null,
+    } as const;
+    return {
+      ...contact, ...followUpCase, nextFollowUpDate: followUpCase.nextDueDate,
+      followUpCase, attempts, awaitingFirstContact: !attempts.length,
+    };
+  });
+  return [...caseRows, ...records.filter(record => !record.caseId).map(record => ({ ...record, nextFollowUpDate: null, attempts: [record] }))];
 }
 
 export async function loadFollowUpForEdit(access: FollowUpAccess, admin: Admin, id: string): Promise<FollowUpRecord | null> {

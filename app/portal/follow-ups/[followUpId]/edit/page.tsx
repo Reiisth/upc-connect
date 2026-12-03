@@ -30,7 +30,7 @@ async function EditFollowUpContent({ params, searchParams }: Props) {
       description="Correct this historical action. Its original member, branch and recorder remain unchanged." />
     {(await searchParams).saved === "1" && <p role="status" className="text-sm text-emerald-700">Follow-up updated successfully.</p>}
     {!row.branchIsActive ? <EmptyState title="This branch is inactive" description="History is preserved. Corrections require the record’s stored branch to be active." /> :
-      <FollowUpForm action={updateFollowUp.bind(null, row.id)} immutable cancelHref={back}
+      <FollowUpForm action={updateFollowUp.bind(null, row.id)} immutable cancelHref={back} caseId={row.caseId ?? undefined}
         branches={[{ id: row.branchId, name: row.branchName, code: null, isActive: row.branchIsActive }]}
         members={[{ id: row.memberId, name: row.memberName, branchId: row.branchId, isArchived: false }]}
         initialValues={{ branchId: row.branchId, memberId: row.memberId, followUpDate: row.followUpDate, method: row.method, outcome: row.outcome,

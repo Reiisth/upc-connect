@@ -1,14 +1,14 @@
 import { Card, CardContent, CardHeader, standardCardPadding } from "@/components/ui/card";
 import { PageContainer } from "@/components/ui/page-container";
 import { Skeleton } from "@/components/ui/skeleton";
-import { dashboardOverviewGrid, dashboardSecondaryGrid, dashboardSecondaryCardBody, membershipChartsGrid, membershipPlotHeight } from "./dashboard-layout";
+import { dashboardChartHeader, dashboardMetricCard, dashboardMetricGrid, dashboardOverviewGrid, dashboardSecondaryGrid, dashboardSecondaryCardBody, membershipChartsGrid, membershipPlotHeight } from "./dashboard-layout";
 
 const sections = ["Membership", "Departments", "Attendance", "Migration Analytics", "Inactivity", "Follow-ups", "Contributions", "Baptisms"];
 
 function ChartSkeleton({ variant, height }: { variant: "donut" | "line"; height: number }) {
   const donut = variant === "donut";
-  return <Card className="flex min-w-0 flex-col rounded-2xl border-slate-100">
-    <CardHeader className={donut ? "p-4 pb-2" : "p-4 pb-1"}>
+  return <Card className="flex min-w-0 flex-col">
+    <CardHeader className={donut ? "p-4 pb-2" : dashboardChartHeader}>
       <Skeleton className="my-0.5 h-4 w-44 max-w-full" />
       {donut && <Skeleton className="h-3 w-32" />}
     </CardHeader>
@@ -92,11 +92,11 @@ export function DashboardSkeleton() {
             </div>
             <Card className="min-w-0"><CardContent className="min-w-0 space-y-4 p-4 sm:p-6">
               <Skeleton className="h-7 w-32" />
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {[0, 1, 2, 3].map(index => <div key={index} className="min-w-0 space-y-1 rounded-xl border border-slate-200 bg-white p-4">
+              <div className={`${dashboardMetricGrid} xl:grid-cols-4`}>
+                {[0, 1, 2, 3].map(index => <Card key={index} className={dashboardMetricCard}>
                   <Skeleton className="h-6 w-32 max-w-full" />
                   <div className="flex flex-wrap items-center justify-between gap-1"><Skeleton className="h-7 w-16" />{(index === 1 || index === 2) && <Skeleton className="h-6 w-14" />}</div>
-                </div>)}
+                </Card>)}
               </div>
               <div className={membershipChartsGrid}>
                 <ChartSkeleton variant="donut" height={membershipPlotHeight.distribution} />

@@ -6,13 +6,14 @@ import { Button } from "@/components/ui/button";
 import { BranchCard } from "@/components/ui/branch-card";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { PageBranchFilter } from "@/components/ui/page-branch-filter";
 import { Select } from "@/components/ui/select";
 import type { AnalyticsBranch } from "@/lib/analytics/types";
 import { REPORT_PRESETS, type ReportFilterValues } from "./filters";
 
 
-export default function ReportFilters({ branches, values, onFiltersChange, context, action = "/portal/reports" }: {
-  branches: readonly AnalyticsBranch[]; values: ReportFilterValues; onFiltersChange?: () => void; action?: string; context?: ReactNode;
+export default function ReportFilters({ branches, values, onFiltersChange, context, action = "/portal/reports", showBranchFilter = true }: {
+  branches: readonly AnalyticsBranch[]; values: ReportFilterValues; onFiltersChange?: () => void; action?: string; context?: ReactNode; showBranchFilter?: boolean;
 }) {
   const [preset, setPreset] = useState(values.preset);
   const form = <form action={action} method="get" onChange={onFiltersChange} onSubmit={onFiltersChange}
@@ -27,6 +28,7 @@ export default function ReportFilters({ branches, values, onFiltersChange, conte
           <option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option>
         </Select>
       </FormField>
+      {showBranchFilter && <PageBranchFilter branches={branches} name="branch" defaultValue={values.branch} />}
       <Button type="submit" disabled={!branches.length} className="w-full"><Filter className="h-4 w-4" />Apply filters</Button>
       <div className={preset === "custom" ? "grid gap-4 sm:col-span-2 sm:grid-cols-2 xl:col-span-3" : "hidden"}>
         <FormField label="From" htmlFor="report-from">

@@ -50,6 +50,7 @@ export async function getInactivityBranchOptions(): Promise<{
   canManageSettings: boolean;
   canCreateFollowUps: boolean;
   canViewFollowUps: boolean;
+  canViewAttendance: boolean;
   canViewMemberStatus: boolean;
   canUpdateMemberStatus: boolean;
 }> {
@@ -59,6 +60,7 @@ export async function getInactivityBranchOptions(): Promise<{
   const followUpCapabilities = {
     canCreateFollowUps: hasPermission(access.permissions, "follow_ups.create"),
     canViewFollowUps: hasPermission(access.permissions, "follow_ups.view"),
+    canViewAttendance: hasPermission(access.permissions, "attendance.view"),
     canViewMemberStatus: hasPermission(access.permissions, "members.view"),
     canUpdateMemberStatus: hasPermission(access.permissions, "members.update"),
   };

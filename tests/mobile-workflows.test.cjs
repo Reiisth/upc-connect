@@ -22,7 +22,7 @@ test('mobile records retain one semantic table, all labels, filters and authoriz
   const readOnly=h.render({...props,canUpdate:false});assert.equal(findElement(readOnly,e=>e.props.children==='Edit'),undefined);
 });
 
-test('floating mobile navigation opens its list, filters pages and closes explicitly',()=>{
+test('floating mobile navigation opens its list and closes explicitly',()=>{
   const h=clientHooks('app/portal/MobileNavigation.tsx',{'next/navigation':{usePathname:()=>'/portal/reports/migrations'}});
   const props={groups:[{label:'Pages',items:[{label:'Members',href:'/portal/members',link:React.createElement('a',{href:'/portal/members'},'Members')},{label:'Dashboard',href:'/portal/reports',link:React.createElement('a',{href:'/portal/reports'},'Dashboard')}]}]};
   let tree=h.render(props);const trigger=findElement(tree,e=>e.props['aria-label']==='Open navigation menu');
@@ -30,10 +30,9 @@ test('floating mobile navigation opens its list, filters pages and closes explic
   trigger.props.onClick();tree=h.render(props);
   const panel=findElement(tree,e=>e.props['aria-label']==='Portal pages');assert.equal(panel.props.hidden,false);
   assert.equal(panel.props.id,trigger.props['aria-controls']);
-  findElement(tree,e=>e.props['aria-label']==='Search portal pages').props.onChange({target:{value:'dash'}});
-  tree=h.render(props);
   assert.ok(findElement(tree,e=>e.props.href==='/portal/reports'));
-  assert.equal(findElement(tree,e=>e.props.href==='/portal/members'),undefined);
+  assert.ok(findElement(tree,e=>e.props.href==='/portal/members'));
+  assert.equal(findElement(tree,e=>e.props.type==='search'),undefined);
   findElement(tree,e=>e.props['aria-label']==='Close navigation menu').props.onClick();
   assert.equal(findElement(h.render(props),e=>e.props['aria-label']==='Portal pages').props.hidden,true);
 });

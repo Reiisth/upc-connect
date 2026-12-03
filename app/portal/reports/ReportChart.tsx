@@ -13,7 +13,8 @@ import { ChartTooltip } from "@/components/ui/chart-tooltip";
 import type { ChartTooltipAnchor } from "@/lib/chart-tooltip-position";
 import { Chart as ChartJS, Filler, ArcElement, DoughnutController, BarController, BarElement, CategoryScale, LinearScale, LineController, LineElement, PointElement, Legend, Tooltip, type ChartOptions, type Plugin } from "chart.js";
 import { Bar, Line, Doughnut } from "react-chartjs-2";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { dashboardChartHeader, dashboardChartTitle } from "./dashboard-layout";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatReportMoney, formatReportNumber, relativeMoneyCoordinates } from "./presentation";
@@ -184,7 +185,7 @@ export default function ReportChart({ title, description, labels, series, header
         <Button type="button" variant="ghost" size="sm" className="h-auto px-1 py-1 text-xs text-[#365FA6]" onClick={scale.fit} aria-label={`Fit ${title} scale to current data`}>Fit current data</Button>
       </div>);
   return <Card className={`min-w-0 ${refined?"rounded-2xl border-slate-100 shadow-sm":""} ${className}`}>
-    <CardHeader className={compactHeader ? "p-4 pb-1" : "p-4 pb-2"}><div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><CardTitle><h3 id={`${id}-title`} className="text-base leading-snug">{title}</h3></CardTitle>{headerActions}</div>
+    <CardHeader className={compactHeader ? dashboardChartHeader : "p-4 pb-2"}><div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><h3 id={`${id}-title`} className={dashboardChartTitle}>{title}</h3>{headerActions}</div>
       {description && <p className="text-xs leading-relaxed text-slate-500">{description}</p>}
     </CardHeader>
     <CardContent className="p-4 pb-0 pt-0">

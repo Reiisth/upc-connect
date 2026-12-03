@@ -6,6 +6,7 @@ import { useTableSort } from "@/components/ui/use-table-sort";
 import { TableSortMenu } from "@/components/ui/table-sort-menu";
 import { memberNameSortKey } from "@/lib/member-name";
 import { TableFilters } from "@/components/ui/table-filters";
+import { PageBranchFilter, usePageBranchFilter } from "@/components/ui/page-branch-filter";
 
 import { FeedbackMessage } from "@/components/ui/feedback-message";
 
@@ -122,6 +123,7 @@ export default function AttendanceView({
   );
   const [isPending, startTransition] = useTransition();
 
+  const { branch, localBranch, setBranch, showBranch } = usePageBranchFilter();
   const filteredRows = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
 
@@ -135,12 +137,13 @@ export default function AttendanceView({
       const matchesStatus =
         statusFilter === "all" || rowStatus === statusFilter;
 
-      return matchesSearch && matchesStatus;
+      return matchesSearch && matchesStatus && (localBranch === "all" || row.member.churchBranchId === localBranch);
     });
-  }, [rows, search, statusFilter]);
+  }, [rows, search, statusFilter, localBranch]);
   const summary = getAttendanceSummary(filteredRows);
-  const hasClearableFilters = Boolean(search.trim() || statusFilter !== "all");
+  const hasClearableFilters = Boolean(search.trim() || statusFilter !== "all" || localBranch !== "all");
   function clearFilters() {
+    setBranch("all");
     setSearch("");
     setStatusFilter("all");
   }
@@ -389,7 +392,7 @@ export default function AttendanceView({
               aria-label="Search attendance members"
             />
 
-        <TableFilters activeCount={Number(statusFilter !== "all")}><TableColumnFilter label="Attendance Status" value={statusFilter} onChange={(value) => setStatusFilter(value as AttendanceFilter)} options={[{ value: "all", label: "All statuses" }, { value: "present", label: "Present" }, { value: "excused", label: "Excused" }, { value: "absent", label: "Absent (recorded)" }, { value: "unrecorded", label: "No record (current roster)" }]} /></TableFilters>
+        <TableFilters activeCount={Number(statusFilter !== "all") + Number(localBranch !== "all")}><PageBranchFilter label="Member branch" value={localBranch} onChange={setBranch} /><TableColumnFilter label="Attendance Status" value={statusFilter} onChange={(value) => setStatusFilter(value as AttendanceFilter)} options={[{ value: "all", label: "All statuses" }, { value: "present", label: "Present" }, { value: "excused", label: "Excused" }, { value: "absent", label: "Absent (recorded)" }, { value: "unrecorded", label: "No record (current roster)" }]} /></TableFilters>
 <TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort attendance" />
 {hasClearableFilters && <ClearFiltersButton onClick={clearFilters} />}
 </TableToolbar>
@@ -426,14 +429,18 @@ export default function AttendanceView({
                 <TableRow><TableCell colSpan={6}><p role="status" className="py-3 text-center text-sm text-slate-500">No attendance rows match the current filters.</p></TableCell></TableRow>
               ) : filteredRows.map((row) => {
                 const rowStatus = row.attendance?.status ?? "unrecorded";
+                const visiting = isVisitingMember(row.member.churchBranchId, serviceBranchId);
+                const homeBranch = showBranch || (visiting && row.member.churchBranchId !== branch)
+                  ? row.member.homeBranchName ?? "Home branch unknown" : null;
+                const branchSubtitle = [visiting ? "Visiting Member" : null, homeBranch].filter(Boolean).join(" · ");
 
                 return (
-                  <TableRow key={row.member.id} mobile={{title:formatMemberName(row.member),avatarName:formatMemberName(row.member),memberStatus:row.member.memberStatus,subtitle:isVisitingMember(row.member.churchBranchId,serviceBranchId) ? `Visiting member | ${row.member.homeBranchName ?? "Home branch unknown"}` : row.member.homeBranchName,href:memberRecordsHref(row.member.id, "attendance", { returnTo: `/portal/attendance/${serviceId}` }),linkLabel:"View History",details:row.member.isArchived ? <p className="text-xs text-slate-500">Historical attendee - Archived member</p> : null}}>
+                  <TableRow key={row.member.id} mobile={{title:formatMemberName(row.member),avatarName:formatMemberName(row.member),memberStatus:row.member.memberStatus,subtitle:branchSubtitle || undefined,href:memberRecordsHref(row.member.id, "attendance", { returnTo: `/portal/attendance/${serviceId}` }),linkLabel:"View History",details:row.member.isArchived ? <p className="text-xs text-slate-500">Historical attendee - Archived member</p> : null}}>
                     <TableCell data-label="Member" data-sort-value={memberNameSortKey(formatMemberName(row.member), row.member.lastName)}>
                       <Link preserveContext href={memberRecordsHref(row.member.id, "attendance", { returnTo: `/portal/attendance/${serviceId}` })} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:text-[#365FA6] hover:underline">
                         {formatMemberName(row.member)}<ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       </Link>
-                      {isVisitingMember(row.member.churchBranchId, serviceBranchId) && <p className="text-xs text-slate-500">Visiting Member · {row.member.homeBranchName ?? "Home branch unknown"}</p>}
+                      {branchSubtitle && <p className="text-xs text-slate-500">{branchSubtitle}</p>}
                       {row.member.memberStatus === "inactive" && <p className="text-xs text-slate-500">Inactive Member</p>}
                       {!row.isCurrentlyEligible && (row.member.isArchived || !["active", "inactive"].includes(row.member.memberStatus ?? "")) && <p className="text-xs text-slate-500">Historical attendee{row.member.isArchived ? " · Archived" : ""}</p>}
                     </TableCell>

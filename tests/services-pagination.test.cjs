@@ -26,3 +26,29 @@ test('Services paginates after filtering, resets all filters to page one and cla
   findElement(tree, e => e.props['aria-label'] === 'Search services').props.onChange({ target: { value: 'missing' } });
   tree = render(); assert.equal(findElement(tree, e => e.props['aria-label'] === 'Services pagination'), undefined);
 });
+
+test('service rows show branch names based on the top bar, including after a page filter', () => {
+  const branches = [{ id: 'a', name: 'North' }, { id: 'b', name: 'South' }];
+  let branchId = null;
+  const h = clientHooks('app/portal/services/ServicesTable.tsx', {
+    '@/components/portal-branch-context': { usePortalBranch: () => ({ branchId, branches }) },
+    './ServiceLifecycleActions': { __esModule: true, default: () => null },
+  });
+  const props = { branches, services: branches.map(branch => ({
+    id: branch.id, name: 'Sunday Service', churchBranchId: branch.id, branch,
+    serviceDate: '2026-01-01', startTime: '09:00:00', serviceType: 'worship', status: 'completed',
+  })), serviceTypes: [], serviceTypeNames: {}, canEdit: false, canManageAttendance: false };
+  const rows = tree => React.Children.toArray(findElement(tree, e => e.type.displayName === 'TableBody').props.children);
+  let tree = h.render(props);
+  assert.equal(rows(tree).length, 2);
+  findElement(tree, e => e.type.name === 'PageBranchFilter').props.onChange('a');
+  tree = h.render(props);
+  assert.equal(rows(tree).length, 1);
+  assert.match(rows(tree)[0].props.mobile.subtitle, /North/);
+  assert.ok(findElement(tree, e => e.props.children === 'North'));
+  branchId = 'a';
+  tree = h.render(props);
+  assert.equal(rows(tree).length, 1);
+  assert.doesNotMatch(rows(tree)[0].props.mobile.subtitle, /North/);
+  assert.equal(findElement(tree, e => e.props.children === 'North'), undefined);
+});

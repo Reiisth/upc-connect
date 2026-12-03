@@ -6,7 +6,9 @@ import Link from "@/components/ui/intent-link";
 import { WorkingContextField } from "@/components/ui/working-context-field";
 import MemberAutocomplete from "../contributions/MemberAutocomplete";
 import { useActionState, useState } from "react";
+import { ClipboardPen } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { FormActions } from "@/components/ui/form-actions";
 import { FormField } from "@/components/ui/form-field";
 import { FormSection } from "@/components/ui/form-section";
@@ -16,12 +18,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { FOLLOW_UP_METHODS, FOLLOW_UP_OUTCOMES, METHOD_LABELS, OUTCOME_LABELS,
   type FollowUpAction, type FollowUpBranch, type FollowUpMember, type FollowUpValues } from "./types";
 
-export default function FollowUpForm({ branches, members, initialValues, action, immutable = false, cancelHref }: {
+export default function FollowUpForm({ branches, members, initialValues, action, immutable = false, cancelHref, caseId }: {
   branches: FollowUpBranch[]; members: FollowUpMember[];
   initialValues: FollowUpValues; action: FollowUpAction; immutable?: boolean;
-  cancelHref: string;
+  cancelHref: string; caseId?: string;
 }) {
   const [values, setValues] = useState(initialValues);
+  const [caseAction, setCaseAction] = useState("");
   const [state, formAction, pending] = useActionState(action, { error: null });
   function field<K extends keyof FollowUpValues>(key: K, value: FollowUpValues[K]) { setValues((current) => ({ ...current, [key]: value })); }
   const branchMembers = members.filter((member) => member.branchId === values.branchId);
@@ -29,7 +32,7 @@ export default function FollowUpForm({ branches, members, initialValues, action,
   return (
     <form action={formAction}>
       <WorkingContextField fallback={cancelHref} />
-      <FormSection title="Follow-up Details">
+      <FormSection title="Follow-up Details" icon={<ClipboardPen />} className="rounded-3xl p-4 sm:p-5">
         {state.error && <FeedbackMessage>{state.error}</FeedbackMessage>}
         <fieldset disabled={pending} className="grid gap-5 md:grid-cols-2">
           {immutable ? (
@@ -44,18 +47,19 @@ export default function FollowUpForm({ branches, members, initialValues, action,
           ) : (
             <>
               <FormField label="Branch" htmlFor="follow-up-branch" required>
-                <Select id="follow-up-branch" name="church_branch_id" required value={values.branchId} onChange={(event) => setValues((current) => ({ ...current, branchId: event.target.value, memberId: "" }))}>
+                {caseId && <input type="hidden" name="church_branch_id" value={values.branchId} />}
+                <Select id="follow-up-branch" name={caseId ? undefined : "church_branch_id"} disabled={Boolean(caseId)} required value={values.branchId} onChange={(event) => setValues((current) => ({ ...current, branchId: event.target.value, memberId: "" }))}>
                   <option value="" disabled>Select a branch</option>
-                  {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}{branch.code ? ` (${branch.code})` : ""}</option>)}
+                  {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                 </Select>
               </FormField>
-              <FormField label="Member" htmlFor="follow-up-member" required description="Follow-ups may be recorded regardless of the member’s activity status.">
-                <MemberAutocomplete key={values.branchId} id="follow-up-member"
+              <FormField label="Member" htmlFor="follow-up-member" required>
+                {caseId ? <><input type="hidden" name="member_id" value={values.memberId} /><Input id="follow-up-member" readOnly value={branchMembers.find(member => member.id === values.memberId)?.name ?? ""} /></> : <MemberAutocomplete key={values.branchId} id="follow-up-member"
                   members={branchMembers.map(member => ({ id: member.id,
                     fullName: `${member.name}${member.isArchived ? " (Archived)" : ""}`,
                     churchBranchId: member.branchId ?? "", isArchived: member.isArchived }))}
                   value={values.memberId} onChange={memberId => field("memberId", memberId)}
-                  branchId={values.branchId} showContext={false} />
+                  branchId={values.branchId} showContext={false} />}
               </FormField>
             </>
           )}
@@ -72,18 +76,30 @@ export default function FollowUpForm({ branches, members, initialValues, action,
               {FOLLOW_UP_OUTCOMES.map((outcome) => <option key={outcome} value={outcome}>{OUTCOME_LABELS[outcome]}</option>)}
             </Select>
           </FormField>
-          <FormField label="Followed Up By" htmlFor="follow-up-performer" description="Leave blank to use the original recorder?s display name.">
-            <Input id="follow-up-performer" name="followed_up_by" maxLength={120} placeholder="Name of the person who followed up" value={values.followedUpBy} onChange={(event) => field("followedUpBy", event.target.value)} />
+          <FormField label="Followed Up By" htmlFor="follow-up-performer">
+            <Input id="follow-up-performer" name="followed_up_by" maxLength={120} placeholder={immutable ? "Original recorder" : "Your name"} value={values.followedUpBy} onChange={(event) => field("followedUpBy", event.target.value)} />
           </FormField>
-          <FormField label="Next Follow-up Date" htmlFor="follow-up-next" description="Optional for any outcome. Must be on or after the follow-up date.">
-            <Input id="follow-up-next" name="next_follow_up_date" type="date" min={values.followUpDate || undefined} value={values.nextFollowUpDate} onChange={(event) => field("nextFollowUpDate", event.target.value)} />
-          </FormField>
+          {!immutable && <>
+            {caseId && <input type="hidden" name="case_id" value={caseId} />}
+            <FormField label="Next Action" htmlFor="case-action" required>
+              <Select id="case-action" name="case_action" required value={caseAction} onChange={event => setCaseAction(event.target.value)}>
+                <option value="" disabled>Choose a next action</option>
+                <option value="schedule">Schedule next follow-up</option>
+                <option value="resolve">Resolve case</option>
+                <option value="history">Log contact only</option>
+              </Select>
+            </FormField>
+          </>}
+          {immutable && caseId && <input type="hidden" name="next_follow_up_date" value={values.nextFollowUpDate} />}
+          {((immutable && !caseId) || caseAction === "schedule") && <FormField label="Next Follow-up Date" htmlFor="follow-up-next" required={!immutable}>
+            <Input id="follow-up-next" name="next_follow_up_date" type="date" required={!immutable} min={values.followUpDate || undefined} value={values.nextFollowUpDate} onChange={(event) => field("nextFollowUpDate", event.target.value)} />
+          </FormField>}
           <FormField label="Notes" htmlFor="follow-up-notes" className="md:col-span-2">
-            <Textarea id="follow-up-notes" name="notes" rows={5} maxLength={5000} value={values.notes} onChange={(event) => field("notes", event.target.value)} placeholder="Record the contact and any useful context." />
+            <Textarea id="follow-up-notes" name="notes" rows={5} maxLength={5000} value={values.notes} onChange={(event) => field("notes", event.target.value)} />
           </FormField>
         </fieldset>
         <FormActions>
-          <Button variant="outline" asChild><Link restoreContext href={cancelHref}>Cancel</Link></Button>
+          <Link restoreContext href={cancelHref} className={buttonVariants({ variant: "outline" })}>Cancel</Link>
           <Button type="submit" disabled={pending || !values.memberId}>{pending ? "Saving…" : immutable ? "Save Changes" : "Record Follow-up"}</Button>
         </FormActions>
       </FormSection>

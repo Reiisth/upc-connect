@@ -23,8 +23,9 @@ async function CachedContent({ searchParams }: { searchParams: ReportSearchParam
   "use cache: private";
   cacheLife({ stale: 30 });cacheTag("portal:reports");
   const { branches, access } = await getMigrationReportingContext();
-  const parsed = parseReportFilters({...searchParams,branch: (await getPortalBranchId()) ?? ""}, analyticsToday(new Date()));
-  if (parsed.values.branch && !branches.some(branch => branch.id === parsed.values.branch)) redirect("/access-denied");
+  const portalBranch = await getPortalBranchId();
+  const parsed = parseReportFilters({...searchParams,branch: portalBranch ?? searchParams.branch}, analyticsToday(new Date()));
+  if (parsed.request?.branchId && !branches.some(branch => branch.id === parsed.request?.branchId)) redirect("/access-denied");
   let data: MigrationAnalytics | null = null, error = parsed.error;
   if (parsed.request) {
     try { data = await getMigrationAnalytics(parsed.request); }
@@ -33,7 +34,7 @@ async function CachedContent({ searchParams }: { searchParams: ReportSearchParam
   const range = parsed.request ? resolveAnalyticsDateRange(parsed.request.range) : null;
   return <PageContainer>
 
-    <ReportFilters key={JSON.stringify(parsed.values)} action="/portal/reports/migrations" values={parsed.values} branches={branches.map(branch => ({ ...branch, inactivityThresholdWeeks: 0 }))} />
+    <ReportFilters key={JSON.stringify(parsed.values)} action="/portal/reports/migrations" values={parsed.values} showBranchFilter={!portalBranch} branches={branches.map(branch => ({ ...branch, inactivityThresholdWeeks: 0 }))} />
     <PageHeader title="Member Migration" backHref="/portal/reports" backLabel="Back to Dashboard"
       description="New branch transfers, departures from the church, and returns. Inactivity and ordinary archives are not departures."
       action={hasPermission(access.permissions, "members.view") ? <Link className="text-sm font-medium text-[#365FA6] hover:underline" href="/portal/members/migrations">View movement records</Link> : undefined} />

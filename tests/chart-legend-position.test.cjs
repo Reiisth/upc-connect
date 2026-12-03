@@ -20,7 +20,21 @@ test('keyboard navigation skips categories hidden through the shared legend',()=
 });
 test('legends consistently render color, label and selected toggle; hiding does not mutate source data',()=>{
  const{ChartLegend}=loadTypeScript('components/ui/chart-legend.tsx');let key;
- const tree=ChartLegend({label:'Data visibility',items:[{key:'a',label:'Active',color:'#5D94E8',visible:true}],onToggle:value=>{key=value;}}),html=renderToStaticMarkup(tree);assert.match(html,/aria-pressed="true"/);assert.match(html,/background-color:#5D94E8/);assert.match(html,/Hide Active/);findElement(tree,e=>e.type==='button').props.onClick();assert.equal(key,'a');
+ const tree=ChartLegend({label:'Data visibility',items:[
+   {key:'a',label:'Active',color:'#5D94E8',visible:true},
+   {key:'b',label:'Inactive',color:'#6366B8',visible:false},
+ ],onToggle:value=>{key=value;}});
+ const html=renderToStaticMarkup(tree);
+ assert.match(html,/aria-pressed="true"/);
+ assert.match(html,/background-color:#5D94E8/);
+ assert.match(html,/Hide Active/);
+ assert.match(html,/aria-pressed="false"/);
+ assert.match(html,/background-color:#94A3B8/);
+ assert.doesNotMatch(html,/line-through|background-color:#6366B8/);
+ const toggle=findElement(tree,e=>e.props['aria-label']==='Hide Active');
+ assert.equal(toggle.props.variant,'ghost');
+ toggle.props.onClick();
+ assert.equal(key,'a');
  const h=clientHooks('app/portal/reports/ReportChart.tsx',{'@/components/ui/use-chart-scale':{useChartScale:()=>({max:10,fit(){}}),useChartReducedMotion:()=>true}}),props={title:'Members',labels:['Nov'],series:[{label:'Active',values:[3]}],emptyMessage:'Empty',kind:'line'};
  let chart=h.render(props);const legend=findElement(chart,e=>e.type.name==='ChartLegend');legend.props.onToggle(legend.props.items[0].key);chart=h.render(props);assert.equal(findElement(chart,e=>e.type.name==='ChartLegend').props.items[0].visible,false);assert.deepEqual(props.series[0].values,[3]);findElement(chart,e=>e.type.name==='ChartLegend').props.onToggle(legend.props.items[0].key);assert.equal(findElement(h.render(props),e=>e.type.name==='ChartLegend').props.items[0].visible,true);
 });

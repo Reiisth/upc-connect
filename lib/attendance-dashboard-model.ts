@@ -1,3 +1,5 @@
+import { CHART_COLORS } from "./chart-colors";
+
 export type AttendanceCounts = {present:number;excused:number;absent:number};
 export type AttendanceDashboardData = {
  serviceSearch?:string; serviceType?:string;
@@ -12,7 +14,7 @@ export function attendanceChartMode(date:string|null,branchId:string|null,effect
  return !date ? "line" : effectiveBranchCount===1 ? "doughnut" : "stacked";
 }
 
-export const ATTENDANCE_COLORS = {present:"#365FA6",excused:"#8BAFE5",absent:"#CBD5E1"} as const;
+export const ATTENDANCE_COLORS = {present:CHART_COLORS[0],excused:CHART_COLORS[2],absent:CHART_COLORS[1]} as const;
 export type AttendanceComparison = {previous:number|null;percent:number|null;label:string};
 export function attendanceComparison(current:number|null,previous:number|null,label:string):AttendanceComparison {
  if(current===null||previous===null)return {previous,percent:null,label:"No previous comparison"};

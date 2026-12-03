@@ -16,7 +16,14 @@ export type FollowUpRecord = {
   followUpDate: string; method: FollowUpMethod; outcome: FollowUpOutcome;
   followedUpBy: string | null; performerName: string | null; notes: string | null;
   nextFollowUpDate: string | null; createdBy: string | null;
+  caseId?: string | null;
 };
+export type FollowUpCase = {
+  id: string; memberId: string; memberName: string; memberLastName: string | null;
+  branchId: string; branchName: string; branchIsActive: boolean;
+  openedDate: string; closedAt: string | null; closeReason: string | null; nextDueDate: string | null;
+};
+export type FollowUpListRow = FollowUpRecord & { followUpCase?: FollowUpCase; attempts?: FollowUpRecord[]; awaitingFirstContact?: boolean };
 export type FollowUpValues = {
   branchId: string; memberId: string; followUpDate: string; method: FollowUpMethod; outcome: FollowUpOutcome;
   followedUpBy: string; notes: string; nextFollowUpDate: string;
@@ -30,7 +37,7 @@ export function getDueStatus(nextDate: string | null, today: string): Exclude<Du
   return nextDate < today ? "overdue" : nextDate === today ? "today" : "upcoming";
 }
 
-export function filterFollowUps(rows: readonly FollowUpRecord[], filters: {
+export function filterFollowUps<T extends FollowUpRecord>(rows: readonly T[], filters: {
   search: string; branch: string; method: string; outcome: string; dateFrom: string; dateTo: string; due: DueFilter;
 }, today: string) {
   const search = filters.search.trim().toLocaleLowerCase("en-PH");

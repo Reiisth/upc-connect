@@ -14,7 +14,7 @@ export async function POST(request:Request){
   if(!sameHost)return Response.json({error:'This export must be requested from the portal.'},{status:403,headers:{'Cache-Control':'private, no-store'}});
  }
  try{
-  const form=await request.formData(),result=await makeDataExport({kind:form.get('kind'),format:form.get('format'),from:form.get('from')??'',to:form.get('to')??''});
+  const form=await request.formData(),result=await makeDataExport({kind:form.get('kind'),format:form.get('format'),from:form.get('from')??'',to:form.get('to')??'',branch:form.get('branch')??undefined});
   // Send completed files in chunks so larger valid exports use the hosting
   // platform's streaming response path rather than its buffered payload limit.
   const bytes=new Uint8Array(result.bytes);let offset=0;

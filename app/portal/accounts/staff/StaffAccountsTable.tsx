@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { BranchCard } from "@/components/ui/branch-card";
 import { TableFilters } from "@/components/ui/table-filters";
 
-import { usePortalBranch } from "@/components/portal-branch-context";
+import { PageBranchFilter, usePageBranchFilter } from "@/components/ui/page-branch-filter";
 
 import { SearchInput, TableToolbar } from "@/components/ui/table-toolbar";
 
@@ -118,7 +118,7 @@ export default function StaffAccountsTable({
   const [refreshing, startRefresh] = useTransition();
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
-  const branchFilter = usePortalBranch().branchId ?? "all";
+  const { branch: branchFilter, localBranch, setBranch } = usePageBranchFilter(branches);
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedAccount, setSelectedAccount] = useState<{
     account: StaffAccount;
@@ -177,13 +177,14 @@ export default function StaffAccountsTable({
     });
   }, [accounts, branches, search, roleFilter, branchFilter, statusFilter]);
 
-  const hasFilters =
+  const hasFilters = localBranch !== "all" ||
     search.trim() !== "" ||
     roleFilter !== "all" ||
 
     statusFilter !== "all";
 
   function clearFilters() {
+    setBranch("all");
     setSearch("");
     setRoleFilter("all");
     setStatusFilter("all");
@@ -242,7 +243,7 @@ export default function StaffAccountsTable({
           />
 
 
-      <TableFilters activeCount={[roleFilter !== "all", statusFilter !== "all"].filter(Boolean).length}><TableColumnFilter label="Role" value={roleFilter} onChange={setRoleFilter} options={[{ value: "all", label: "All roles" }, ...roleOptions.map((role) => ({ value: role.key, label: role.displayName }))]} />
+      <TableFilters activeCount={Number(localBranch !== "all") + [roleFilter !== "all", statusFilter !== "all"].filter(Boolean).length}><PageBranchFilter branches={branches} value={localBranch} onChange={value => { setBranch(value);  }} /><TableColumnFilter label="Role" value={roleFilter} onChange={setRoleFilter} options={[{ value: "all", label: "All roles" }, ...roleOptions.map((role) => ({ value: role.key, label: role.displayName }))]} />
 <TableColumnFilter label="Account Status" value={statusFilter} onChange={setStatusFilter} options={[{ value: "all", label: "All statuses" }, ...statusOptions.map((status) => ({ value: status, label: statusLabels[status] }))]} /></TableFilters>
 <TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort staff accounts" />
 {hasFilters && <ClearFiltersButton onClick={clearFilters} />}

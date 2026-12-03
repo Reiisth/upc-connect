@@ -8,6 +8,13 @@ html {
   scrollbar-color: #94a3b8 #f1f5f9;
 }
 
+/* The root owns scrolling and reserves its gutter. A body scroll container
+   would detach sticky navigation from the viewport while a picker is open. */
+html > body[data-scroll-locked] {
+  overflow: clip !important;
+  margin-right: 0 !important;
+}
+
 .portal-topbar-grid {
   grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
 }
@@ -296,10 +303,13 @@ html {
     padding-right: max(var(--portal-page-inset), env(safe-area-inset-right, 0px));
   }
   .portal-mobile-nav {
-    width: min(18rem, calc(100% - 2 * max(1.25rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))));
+    width: max-content;
     bottom: calc(max(0.75rem, env(safe-area-inset-bottom, 0px)) + var(--portal-keyboard-inset, 0px));
   }
-  .portal-mobile-nav-results { max-height: min(24rem, max(6rem, calc(var(--portal-mobile-viewport, 100dvh) - 9rem))); }
+  .portal-mobile-nav-results {
+    width: min(18rem, calc(100vw - 2 * max(1.25rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))));
+    max-height: min(24rem, max(6rem, calc(var(--portal-mobile-viewport, 100dvh) - 9rem)));
+  }
   .portal-main { padding-bottom: var(--portal-nav-clearance); }
   .mobile-records-shell { max-height: none; overflow: visible; border: 0; background: transparent; box-shadow: none; }
   .mobile-records { display: block; width: 100%; min-width: 0 !important; }

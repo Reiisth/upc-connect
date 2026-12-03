@@ -2,7 +2,7 @@ import { BranchCard } from "@/components/ui/branch-card";
 import { selectPortalBranches } from "@/lib/portal-branch-server";
 import { unstable_rethrow } from "next/navigation";
 import { FeedbackMessage } from "@/components/ui/feedback-message";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import InactivitySkeleton from "./InactivitySkeleton";
 import { Suspense } from "react";
 import { Activity } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -15,12 +15,12 @@ import ThresholdSettings from "./ThresholdSettings";
 type PageProps = { searchParams: Promise<{ branch?: string | string[] }> };
 
 export default function InactivityPage(props: PageProps) {
-  return <Suspense fallback={<PageSkeleton showHeader={false} kind="table" fields={6} metrics={4} columns={5} label="inactivity" />}><InactivityContent {...props} /></Suspense>;
+  return <Suspense fallback={<InactivitySkeleton />}><InactivityContent {...props} /></Suspense>;
 }
 
 async function InactivityContent({ searchParams }: PageProps) {
   await searchParams;
-  const { branches: availableBranches, canManageSettings, canCreateFollowUps, canViewFollowUps, canViewMemberStatus, canUpdateMemberStatus } = await getInactivityBranchOptions();
+  const { branches: availableBranches, canManageSettings, canCreateFollowUps, canViewFollowUps, canViewAttendance, canViewMemberStatus, canUpdateMemberStatus } = await getInactivityBranchOptions();
   const branches = await selectPortalBranches(availableBranches);
   const rows = [];
   let monitoringUnavailable = false;
@@ -48,7 +48,7 @@ async function InactivityContent({ searchParams }: PageProps) {
           <BranchCard branches={branches} />
           {monitoringUnavailable ? <FeedbackMessage>
             Inactivity summaries could not be loaded. Try a single branch or refresh the page.
-          </FeedbackMessage> : <InactivityMonitoring rows={rows} canCreateFollowUps={canCreateFollowUps} canViewFollowUps={canViewFollowUps} canViewMemberStatus={canViewMemberStatus} canUpdateMemberStatus={canUpdateMemberStatus} />}
+          </FeedbackMessage> : <InactivityMonitoring rows={rows} canCreateFollowUps={canCreateFollowUps} canViewFollowUps={canViewFollowUps} canViewAttendance={canViewAttendance} canViewMemberStatus={canViewMemberStatus} canUpdateMemberStatus={canUpdateMemberStatus} />}
           {canManageSettings && <details className="rounded-xl border border-slate-200 bg-white p-4">
             <summary className="cursor-pointer text-sm font-medium text-slate-600">Follow-up Threshold Settings</summary>
             <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">{branches.map(branch => <ThresholdSettings key={branch.id} branch={branch} canManage={canManageSettings} />)}</div>

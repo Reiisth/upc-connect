@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/table";
 import { TableActionButton } from "@/components/ui/table-action-button";
 import { TableColumnFilter } from "@/components/ui/table-column-filter";
+import { PageBranchFilter, usePageBranchFilter } from "@/components/ui/page-branch-filter";
 
 type Account = {
   canChangeAccount: boolean;
@@ -45,6 +46,7 @@ type Account = {
   email: string;
   members: string[];
   memberSortNames?: string[];
+  branchIds?: string[];
   archivedAt: string | null;
 };
 
@@ -67,6 +69,7 @@ export default function MemberAccountsTable({
   const [memberCountFilter, setMemberCountFilter] = useListState("memberCountFilter", "all");
   const [sortBy, setSortBy] = useListState("sortBy", "email-asc");
   const [statusFilter, setStatusFilter] = useListState("statusFilter", "active");
+  const { localBranch, setBranch } = usePageBranchFilter();
   const [selectedAccount, setSelectedAccount] = useState<{
     account: Account;
     action: "archive" | "restore";
@@ -102,7 +105,7 @@ export default function MemberAccountsTable({
         (statusFilter === "active" && !account.archivedAt) ||
         (statusFilter === "archived" && !!account.archivedAt);
 
-      return matchesSearch && matchesMemberCount && matchesStatus;
+      return matchesSearch && matchesMemberCount && matchesStatus && (localBranch === "all" || account.branchIds?.includes(localBranch));
     }).sort((a, b) => {
       const emailOrder = a.email.localeCompare(b.email, "en", { sensitivity: "base", numeric: true });
       if (sortBy === "email-desc") return -emailOrder || a.userId.localeCompare(b.userId);
@@ -110,7 +113,7 @@ export default function MemberAccountsTable({
       if (sortBy === "members-asc") return a.members.length - b.members.length || emailOrder || a.userId.localeCompare(b.userId);
       return emailOrder || a.userId.localeCompare(b.userId);
     });
-  }, [displayedAccounts, search, memberCountFilter, statusFilter, sortBy]);
+  }, [displayedAccounts, search, memberCountFilter, statusFilter, sortBy, localBranch]);
 
   async function handleAccountAction() {
     if (!selectedAccount) return;
@@ -153,13 +156,14 @@ export default function MemberAccountsTable({
       setActionLoading(false);
     }
   }
-  const hasFilters =
+  const hasFilters = localBranch !== "all" ||
     search.trim() !== "" ||
     memberCountFilter !== "all" ||
     statusFilter !== "active";
-  const hasClearableFilters = search.trim() !== "" || memberCountFilter !== "all" || statusFilter !== "active" || sortBy !== "email-asc";
+  const hasClearableFilters = hasFilters || sortBy !== "email-asc";
 
   function clearFilters() {
+    setBranch("all");
     setSearch("");
     setMemberCountFilter("all");
     setStatusFilter("active");
@@ -191,7 +195,7 @@ export default function MemberAccountsTable({
 
 
 
-      <TableFilters activeCount={[statusFilter !== "active", memberCountFilter !== "all"].filter(Boolean).length}><TableColumnFilter label="Account Status" value={statusFilter} onChange={setStatusFilter} options={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }, { value: "all", label: "All statuses" }]} />
+      <TableFilters activeCount={[localBranch !== "all", statusFilter !== "active", memberCountFilter !== "all"].filter(Boolean).length}><PageBranchFilter value={localBranch} onChange={setBranch} /><TableColumnFilter label="Account Status" value={statusFilter} onChange={setStatusFilter} options={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }, { value: "all", label: "All statuses" }]} />
 <TableColumnFilter label="Linked Member Count" value={memberCountFilter} onChange={setMemberCountFilter} options={[{ value: "all", label: "All accounts" }, { value: "single", label: "1 linked member" }, { value: "multiple", label: "Multiple linked members" }]} /></TableFilters>
 <TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort member accounts" />
 {hasClearableFilters && <ClearFiltersButton onClick={clearFilters} />}

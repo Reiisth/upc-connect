@@ -9,6 +9,7 @@ import { memberNameSortKey } from "@/lib/member-name";
 import type { ReactNode } from "react";
 import { TableFilters } from "@/components/ui/table-filters";
 
+import { PageBranchFilter } from "@/components/ui/page-branch-filter";
 import { usePortalBranch } from "@/components/portal-branch-context";
 import { Pagination } from "@/components/ui/pagination";
 
@@ -89,7 +90,11 @@ export default function MembersTable({
   const [memberStatusFilter, setMemberStatusFilter] = useState(paging?.filters.status ?? "all");
   const [accountStatusFilter, setAccountStatusFilter] = useState(paging?.filters.account ?? "all");
   const [profileStatusFilter, setProfileStatusFilter] = useState(paging?.filters.profile ?? "all");
-  const branchFilter = usePortalBranch().branchId ?? "all";
+  const portal = usePortalBranch();
+  const branchOptions = paging?.branches ?? portal.branches;
+  const [selectedBranch, setBranch] = useState(portal.branchId ? "all" : paging?.filters.branch ?? "all");
+  const localBranch = portal.branchId ? "all" : selectedBranch;
+  const branchFilter = portal.branchId ?? localBranch;
   const [archiveFilter, setArchiveFilter] = useState(paging?.filters.archive ?? "active");
   const [sortBy, setSortBy] = useState(paging?.filters.sort ?? "newest");
   const [currentPage, setCurrentPage] = useState(paging?.filters.page ?? 1);
@@ -253,11 +258,12 @@ export default function MembersTable({
 
 
   const hasActions = canArchive || canLinkAccount;
-  const hasClearableFilters = Boolean(
+  const hasClearableFilters = localBranch !== "all" || Boolean(
     archiveFilter !== "active" || search.trim() ||  memberStatusFilter !== "all" || accountStatusFilter !== "all" || profileStatusFilter !== "all",
   );
 
   function clearFilters() {
+    setBranch("all");
     setSearch("");
     setMemberStatusFilter("all");
     setAccountStatusFilter("all");
@@ -298,7 +304,7 @@ export default function MembersTable({
 
 
 
-      <TableFilters activeCount={[memberStatusFilter !== "all", accountStatusFilter !== "all", profileStatusFilter !== "all", archiveFilter !== "active"].filter(Boolean).length}><TableColumnFilter label="Member Status" value={memberStatusFilter} onChange={setMemberStatusFilter} options={[{ value: "all", label: "All statuses" }, { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} />
+      <TableFilters activeCount={Number(localBranch !== "all") + [memberStatusFilter !== "all", accountStatusFilter !== "all", profileStatusFilter !== "all", archiveFilter !== "active"].filter(Boolean).length}><PageBranchFilter branches={branchOptions} value={localBranch} onChange={setBranch} /><TableColumnFilter label="Member Status" value={memberStatusFilter} onChange={setMemberStatusFilter} options={[{ value: "all", label: "All statuses" }, { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} />
 <TableColumnFilter label="Account Status" value={accountStatusFilter} onChange={setAccountStatusFilter} options={[{ value: "all", label: "All statuses" }, { value: "connected", label: "Connected" }, { value: "invited", label: "Invited" }, { value: "no_account", label: "No Account" }]} />
 <TableColumnFilter label="Profile Status" value={profileStatusFilter} onChange={setProfileStatusFilter} options={[{ value: "all", label: "All statuses" }, { value: "completed", label: "Completed" }, { value: "incomplete", label: "Incomplete" }]} />
 <div className="grid gap-3">
@@ -377,7 +383,7 @@ export default function MembersTable({
                           {member.departed_at ? <StatusBadge variant="warning">Departed</StatusBadge> : member.is_archived && <StatusBadge variant="muted">Archived</StatusBadge>}
                         </span>
                       </Link>
-                      {branchFilter === "all" && <p className="mt-1 text-xs text-slate-500">{member.church_branch?.name ?? "Not assigned"}</p>}
+                      {!portal.branchId && <p className="mt-1 text-xs text-slate-500">{member.church_branch?.name ?? "Not assigned"}</p>}
                         </div>
                       </div>
                     </TableCell>

@@ -55,7 +55,8 @@ async function CachedMembersPageContent({searchParams}: {searchParams?: MemberLi
   const admin = createAdminClient();
 
   if (!isSystemAdmin && !branchIds.length) return <PageContainer><PageHeader variant="overview" title="Members" /><EmptyState title="No branch assigned" description="Your account is not currently assigned to a church branch." /></PageContainer>;
-  const filters = parseMemberListFilters({...searchParams,branch: (await getPortalBranchId()) ?? "all"});
+  const portalBranch = await getPortalBranchId();
+  const filters = parseMemberListFilters({...searchParams,branch: portalBranch ?? searchParams?.branch});
   function scopedQuery() {
     const query = admin.from("members");
     return query;
@@ -68,7 +69,7 @@ async function CachedMembersPageContent({searchParams}: {searchParams?: MemberLi
   const rows = await readAllPages((from, to) => {
     let query = scopedQuery().select("id,first_name,middle_name,last_name,member_status,account_status,profile_status,is_archived,departed_at,created_at,church_branch:church_branches(id,name)");
     if (!isSystemAdmin) query = query.in("church_branch_id",branchIds);
-    if (filters.branch !== "all") query = query.eq("church_branch_id",filters.branch);
+    if (portalBranch) query = query.eq("church_branch_id",portalBranch);
     return query.order("created_at", { ascending: false }).order("id").range(from, to);
   });
   const normalizedMembers = rows.map(member => ({...member, church_branch: Array.isArray(member.church_branch) ? member.church_branch[0] ?? null : member.church_branch ?? null}));

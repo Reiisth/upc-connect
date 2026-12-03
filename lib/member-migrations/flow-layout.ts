@@ -1,10 +1,10 @@
 import type { MigrationAnalytics } from "./server";
+import { CHART_COLORS, MIGRATION_CHART_COLORS } from "@/lib/chart-colors";
 
 export type FlowKind = "transfer" | "departure" | "return";
 export type FlowNode = { id: string; label: string; category: "branch" | "church" | "restricted"; color: string };
 export type MigrationFlow = { id: string; source: string; destination: string; count: number; kind: FlowKind; color: string };
 export type MigrationFlowModel = { nodes: FlowNode[]; flows: MigrationFlow[] };
-const colors = ["#82B685", "#A95478", "#4B4A67", "#668F98", "#5D94E8"];
 
 export function migrationFlowModel(data: MigrationAnalytics, includeExternal: boolean): MigrationFlowModel {
   const nodes = new Map<string, FlowNode>();
@@ -14,14 +14,14 @@ export function migrationFlowModel(data: MigrationAnalytics, includeExternal: bo
     const id = `${category}:${label}`;
     if (!nodes.has(id)) {
       const hash = Array.from(label).reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 0);
-      nodes.set(id, { id, label, category, color: category === "branch" ? colors[hash % colors.length] : category === "restricted" ? "#94A3B8" : "#64748B" });
+      nodes.set(id, { id, label, category, color: category === "branch" ? CHART_COLORS[hash % CHART_COLORS.length] : category === "restricted" ? "#94A3B8" : "#64748B" });
     }
     return id;
   }
   function add(source: string, destination: string, count: number, kind: FlowKind) {
     if (!Number.isSafeInteger(count) || count <= 0) return;
     const id = JSON.stringify([source, destination, kind]);
-    const color = kind === "departure" ? "#B96D63" : kind === "return" ? "#82B685" : nodes.get(source)!.color;
+    const color = kind === "transfer" ? nodes.get(source)!.color : MIGRATION_CHART_COLORS[kind];
     const existing = flows.get(id);
     if (existing) existing.count += count;
     else flows.set(id, { id, source, destination, count, kind, color });

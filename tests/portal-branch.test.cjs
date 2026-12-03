@@ -34,6 +34,34 @@ test('view selection narrows reads without narrowing or expanding authorization 
  assert.deepEqual(scope.branchIds,['a','b']);
 });
 
+test('page branch filters appear only in the all-branches view', () => {
+ const {renderToStaticMarkup}=require('react-dom/server');
+ let branchId=null;
+ const {PageBranchFilter}=loadTypeScript('components/ui/page-branch-filter.tsx',{
+  '@/components/portal-branch-context':{usePortalBranch:()=>({branchId,branches})},
+ });
+ const render=()=>renderToStaticMarkup(React.createElement(PageBranchFilter,{name:'branch',defaultValue:'b'}));
+ assert.match(render(), /<option value="b" selected="">South<\/option>/);
+ assert.match(render(), /All branches/);
+ branchId='a';
+ assert.equal(render(),'');
+});
+
+test('contribution branch filters narrow authorized reads and cannot override the global branch', async () => {
+ let branchId=null;
+ const {refreshContributionList}=loadTypeScript('app/portal/contributions/list-actions.ts',{
+  '@/lib/portal-branch-server':{getPortalBranchId:async()=>branchId,selectPortalBranches:async rows=>rows.filter(row=>!branchId||row.id===branchId)},
+  '@/lib/historical-records':{getHistoricalRecordBranches:async()=>branches},
+  '@/lib/supabase/admin':{createAdminClient:()=>({})},
+  './access':{requireContributionsPermission:async()=>({})},
+  './list-data':{loadContributionListPage:async(_admin,_access,rows,_query,selected)=>[rows.map(row=>row.id),selected]},
+ });
+ assert.deepEqual(await refreshContributionList({},'b'),[['b'],'b']);
+ await assert.rejects(refreshContributionList({},'outside'),/outside your access/);
+ branchId='a';
+ assert.deepEqual(await refreshContributionList({},'b'),[['a'],'a']);
+});
+
 test('branch switch action rejects unauthorized choices, persists All and clears selection on logout',async()=>{
  const writes=[];let signedOut=false;
  const api=loadTypeScript('app/portal/actions.ts',{

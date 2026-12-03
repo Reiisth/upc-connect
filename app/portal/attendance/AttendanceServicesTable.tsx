@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { BranchCard } from "@/components/ui/branch-card";
 import { TableFilters } from "@/components/ui/table-filters";
 
-import { usePortalBranch } from "@/components/portal-branch-context";
+import { PageBranchFilter, usePageBranchFilter } from "@/components/ui/page-branch-filter";
 import { useListState } from "@/lib/use-list-state";
 import { SearchInput, TableToolbar } from "@/components/ui/table-toolbar";
 
@@ -65,7 +65,7 @@ export default function AttendanceServicesTable({
   introduction,
 }: AttendanceServicesTableProps & { actions?: ReactNode; introduction?: ReactNode }) {
   const [search, setSearch] = useListState("search", "");
-  const branchFilter = usePortalBranch().branchId ?? "all";
+  const { branch: branchFilter, localBranch, setBranch, showBranch } = usePageBranchFilter(branches);
   const [dateFilter, setDateFilter] = useListState("dateFilter", "");
   const [typeFilter, setTypeFilter] = useListState("typeFilter", "all");
 
@@ -101,13 +101,14 @@ export default function AttendanceServicesTable({
     typeFilter,
   ]);
 
-  const hasFilters =
+  const hasFilters = localBranch !== "all" ||
     search.trim() !== "" ||
 
     dateFilter !== "" ||
     typeFilter !== "all";
 
   function clearFilters() {
+    setBranch("all");
     setSearch("");
     setDateFilter("");
     setTypeFilter("all");
@@ -137,7 +138,7 @@ export default function AttendanceServicesTable({
           />
 
 
-      <TableFilters activeCount={Number(typeFilter !== "all")}><TableColumnFilter label="Service Type" value={typeFilter} onChange={setTypeFilter} options={[{ value: "all", label: "All types" }, ...serviceTypes.map((type) => ({ value: type.key, label: type.name }))]} />
+      <TableFilters activeCount={Number(localBranch !== "all") + Number(typeFilter !== "all")}><PageBranchFilter branches={branches} value={localBranch} onChange={value => { setBranch(value);  }} /><TableColumnFilter label="Service Type" value={typeFilter} onChange={setTypeFilter} options={[{ value: "all", label: "All types" }, ...serviceTypes.map((type) => ({ value: type.key, label: type.name }))]} />
 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:flex">
 
 
@@ -164,7 +165,7 @@ export default function AttendanceServicesTable({
             {filteredServices.filter(service => service.status === group).length === 0 ? (
               <TableRow><TableCell colSpan={canEditServices ? 3 : 2}><p role="status" className="py-3 text-center text-sm text-slate-500">No services match the current filters.</p></TableCell></TableRow>
             ) : filteredServices.filter(service => service.status === group).map((service) => (
-              <TableRow key={service.id} mobile={{title:service.name,subtitle:`${service.branch?.name ?? "Unknown branch"} | ${formatServiceDate(service.serviceDate)} ${formatStartTime(service.startTime)}`,meta:<ServiceStatusIcon status={service.status} />,href:`/portal/attendance/${service.id}`,linkLabel:"View Attendance"}}>
+              <TableRow key={service.id} mobile={{title:service.name,subtitle:`${showBranch ? (service.branch?.name ?? "Unknown branch") + " | " : ""}${formatServiceDate(service.serviceDate)} ${formatStartTime(service.startTime)}`,meta:<ServiceStatusIcon status={service.status} />,href:`/portal/attendance/${service.id}`,linkLabel:"View Attendance"}}>
                 <TableCell data-label="Service" data-sort-value={service.name}>
                   <div className="flex items-start gap-3">
                     <div className="min-w-0">
@@ -173,7 +174,7 @@ export default function AttendanceServicesTable({
                         {service.name}<ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       </Link>
 
-                      <p className="mt-1 text-xs text-slate-500">{service.branch?.name ?? "Unknown branch"}</p>
+                      {showBranch && <p className="mt-1 text-xs text-slate-500">{service.branch?.name ?? "Unknown branch"}</p>}
                       <p className="mt-1 text-xs text-slate-500">{formatServiceDate(service.serviceDate)} · {formatStartTime(service.startTime)}</p>
                     </div>
                   </div>

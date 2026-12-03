@@ -188,14 +188,15 @@ test('member and follow-up contextual account/member actions are permission-gate
   assert.match(followUp, /canCreate && <Button[^\n]*Record Follow-up/);
 });
 
-test('mobile dock searches all permitted destinations', () => {
+test('mobile dock offers an immediate My Profiles shortcut when permitted', () => {
   for (const permissions of [[], ['profile.view'], ['members.view', 'services.view']]) {
     const html = nav('/portal', permissions, 'mobile');
     assert.ok(!html.includes('<summary'));
-    assert.equal((html.match(/<a /g) || []).length, permissions.length ? permissions.length + 1 : 0);
+    assert.equal((html.match(/href="\/portal\/profile"/g) || []).length, permissions.includes('profile.view') ? 2 : 0);
   }
   const html = nav('/portal', ['reports.view', 'members.view', 'services.view', 'attendance.view', 'profile.view'], 'mobile');
-  assert.match(html, /type="search"[^>]*aria-label="Search portal pages"/);
+  assert.doesNotMatch(html, /type="search"/);
+  assert.match(html, /href="\/portal\/profile"[^>]*aria-label="My Profiles"[^>]*>.*?My Profiles<.*?<button[^>]*aria-label="Open navigation menu"/);
   assert.match(html, /aria-label="Open navigation menu"/);
   for (const label of ['Members','Services','Attendance','Dashboard','My Profiles','My Account']) assert.ok(html.includes(label));
   assert.doesNotMatch(html, />Administration<|>More</);

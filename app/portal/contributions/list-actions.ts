@@ -7,11 +7,13 @@ import { requireContributionsPermission } from "./access";
 import { loadContributionListPage } from "./list-data";
 import type { ContributionListQuery } from "./list-query";
 
-export async function refreshContributionList(query: ContributionListQuery) {
+export async function refreshContributionList(query: ContributionListQuery, requestedBranch = "all") {
   const access = await requireContributionsPermission("contributions.view");
   const admin = createAdminClient();
   const [branches, branchId] = await Promise.all([
     getHistoricalRecordBranches(access, admin).then(selectPortalBranches), getPortalBranchId(),
   ]);
-  return loadContributionListPage(admin, access, branches, query, branchId ?? "all");
+  const selected = branchId ?? requestedBranch;
+  if (selected !== "all" && !branches.some(branch => branch.id === selected)) throw new Error("Branch is outside your access.");
+  return loadContributionListPage(admin, access, selected === "all" ? branches : branches.filter(branch => branch.id === selected), query, selected);
 }

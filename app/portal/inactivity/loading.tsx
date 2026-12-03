@@ -1,2 +1,5 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
-export default function Loading() { return <PageSkeleton showHeader={false} kind="table" fields={6} metrics={2} columns={5} label="inactivity" />; }
+import InactivitySkeleton from "./InactivitySkeleton";
+
+export default function Loading() {
+  return <InactivitySkeleton />;
+}

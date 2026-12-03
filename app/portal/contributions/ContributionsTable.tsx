@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { BranchCard } from "@/components/ui/branch-card";
 import { TableFilters } from "@/components/ui/table-filters";
 
-import { usePortalBranch } from "@/components/portal-branch-context";
+import { PageBranchFilter, usePageBranchFilter } from "@/components/ui/page-branch-filter";
 import { useListState } from "@/lib/use-list-state";
 import { FeedbackMessage } from "@/components/ui/feedback-message";
 
@@ -84,7 +84,7 @@ export default function ContributionsTable({
   const [page, setPage] = useListState("page", 1);
   const [sortBy] = useListState("sortBy", "newest");
   const [search, setSearch] = useListState("search", "");
-  const branchFilter = usePortalBranch().branchId ?? "all";
+  const { branch: branchFilter, localBranch, setBranch, showBranch } = usePageBranchFilter(branches);
   const [typeFilter, setTypeFilter] = useListState("typeFilter", "all");
   const [paymentFilter, setPaymentFilter] = useListState("paymentFilter", "all");
   const [dateFrom, setDateFrom] = useListState("dateFrom", dashboard.from);
@@ -95,9 +95,10 @@ export default function ContributionsTable({
   const [retry, setRetry] = useState(0);
   const [preset, setPreset] = useListState("preset", "recent");
   const [loaded, setLoaded] = useState(initialPage);
-  const columnLabels = ["Date","Contributor","Type","Branch","Service","Payment Method","Amount","Recorded By","Actions"];
+  const allColumnLabels = ["Date","Contributor","Type","Branch","Service","Payment Method","Amount","Recorded By","Actions"];
+  const columnLabels = showBranch ? allColumnLabels : allColumnLabels.filter(label => label !== "Branch");
   const tableSort = useTableSort(columnLabels, () => setPage(1));
-  const sort = tableSort.sort ? `${CONTRIBUTION_SORT_COLUMNS[tableSort.sort.column]}_${tableSort.sort.direction}` : sortBy;
+  const sort = tableSort.sort ? `${CONTRIBUTION_SORT_COLUMNS[allColumnLabels.indexOf(columnLabels[tableSort.sort.column])]}_${tableSort.sort.direction}` : sortBy;
   let query = initialPage.query;
   let invalidQuery = false;
   try {
@@ -114,7 +115,7 @@ export default function ContributionsTable({
     let cancelled = false;
     setLoadError("");
     const timer = setTimeout(() => {
-      refreshContributionList(query).then(next => {
+      refreshContributionList(query, branchFilter).then(next => {
         if (!cancelled) setLoaded(next);
       }).catch(() => { if (!cancelled) setLoadError("Unable to update contributions. Try again."); });
     }, 200);
@@ -142,16 +143,17 @@ export default function ContributionsTable({
     else if(value!=="custom"){const next=resolveAnalyticsDateRange({preset:value as "last_30_days"|"year_to_date"},today);setDateFrom(next.from);setDateTo(next.to);}
   }
 
-  const hasFilters =
+  const hasFilters = localBranch !== "all" ||
     search.trim() !== "" ||
 
     typeFilter !== "all" ||
     paymentFilter !== "all" ||
     dateFrom !== "" ||
     dateTo !== "";
-  const hasClearableFilters = search.trim() !== "" ||  typeFilter !== "all" || paymentFilter !== "all";
+  const hasClearableFilters = localBranch !== "all" || search.trim() !== "" ||  typeFilter !== "all" || paymentFilter !== "all";
 
   function clearFilters() {
+    setBranch("all");
     setPage(1);
     setSearch("");
     setTypeFilter("all");
@@ -176,7 +178,8 @@ export default function ContributionsTable({
       {introduction}
 
       {(loadError || invalidQuery) && <FeedbackMessage>{invalidQuery ? "Choose valid contribution filters and dates." : loadError}{!invalidQuery && <Button type="button" variant="outline" onClick={() => {setLoadError("");setRetry(value => value + 1);}}>Retry</Button>}</FeedbackMessage>}
-      {matchesRequest && <ModuleMiniDashboard data={summary} branchId="all" branchName={branchFilter === "all" ? "All accessible branches" : branches.find(b => b.id === branchFilter)?.name ?? "Selected branch"} />}
+      {matchesRequest && <ModuleMiniDashboard data={summary} branchId="all" branches={branchFilter === "all" ? branches : []} branchName={branchFilter === "all" ? "All accessible branches" : branches.find(b => b.id === branchFilter)?.name ?? "Selected branch"}
+        loadBranchSummary={async id => (await refreshContributionList({ ...query, page: 1 }, id)).summary} />}
       <TableToolbar actions={actions}>
         <SearchInput
             value={search}
@@ -189,7 +192,7 @@ export default function ContributionsTable({
 
 
 
-      <TableFilters activeCount={[typeFilter !== "all", paymentFilter !== "all"].filter(Boolean).length}><TableColumnFilter label="Contribution Type" value={typeFilter} onChange={value=>{setTypeFilter(value);setPage(1);}} options={[{ value: "all", label: "All types" }, ...CONTRIBUTION_TYPES.map((type) => ({ value: type, label: formatContributionType(type) }))]} />
+      <TableFilters activeCount={Number(localBranch !== "all") + [typeFilter !== "all", paymentFilter !== "all"].filter(Boolean).length}><PageBranchFilter branches={branches} value={localBranch} onChange={value => { setBranch(value); setPage(1); }} /><TableColumnFilter label="Contribution Type" value={typeFilter} onChange={value=>{setTypeFilter(value);setPage(1);}} options={[{ value: "all", label: "All types" }, ...CONTRIBUTION_TYPES.map((type) => ({ value: type, label: formatContributionType(type) }))]} />
 <TableColumnFilter label="Payment Method" value={paymentFilter} onChange={value=>{setPaymentFilter(value);setPage(1);}} options={[{ value: "all", label: "All payment methods" }, ...PAYMENT_METHODS.map((method) => ({ value: method, label: formatPaymentMethod(method) }))]} />
 </TableFilters>
 <TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort contributions" />
@@ -213,7 +216,7 @@ export default function ContributionsTable({
               <TableHead>Date</TableHead>
               <TableHead>Contributor</TableHead>
               <TableHead>Type</TableHead>
-              <TableHead>Branch</TableHead>
+              {showBranch && <TableHead>Branch</TableHead>}
               <TableHead>Service</TableHead>
               <TableHead>Payment Method</TableHead>
               <TableHead>Amount</TableHead>
@@ -224,9 +227,9 @@ export default function ContributionsTable({
 
           <TableBody>
             {records.length === 0 ? (
-              <TableRow><TableCell colSpan={9}><p role="status" className="py-3 text-center text-sm text-slate-500">No contributions match the current filters.</p></TableCell></TableRow>
+              <TableRow><TableCell colSpan={columnLabels.length}><p role="status" className="py-3 text-center text-sm text-slate-500">No contributions match the current filters.</p></TableCell></TableRow>
             ) : records.map((record) => (
-              <TableRow key={record.id} mobile={{title:contributorName(record),avatarName:record.contributorType === "member" ? contributorName(record) : undefined,subtitle:`${record.branch?.name ?? "Unknown branch"} | ${formatContributionDate(record.contributionDate)}`,href:record.memberId ? memberRecordsHref(record.memberId, "contributions") : undefined,linkLabel:"View History",details:record.notes ? <p className="break-words text-xs text-slate-600">{record.notes}</p> : null}}>
+              <TableRow key={record.id} mobile={{title:contributorName(record),avatarName:record.contributorType === "member" ? contributorName(record) : undefined,subtitle:`${showBranch ? (record.branch?.name ?? "Unknown branch") + " | " : ""}${formatContributionDate(record.contributionDate)}`,href:record.memberId ? memberRecordsHref(record.memberId, "contributions") : undefined,linkLabel:"View History",details:record.notes ? <p className="break-words text-xs text-slate-600">{record.notes}</p> : null}}>
                 <TableCell data-sort-value={record.contributionDate ?? ""} data-label="Date" className="whitespace-nowrap">
                   {formatContributionDate(record.contributionDate)}
                 </TableCell>
@@ -259,7 +262,7 @@ export default function ContributionsTable({
                   </StatusBadge>
                 </TableCell>
 
-                <TableCell data-label="Branch">
+                {showBranch && <TableCell data-label="Branch">
                   {record.branch ? (
                     <div>
                       <p className="font-medium text-slate-800">
@@ -277,7 +280,7 @@ export default function ContributionsTable({
                       Unknown branch
                     </StatusBadge>
                   )}
-                </TableCell>
+                </TableCell>}
 
                 <TableCell data-label="Service">
                   {record.serviceName ?? "—"}
