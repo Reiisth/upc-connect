@@ -252,6 +252,30 @@ export async function previewServiceCompletion(serviceId:string):Promise<{presen
  return {present:Number(data.present),excused:Number(data.excused),absent:Number(data.absent),missing:Number(data.missing)};
 }
 
+export async function deleteService(serviceId: string) {
+  const access = await requireServicesPermission("services.delete");
+  const admin = createAdminClient();
+  const { data: service, error } = await admin.from("services").select("id,church_branch_id")
+    .eq("id", serviceId).maybeSingle();
+  if (error || !service) return { error: "Service not found." };
+
+  try {
+    await assertActiveServiceBranch(admin, access, service.church_branch_id);
+  } catch (error) {
+    unstable_rethrow(error);
+    return { error: "You don’t have access to delete this service." };
+  }
+
+  const { data: deleted, error: deleteError } = await admin.from("services").delete()
+    .eq("id", service.id).eq("church_branch_id", service.church_branch_id).select("id").maybeSingle();
+  if (deleteError || !deleted) return { error: "Couldn’t delete this service. Refresh and try again." };
+
+  for (const path of [servicesPath, "/portal/contributions", `${servicesPath}/${serviceId}`, `${servicesPath}/${serviceId}/edit`,
+    `${servicesPath}/${serviceId}/attendance`, `/portal/attendance/${serviceId}`,
+    `/portal/attendance/${serviceId}/scan`]) revalidatePath(path);
+  return { success: true };
+}
+
 // Expected scheduling failures are returned to the form instead of being
 // redacted as production server exceptions. Framework redirects still propagate.
 export async function createServiceFormAction(formData: FormData) {

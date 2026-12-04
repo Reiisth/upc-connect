@@ -52,6 +52,7 @@ function harness({ permissions = ['services.update', 'services.create', 'attenda
     range(from, to) { this.bounds = [from, to]; return this; }
     update(payload) { this.write = ['update', payload]; return this; }
     insert(payload) { this.write = ['insert', payload]; return this; }
+    delete() { this.write = ['delete']; return this; }
     result(single = false) {
       events.push({ table: this.table, operation: this.write?.[0] ?? 'read', columns: this.columns });
       if (startsDuringSubmit && this.table === 'attendance_records' && !this.write) clock='2026-10-27T02:00:00Z';
@@ -74,6 +75,16 @@ function harness({ permissions = ['services.update', 'services.create', 'attenda
         const inserted = { id: id(999), ...payload }; source.push(inserted); selected = [inserted];
       }
       if (this.write?.[0] === 'update') selected.forEach((row) => Object.assign(row, this.write[1]));
+      if (this.write?.[0] === 'delete') {
+        if (this.table === 'services') {
+          db.attendance_records = db.attendance_records.filter(record => !selected.some(row => row.id === record.service_id));
+          for (const contribution of db.financial_contributions) {
+            const service = selected.find(row => row.id === contribution.service_id);
+            if (service) Object.assign(contribution, { service_id: null, deleted_service_name: service.name });
+          }
+        }
+        db[this.table] = source.filter(row => !selected.includes(row));
+      }
       if (this.maximum !== null) selected = selected.slice(0, this.maximum);
       if (this.bounds) selected = selected.slice(this.bounds[0], this.bounds[1] + 1);
       const output = selected.map((row) => ({ ...row }));
@@ -500,6 +511,23 @@ test('completion preview enforces update permission, active account and host bra
  for(const options of [{permissions:['attendance.record']},{archivedAccount:true},{branchIds:[otherBranch]}]){
   const h=harness(options);await assert.rejects(h.load('app/portal/services/actions.ts').previewServiceCompletion(serviceId),/redirect:|access|assigned/);assert.equal(h.db.attendance_records.length,0);
  }
+});
+
+test('deleting a service requires delete permission and branch access and retains its contributions', async () => {
+ const actionsPath = 'app/portal/services/actions.ts';
+ await assert.rejects(harness({ permissions: ['services.update'] }).load(actionsPath).deleteService(serviceId), denied);
+ const foreign = harness({ permissions: ['services.delete'], branchIds: [otherBranch] });
+ assert.match((await foreign.load(actionsPath).deleteService(serviceId)).error, /access/);
+ assert.equal(foreign.events.some(event => event.operation === 'delete'), false);
+ const allowed = harness({ permissions: ['services.delete'] });
+ allowed.record(id(11));
+ allowed.db.financial_contributions.push({ id: id(200), amount: 500, service_id: serviceId });
+ assert.equal((await allowed.load(actionsPath).deleteService(serviceId)).success, true);
+ assert.equal(allowed.db.services.length, 0);
+ assert.equal(allowed.db.attendance_records.length, 0);
+ assert.deepEqual(allowed.db.financial_contributions, [{ id: id(200), amount: 500, service_id: null, deleted_service_name: 'Worship' }]);
+ assert.ok(allowed.events.some(event => event.revalidate === '/portal/services'));
+ assert.ok(allowed.events.some(event => event.revalidate === '/portal/contributions'));
 });
 
 test('service detail requires service view and branch scope, and preserves permission-gated management controls', async () => {

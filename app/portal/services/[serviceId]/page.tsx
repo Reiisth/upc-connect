@@ -14,6 +14,7 @@ import { formatServiceDuration, serviceDurationMinutes } from "@/lib/service-for
 import { requireServicesPermission } from "../access";
 import { effectiveStoredServiceStatus } from "../lifecycle";
 import ServiceLifecycleActions from "../ServiceLifecycleActions";
+import { DeleteServiceAction } from "../DeleteServiceAction";
 import ServiceStatusIcon from "../ServiceStatusIcon";
 
 type Props = { params: Promise<{ serviceId: string }> };
@@ -66,6 +67,7 @@ async function Content({ params }: Props) {
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
       {canEdit && status === "scheduled" && <Button size="sm" variant="outline" asChild><Link preserveContext href={`/portal/services/${service.id}/edit`}><Pencil aria-hidden="true" />Edit Service</Link></Button>}
       {canEdit && <ServiceLifecycleActions id={service.id} status={status} toolbar />}
+      {hasPermission(access.permissions, "services.delete") && <DeleteServiceAction serviceId={service.id} name={service.name} onDetailPage />}
       {hasPermission(access.permissions, "attendance.view") && <Button size="sm" variant="outline" asChild><Link preserveContext href={`/portal/attendance/${service.id}`}><ClipboardCheck aria-hidden="true" />{status === "ongoing" ? "Manage Attendance" : "View Attendance History"}</Link></Button>}
     </div>
       </div>

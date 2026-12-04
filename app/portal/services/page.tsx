@@ -154,6 +154,7 @@ async function ServicesContent() {
           serviceTypeNames={serviceTypeNames}
           branches={branches}
           canEdit={canUpdate}
+          canDelete={hasPermission(access.permissions, "services.delete")}
           canManageAttendance={canViewAttendance}
           canRecordAttendance={hasPermission(access.permissions, "attendance.record")}
         />

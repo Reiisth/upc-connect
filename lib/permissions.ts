@@ -53,6 +53,7 @@ export const PERMISSION_KEYS = [
   "roles.update",
   "roles.view",
   "services.create",
+  "services.delete",
   "services.update",
   "services.view",
   "service_types.manage",

@@ -69,6 +69,8 @@ async function EditContributionContent({
         description="Correct contribution details while preserving its historical branch and original recorder."
       />
 
+      {!contribution.serviceId && contribution.deletedServiceName &&
+        <p className="text-sm text-slate-600">The linked service “{contribution.deletedServiceName}” was deleted.</p>}
       <ContributionForm
         branches={branches.filter((branch) => branch.id === contribution.churchBranchId)}
         members={options.members}

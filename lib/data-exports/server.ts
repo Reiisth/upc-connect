@@ -15,7 +15,7 @@ const sources:Record<ExportKind,{table:string;columns:string;date:string;branch:
  services:{table:"services",columns:"id,name,service_type,service_date,start_time,ended_at,status,notes,church_branch_id,created_at",date:"service_date",branch:"church_branch_id"},
  attendance:{table:"attendance_records",columns:"id,member_id,service_id,attendance_status,check_in_time,method,notes,recorded_by,created_at,service:services!inner(church_branch_id,name,service_date)",date:"service.service_date",branch:"service.church_branch_id"},
  baptisms:{table:"baptism_records",columns:"id,member_id,baptism_type,baptism_date,church_branch_id,officiated_by,location,notes,recorded_by,created_at",date:"baptism_date",branch:"church_branch_id"},
- contributions:{table:"financial_contributions",columns:"id,contributor_type,member_id,visitor_name,service_id,contribution_type,amount,contribution_date,payment_method,church_branch_id,notes,recorded_by,created_at",date:"contribution_date",branch:"church_branch_id"},
+ contributions:{table:"financial_contributions",columns:"id,contributor_type,member_id,visitor_name,service_id,deleted_service_name,contribution_type,amount,contribution_date,payment_method,church_branch_id,notes,recorded_by,created_at",date:"contribution_date",branch:"church_branch_id"},
  follow_ups:{table:"member_follow_ups",columns:"id,member_id,follow_up_date,method,outcome,next_follow_up_date,followed_up_by,notes,created_by,church_branch_id,created_at",date:"follow_up_date",branch:"church_branch_id"},
  migrations:{table:"member_migrations",columns:"id,member_id,member_name,kind,from_branch_id,to_branch_id,from_branch_name,to_branch_name,recorded_at,recorded_by",date:"recorded_at",branch:"movement"},
 };

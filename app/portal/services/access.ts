@@ -16,6 +16,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export type ServicePermission =
   | "services.view"
   | "services.create"
+  | "services.delete"
   | "services.update";
 
 /**

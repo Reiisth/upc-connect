@@ -25,6 +25,7 @@ import { formatServiceDate, formatServiceDuration, formatStartTime, serviceDurat
 import { compareTableValues } from "@/lib/table-values";
 import { useListState } from "@/lib/use-list-state";
 import ServiceLifecycleActions from "./ServiceLifecycleActions";
+import { DeleteServiceAction } from "./DeleteServiceAction";
 import ServiceStatusIcon from "./ServiceStatusIcon";
 import { formatServiceStatus, formatServiceType, SERVICE_STATUSES, type ServiceBranch, type ServiceRecord, type ServiceStatus, type ServiceTypeOption } from "./types";
 
@@ -41,13 +42,14 @@ const sectionOrder = { ongoing: 0, scheduled: 1, completed: 2, cancelled: 3 };
 const firstPages = { ongoing: 1, scheduled: 1, completed: 1, cancelled: 1 };
 
 export default function ServicesTable({
-  services, serviceTypes, serviceTypeNames, branches, canEdit, canManageAttendance, canRecordAttendance, actions,
+  services, serviceTypes, serviceTypeNames, branches, canEdit, canDelete, canManageAttendance, canRecordAttendance, actions,
 }: {
   services: ServiceRecord[];
   serviceTypes: ServiceTypeOption[];
   serviceTypeNames: Record<string, string>;
   branches: ServiceBranch[];
   canEdit: boolean;
+  canDelete?: boolean;
   canManageAttendance: boolean;
   canRecordAttendance?: boolean;
   actions?: ReactNode;
@@ -166,7 +168,7 @@ export default function ServicesTable({
           {status === "completed" ? <Table className="min-w-[580px] [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3 [&_th]:py-1" serverSorted sort={sort} onSortChange={setSort}>
             <TableHeader><TableRow>
               {columns.map(label => <TableHead key={label}>{label}</TableHead>)}
-              {canManageAttendance && <TableHead data-actions-column aria-label="Row actions" />}
+              {(canManageAttendance || canDelete) && <TableHead data-actions-column aria-label="Row actions" />}
               <TableHead className="w-px" aria-label="Created by" />
             </TableRow></TableHeader>
             <TableBody>{visible.map(service => {
@@ -183,8 +185,9 @@ export default function ServicesTable({
               <TableCell className="whitespace-nowrap tabular-nums">{formatStartTime(service.startTime)}</TableCell>
               <TableCell className="whitespace-nowrap tabular-nums">{minutes === null ? "—" : formatServiceDuration(minutes)}</TableCell>
               {showBranch && <TableCell>{service.branch?.name ?? "Unknown branch"}</TableCell>}
-              {canManageAttendance && <TableCell data-label="Actions">
-                <TableActionButton href={`/portal/attendance/${service.id}`} preserveContext icon={<ClipboardCheck />}>View attendance</TableActionButton>
+              {(canManageAttendance || canDelete) && <TableCell data-label="Actions">
+                {canManageAttendance && <TableActionButton href={`/portal/attendance/${service.id}`} preserveContext icon={<ClipboardCheck />}>View attendance</TableActionButton>}
+                {canDelete && <DeleteServiceAction serviceId={service.id} name={service.name} />}
               </TableCell>}
               <TableCell className="w-px text-center">
                 {service.createdByName ? <span title={`Created by ${service.createdByName}`} className="inline-flex">
@@ -200,7 +203,10 @@ export default function ServicesTable({
               return <Card key={service.id} className={`flex min-w-0 flex-col gap-3 ${standardCardPadding}`}>
                 <div className="flex items-center justify-between gap-2">
                   <ServiceStatusIcon status={status} />
-                  {canChangeStatus && <RowActionsMenu><ServiceLifecycleActions id={service.id} status={status} /></RowActionsMenu>}
+                  {(canChangeStatus || canDelete) && <RowActionsMenu>
+                    {canChangeStatus && <ServiceLifecycleActions id={service.id} status={status} />}
+                    {canDelete && <DeleteServiceAction serviceId={service.id} name={service.name} />}
+                  </RowActionsMenu>}
                 </div>
                 <div>
                   <h3 className="break-words text-base font-semibold text-[#203264]">

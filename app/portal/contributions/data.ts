@@ -21,6 +21,7 @@ type ContributionRow = {
   contributor_type: ContributionRecord["contributorType"];
   visitor_name: string | null;
   service_id: string | null;
+  deleted_service_name?: string | null;
   church_branch_id: string;
   contribution_type: string;
   amount: number | string;
@@ -59,6 +60,7 @@ export type ContributionEditRecord = {
   contributorType: ContributionRecord["contributorType"];
   visitorName: string | null;
   serviceId: string | null;
+  deletedServiceName?: string | null;
   churchBranchId: string;
   contributionType: ContributionRecord["contributionType"];
   amount: string;
@@ -142,7 +144,7 @@ export async function loadContributionRecords(
   const rows = await readAllPages((from, to) => admin
     .from("financial_contributions")
     .select(
-      "id, member_id, contributor_type, visitor_name, service_id, church_branch_id, contribution_type, amount, contribution_date, payment_method, recorded_by, notes",
+      "id, member_id, contributor_type, visitor_name, service_id, deleted_service_name, church_branch_id, contribution_type, amount, contribution_date, payment_method, recorded_by, notes",
     )
     .in("church_branch_id", branchIds)
     .order("contribution_date", { ascending: false }).order("id")
@@ -241,7 +243,7 @@ export async function loadContributionRecords(
     serviceId: row.service_id,
     serviceName: row.service_id
       ? services.get(row.service_id) ?? "Unknown service"
-      : null,
+      : row.deleted_service_name ? `${row.deleted_service_name} (service deleted)` : null,
     churchBranchId: row.church_branch_id,
     branch: branchMap.get(row.church_branch_id) ?? null,
     contributionType: row.contribution_type as ContributionRecord["contributionType"],
@@ -296,7 +298,7 @@ export async function loadContributionForEdit(
   const { data, error } = await admin
     .from("financial_contributions")
     .select(
-      "id, member_id, contributor_type, visitor_name, service_id, church_branch_id, contribution_type, amount, contribution_date, payment_method, recorded_by, notes",
+      "id, member_id, contributor_type, visitor_name, service_id, deleted_service_name, church_branch_id, contribution_type, amount, contribution_date, payment_method, recorded_by, notes",
     )
     .eq("id", contributionId)
     .in("church_branch_id", branchIds)
@@ -318,6 +320,7 @@ export async function loadContributionForEdit(
     contributorType: row.contributor_type,
     visitorName: row.visitor_name,
     serviceId: row.service_id,
+    deletedServiceName: row.deleted_service_name,
     churchBranchId: row.church_branch_id,
     contributionType: row.contribution_type as ContributionRecord["contributionType"],
     amount: normalizeContributionAmount(row.amount),
