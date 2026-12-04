@@ -5,7 +5,7 @@ import { FeedbackMessage } from "@/components/ui/feedback-message";
 import Link from "@/components/ui/intent-link";
 import { WorkingContextField } from "@/components/ui/working-context-field";
 import MemberAutocomplete from "../contributions/MemberAutocomplete";
-import { useActionState, useState } from "react";
+import { useActionState, useLayoutEffect, useState } from "react";
 import { ClipboardPen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -18,11 +18,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { FOLLOW_UP_METHODS, FOLLOW_UP_OUTCOMES, METHOD_LABELS, OUTCOME_LABELS,
   type FollowUpAction, type FollowUpBranch, type FollowUpMember, type FollowUpValues } from "./types";
 
-export default function FollowUpForm({ branches, members, initialValues, action, immutable = false, cancelHref, caseId }: {
+type FollowUpFormProps = {
   branches: FollowUpBranch[]; members: FollowUpMember[];
   initialValues: FollowUpValues; action: FollowUpAction; immutable?: boolean;
   cancelHref: string; caseId?: string;
-}) {
+};
+
+export default function FollowUpForm(props: FollowUpFormProps) {
+  const [session, setSession] = useState(0);
+  // Cache Components hides routes while preserving form and autocomplete state.
+  useLayoutEffect(() => {
+    if (props.immutable) return;
+    return () => setSession(current => current + 1);
+  }, [props.immutable]);
+  return <FollowUpFormFields key={session} {...props} />;
+}
+
+function FollowUpFormFields({ branches, members, initialValues, action, immutable = false, cancelHref, caseId }: FollowUpFormProps) {
   const [values, setValues] = useState(initialValues);
   const [caseAction, setCaseAction] = useState("");
   const [state, formAction, pending] = useActionState(action, { error: null });

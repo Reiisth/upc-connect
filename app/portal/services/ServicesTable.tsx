@@ -1,272 +1,248 @@
 "use client";
-import { ListMetricCard } from "@/components/ui/list-metric-card";
 
-import { useTableSort } from "@/components/ui/use-table-sort";
-import { TableSortMenu } from "@/components/ui/table-sort-menu";
-import type { ReactNode } from "react";
+import { useId, useMemo, type ReactNode } from "react";
+import { CalendarDays, ChevronDown, ClipboardCheck, ExternalLink, MapPin, SearchX } from "lucide-react";
 import { BranchCard } from "@/components/ui/branch-card";
-import { useRecordDateRange } from "@/components/ui/record-date-range";
-import { TableFilters } from "@/components/ui/table-filters";
-
-import { PageBranchFilter, usePageBranchFilter } from "@/components/ui/page-branch-filter";
-import { useListState } from "@/lib/use-list-state";
-
-import { Pagination } from "@/components/ui/pagination";
-
-import { SearchInput, TableToolbar } from "@/components/ui/table-toolbar";
-
+import { Card, standardCardPadding } from "@/components/ui/card";
+import { ClearFiltersButton } from "@/components/ui/clear-filters-button";
+import { EmptyState } from "@/components/ui/empty-state";
 import Link from "@/components/ui/intent-link";
+import { MemberAvatar } from "@/components/ui/member-avatar";
+import { PageBranchFilter, usePageBranchFilter } from "@/components/ui/page-branch-filter";
+import { Pagination } from "@/components/ui/pagination";
+import { useRecordDateRange } from "@/components/ui/record-date-range";
+import { RowActionsMenu } from "@/components/ui/row-actions-menu";
+import { ScrollableTabs } from "@/components/ui/scrollable-tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableActionButton } from "@/components/ui/table-action-button";
+import { TableColumnFilter } from "@/components/ui/table-column-filter";
+import { TableFilters } from "@/components/ui/table-filters";
+import { TableSortMenu } from "@/components/ui/table-sort-menu";
+import { SearchInput, TableToolbar } from "@/components/ui/table-toolbar";
+import { useTableSort } from "@/components/ui/use-table-sort";
+import { serviceTimestamp } from "@/lib/manila-time";
+import { formatServiceDate, formatServiceDuration, formatStartTime, serviceDurationMinutes } from "@/lib/service-formatting";
+import { compareTableValues } from "@/lib/table-values";
+import { useListState } from "@/lib/use-list-state";
 import ServiceLifecycleActions from "./ServiceLifecycleActions";
 import ServiceStatusIcon from "./ServiceStatusIcon";
+import { formatServiceStatus, formatServiceType, SERVICE_STATUSES, type ServiceBranch, type ServiceRecord, type ServiceStatus, type ServiceTypeOption } from "./types";
 
-import { serviceTimestamp } from "@/lib/manila-time";
-import { formatServiceDate, formatStartTime } from "@/lib/service-formatting";
+const sections = [
+  { status: "ongoing", title: "Ongoing services" },
+  { status: "scheduled", title: "Scheduled services" },
+  { status: "completed", title: "Completed services" },
+  { status: "cancelled", title: "Cancelled services" },
+] as const;
 
-import { CalendarDays, CheckCircle2, Clock3, ExternalLink, SearchX } from "lucide-react";
-import { useMemo } from "react";
+const pageSize = 10;
+const tabs = sections.slice(0, 3);
+const sectionOrder = { ongoing: 0, scheduled: 1, completed: 2, cancelled: 3 };
+const firstPages = { ongoing: 1, scheduled: 1, completed: 1, cancelled: 1 };
 
-import { EmptyState } from "@/components/ui/empty-state";
-
-
-import { ClearFiltersButton } from "@/components/ui/clear-filters-button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { TableColumnFilter } from "@/components/ui/table-column-filter";
-
-import {
-  formatServiceStatus,
-  formatServiceType,
-  SERVICE_STATUSES,
-  type ServiceTypeOption,
-  type ServiceBranch,
-  type ServiceRecord,
-} from "./types";
-
-type ServicesTableProps = {
+export default function ServicesTable({
+  services, serviceTypes, serviceTypeNames, branches, canEdit, canManageAttendance, canRecordAttendance, actions,
+}: {
   services: ServiceRecord[];
   serviceTypes: ServiceTypeOption[];
   serviceTypeNames: Record<string, string>;
   branches: ServiceBranch[];
   canEdit: boolean;
   canManageAttendance: boolean;
-};
-
-export default function ServicesTable({
-  services,
-  serviceTypes,
-  serviceTypeNames,
-  branches,
-  canEdit,
-  actions,
-  introduction,
-}: ServicesTableProps & { actions?: ReactNode; introduction?: ReactNode }) {
-  const [page, setPage] = useListState("page", 1);
-  const [sortBy] = useListState("sortBy", "schedule");
+  canRecordAttendance?: boolean;
+  actions?: ReactNode;
+}) {
+  const [pages, setPages] = useListState<Record<ServiceStatus, number>>("servicePages", firstPages);
   const [search, setSearch] = useListState("search", "");
-  const { branch: branchFilter, localBranch, setBranch, showBranch } = usePageBranchFilter(branches);
   const [typeFilter, setTypeFilter] = useListState("typeFilter", "all");
   const [statusFilter, setStatusFilter] = useListState("statusFilter", "all");
+  const [selectedTab, setSelectedTab] = useListState("serviceTab", "ongoing");
+  const tabId = useId();
+  const activeTab = tabs.find(tab => tab.status === selectedTab)?.status ?? "ongoing";
+  const { branch, localBranch, setBranch, showBranch } = usePageBranchFilter(branches);
+  const resetPages = () => setPages(firstPages);
+  const dates = useRecordDateRange("serviceRange", resetPages);
+  const allColumns = ["Service", "Type", ...(canManageAttendance ? ["Present"] : []), "Date", "Time", "Duration", "Branch"];
+  const columns = showBranch ? allColumns : allColumns.slice(0, -1);
+  const { sort: selectedSort, onChange: setSort } = useTableSort(allColumns, resetPages);
+  const sort = selectedSort && selectedSort.column < columns.length ? selectedSort : null;
+  const sortColumn = sort ? columns[sort.column] : undefined;
+  const sortDirection = sort?.direction;
+  const { from, to } = dates.range;
+  const normalizedSearch = search.trim().toLowerCase();
+  const filterCount = Number(localBranch !== "all") + Number(typeFilter !== "all") + Number(statusFilter !== "all");
+  const hasFilters = Boolean(filterCount || dates.active || normalizedSearch);
 
-  const dates = useRecordDateRange("serviceRange", () => setPage(1));
+  const filteredServices = useMemo(() => services.filter(service =>
+    (!normalizedSearch || service.name.toLowerCase().includes(normalizedSearch)) &&
+    (branch === "all" || service.churchBranchId === branch) &&
+    (typeFilter === "all" || service.serviceType === typeFilter) &&
+    (statusFilter === "all" || service.status === statusFilter) &&
+    (!from || service.serviceDate >= from) && (!to || service.serviceDate <= to)
+  ).sort((a, b) => {
+    if (a.status !== b.status) return sectionOrder[a.status] - sectionOrder[b.status];
+    const value = (service: ServiceRecord) => {
+      switch (sortColumn) {
+        case "Type": return formatServiceType(service.serviceType, serviceTypeNames);
+        case "Present": return String(service.presentCount ?? "");
+        case "Date": return service.serviceDate;
+        case "Time": return service.startTime ?? "";
+        case "Duration": return String(serviceDurationMinutes(service.serviceDate, service.startTime, service.endedAt) ?? "");
+        case "Branch": return service.branch?.name ?? "";
+        default: return service.name;
+      }
+    };
+    const comparison = sortColumn === undefined
+      ? (a.status === "scheduled" ? 1 : -1) * (serviceTimestamp(a.serviceDate, a.startTime) - serviceTimestamp(b.serviceDate, b.startTime))
+      : (sortDirection === "desc" ? -1 : 1) * compareTableValues(value(a), value(b));
+    return comparison || a.id.localeCompare(b.id);
+  }), [services, branch, normalizedSearch, typeFilter, statusFilter, from, to, sortColumn, sortDirection, serviceTypeNames]);
 
-  const filteredServices = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
+  const counts = { ongoing: 0, scheduled: 0, completed: 0, cancelled: 0 };
+  for (const service of filteredServices) counts[service.status]++;
 
-    return [...services]
-      .filter((service) => {
-        const matchesSearch =
-          !normalizedSearch ||
-          service.name.toLowerCase().includes(normalizedSearch);
-
-        const matchesBranch =
-          branchFilter === "all" ||
-          service.churchBranchId === branchFilter;
-
-        const matchesType =
-          typeFilter === "all" ||
-          service.serviceType === typeFilter;
-
-        const matchesStatus =
-          statusFilter === "all" ||
-          service.status === statusFilter;
-
-        return (
-          (!dates.range.from || service.serviceDate >= dates.range.from) &&
-          (!dates.range.to || service.serviceDate <= dates.range.to) &&
-          Boolean(matchesSearch) &&
-          matchesBranch &&
-          matchesType &&
-          matchesStatus
-        );
-      })
-      .sort((a, b) => {
-        if (sortBy === "name_asc" || sortBy === "name_desc") return (sortBy === "name_desc" ? -1 : 1) * a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
-        if (sortBy === "schedule") return compareServices(a, b) || a.id.localeCompare(b.id);
-        return (sortBy === "oldest" ? 1 : -1) * (getServiceTimestamp(a) - getServiceTimestamp(b)) || a.id.localeCompare(b.id);
-      });
-  }, [services, search, branchFilter, typeFilter, statusFilter, sortBy, dates.range.from, dates.range.to]);
-
-  const pageSize = 10;
-  const totalPages = Math.max(1, Math.ceil(filteredServices.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const paginatedServices = filteredServices;
-
-  const hasFilters = localBranch !== "all" ||
-    dates.active || search.trim() !== "" ||
-
-    typeFilter !== "all" ||
-    statusFilter !== "all";
+  function selectTab(status: ServiceStatus) {
+    setSelectedTab(status);
+    setStatusFilter("all");
+  }
 
   function clearFilters() {
     setBranch("all");
     dates.clear();
-    setPage(1);
     setSearch("");
     setTypeFilter("all");
     setStatusFilter("all");
+    resetPages();
   }
 
-  const columnLabels = ["Service","Type"];
-  const tableSort = useTableSort(columnLabels, () => setPage(1));
-  return (
-    <div className="space-y-4">
-      <BranchCard range={{...dates.range,controls:dates.controls}} />
-      {introduction}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <ServiceSummaryCard
-          label="Visible Services"
-          value={filteredServices.length}
-          icon={<CalendarDays />}
-        />
+  return <div className="space-y-4">
+    <BranchCard range={{ ...dates.range, controls: dates.controls }} />
+    <TableToolbar actions={actions}>
+      <SearchInput value={search} onChange={event => { setSearch(event.target.value); resetPages(); }}
+        placeholder="Search by service name..." aria-label="Search services" />
+      <TableFilters activeCount={filterCount}>
+        <PageBranchFilter branches={branches} value={localBranch} onChange={value => { setBranch(value); resetPages(); }} />
+        <TableColumnFilter label="Service Status" value={statusFilter} onChange={value => {
+          setStatusFilter(value);
+          if (value !== "all") setSelectedTab(value === "cancelled" ? "completed" : value);
+          resetPages();
+        }}
+          options={[{ value: "all", label: "All statuses" }, ...SERVICE_STATUSES.map(status => ({ value: status, label: formatServiceStatus(status) }))]} />
+        <TableColumnFilter label="Service Type" value={typeFilter} onChange={value => { setTypeFilter(value); resetPages(); }}
+          options={[{ value: "all", label: "All types" }, ...serviceTypes.map(type => ({ value: type.key, label: type.name }))]} />
+      </TableFilters>
+      <TableSortMenu sort={sort} onChange={setSort} columns={columns} label="Sort services" showOnDesktop />
+      {hasFilters && <ClearFiltersButton onClick={clearFilters} />}
+    </TableToolbar>
 
-        <ServiceSummaryCard
-          label="Scheduled"
-          value={filteredServices.filter(service => service.status === "scheduled").length}
-          icon={<Clock3 />}
-          valueClassName="text-amber-700"
-        />
-
-        <ServiceSummaryCard
-          label="Ongoing"
-          value={filteredServices.filter(service => service.status === "ongoing").length}
-          icon={<CheckCircle2 />}
-          valueClassName="text-emerald-700"
-        />
+    <ScrollableTabs active={activeTab}>
+      <div className="ui-tab-list flex w-max max-w-none" role="tablist" aria-label="Service status">
+        {tabs.map(({ status, title }, index) => <button key={status} type="button" role="tab"
+          id={`${tabId}-${status}`} aria-controls={`${tabId}-panel`} aria-selected={activeTab === status}
+          tabIndex={activeTab === status ? 0 : -1} className="ui-tab-trigger" onClick={() => selectTab(status)}
+          onKeyDown={event => {
+            const next = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            const nextStatus = tabs[next].status;
+            selectTab(nextStatus);
+            document.getElementById(`${tabId}-${nextStatus}`)?.focus();
+          }}>
+          {title} <span className="text-xs tabular-nums" aria-label={`${counts[status]} services`}>{counts[status]}</span>
+        </button>)}
       </div>
+    </ScrollableTabs>
 
+    <div role="tabpanel" id={`${tabId}-panel`} aria-labelledby={`${tabId}-${activeTab}`} tabIndex={0} className="space-y-4">
+    {!filteredServices.length && hasFilters
+      ? <EmptyState icon={<SearchX className="size-5" />} title="No matching services"
+          description="Try changing your search or filters." />
+      : sections.filter(({ status }) => status === activeTab || (activeTab === "completed" && status === "cancelled" && counts.cancelled > 0)).map(({ status, title }) => {
+        const matches = filteredServices.filter(service => service.status === status);
+        if (!matches.length && status === "completed" && statusFilter === "cancelled") return null;
+        const page = Math.max(1, Math.min(pages[status], Math.ceil(matches.length / pageSize)));
+        const visible = matches.slice((page - 1) * pageSize, page * pageSize);
+        const content = matches.length ? <>
+          {status === "completed" ? <Table className="min-w-[580px] [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3 [&_th]:py-1" serverSorted sort={sort} onSortChange={setSort}>
+            <TableHeader><TableRow>
+              {columns.map(label => <TableHead key={label}>{label}</TableHead>)}
+              {canManageAttendance && <TableHead data-actions-column aria-label="Row actions" />}
+              <TableHead className="w-px" aria-label="Created by" />
+            </TableRow></TableHeader>
+            <TableBody>{visible.map(service => {
+              const minutes = serviceDurationMinutes(service.serviceDate, service.startTime, service.endedAt);
+              return <TableRow key={service.id}>
+              <TableCell>
+                <Link preserveContext href={`/portal/services/${service.id}`} className="font-medium text-[#203264] hover:underline">
+                  {service.name}<ExternalLink className="ml-1.5 inline size-3.5 align-middle" aria-hidden="true" />
+                </Link>
+              </TableCell>
+              <TableCell>{formatServiceType(service.serviceType, serviceTypeNames)}</TableCell>
+              {canManageAttendance && <TableCell>{service.presentCount ?? "—"}</TableCell>}
+              <TableCell className="whitespace-nowrap tabular-nums">{formatServiceDate(service.serviceDate)}</TableCell>
+              <TableCell className="whitespace-nowrap tabular-nums">{formatStartTime(service.startTime)}</TableCell>
+              <TableCell className="whitespace-nowrap tabular-nums">{minutes === null ? "—" : formatServiceDuration(minutes)}</TableCell>
+              {showBranch && <TableCell>{service.branch?.name ?? "Unknown branch"}</TableCell>}
+              {canManageAttendance && <TableCell data-label="Actions">
+                <TableActionButton href={`/portal/attendance/${service.id}`} preserveContext icon={<ClipboardCheck />}>View attendance</TableActionButton>
+              </TableCell>}
+              <TableCell className="w-px text-center">
+                {service.createdByName ? <span title={`Created by ${service.createdByName}`} className="inline-flex">
+                  <span className="sr-only">Created by {service.createdByName}</span>
+                  <span aria-hidden="true"><MemberAvatar name={service.createdByName} status={undefined} showStatus={false} className="size-6 text-[10px]" /></span>
+                </span> : <span title="Creator not recorded" aria-label="Creator not recorded">—</span>}
+              </TableCell>
+              </TableRow>;
+            })}</TableBody>
+          </Table> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {visible.map(service => {
+              const canChangeStatus = canEdit && (status === "scheduled" || status === "ongoing");
+              return <Card key={service.id} className={`flex min-w-0 flex-col gap-3 ${standardCardPadding}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <ServiceStatusIcon status={status} />
+                  {canChangeStatus && <RowActionsMenu><ServiceLifecycleActions id={service.id} status={status} /></RowActionsMenu>}
+                </div>
+                <div>
+                  <h3 className="break-words text-base font-semibold text-[#203264]">
+                    <Link preserveContext href={`/portal/services/${service.id}`} className="hover:underline">
+                      {service.name}<ExternalLink className="ml-1.5 inline size-3.5 align-middle" aria-hidden="true" />
+                    </Link>
+                  </h3>
+                  <p className="text-sm text-slate-600">{formatServiceType(service.serviceType, serviceTypeNames)}</p>
+                </div>
+                <div className="space-y-1 text-sm text-slate-600">
+                  <p className="flex items-start gap-2"><CalendarDays className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <span>{formatServiceDate(service.serviceDate)} · {formatStartTime(service.startTime)}</span></p>
+                  {showBranch && <p className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <span>{service.branch?.name ?? "Unknown branch"}</span></p>}
+                </div>
+                {canManageAttendance && status !== "scheduled" &&
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 border-t border-slate-100 pt-2">
+                    {service.presentCount !== undefined && <span className="text-sm text-slate-600"><strong className="text-[#203264]">{service.presentCount.toLocaleString("en-PH")}</strong> present</span>}
+                    <TableActionButton href={`/portal/attendance/${service.id}`} preserveContext icon={<ClipboardCheck />}>
+                      {status === "ongoing" && canRecordAttendance ? "Take attendance" : "View attendance"}
+                    </TableActionButton>
+                  </div>}
+              </Card>;
+            })}
+          </div>}
+          {matches.length > pageSize && <Pagination label={`${title} pagination`} page={page} pageSize={pageSize}
+            total={matches.length} noun="services" onPageChange={next => setPages({ ...pages, [status]: next })} />}
+        </> : <p className="text-sm text-slate-600">No {status} services.</p>;
 
-      <TableToolbar actions={actions}>
-        <SearchInput
-            value={search}
-            onChange={(event) => { setSearch(event.target.value); setPage(1); }}
-            placeholder="Search by service name..."
-            aria-label="Search services"
-          />
+        if (status !== "cancelled") return <div key={status} className="space-y-3">{content}</div>;
 
-
-      <TableFilters activeCount={Number(localBranch !== "all") + [statusFilter !== "all", typeFilter !== "all"].filter(Boolean).length}><PageBranchFilter branches={branches} value={localBranch} onChange={value => { setBranch(value); setPage(1); }} /><TableColumnFilter label="Service Status" value={statusFilter} onChange={(value) => { setStatusFilter(value); setPage(1); }} options={[{ value: "all", label: "All statuses" }, ...SERVICE_STATUSES.map((status) => ({ value: status, label: formatServiceStatus(status) }))]} />
-<TableColumnFilter label="Service Type" value={typeFilter} onChange={(value) => { setTypeFilter(value); setPage(1); }} options={[{ value: "all", label: "All types" }, ...serviceTypes.map((type) => ({ value: type.key, label: type.name }))]} />
-</TableFilters>
-<TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort services" />
-{hasFilters && <ClearFiltersButton onClick={clearFilters} />}
-</TableToolbar>
-
-      {services.length === 0 ? (
-        <EmptyState
-          icon={<SearchX className="h-5 w-5" />}
-          title={
-            hasFilters
-              ? "No matching services"
-              : "No services found"
-          }
-          description={
-            hasFilters
-              ? "No services match your current search or filters. Try adjusting them."
-              : "Create a service to begin organizing branch schedules."
-          }
-        />
-      ) : (
-        <Table  pagination={{page:currentPage,pageSize}}  mobileCards className="min-w-[700px]" sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Service</TableHead>
-              <TableHead>Type</TableHead>
-              {canEdit && <TableHead data-actions-column aria-label="Row actions" />}
-            </TableRow>
-          </TableHeader>
-
-          <TableBody>
-            {filteredServices.length === 0 ? (
-              <TableRow><TableCell colSpan={canEdit ? 3 : 2}><p role="status" className="py-3 text-center text-sm text-slate-500">No services match the current filters.</p></TableCell></TableRow>
-            ) : paginatedServices.map((service) => (
-              <TableRow key={service.id} mobile={{title:service.name,subtitle:`${showBranch ? (service.branch?.name ?? "Unknown branch") + " | " : ""}${formatServiceDate(service.serviceDate)} ${formatStartTime(service.startTime)}`,meta:<ServiceStatusIcon status={service.status} />,href:`/portal/services/${service.id}`,linkLabel:"View Service"}}>
-                <TableCell data-label="Service" data-sort-value={service.name}>
-                  <div className="flex items-start gap-3">
-                    <div className="min-w-0">
-                      <div className="mb-2"><ServiceStatusIcon status={service.status} /></div>
-                      <Link preserveContext href={`/portal/services/${service.id}`} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:text-[#365FA6] hover:underline">{service.name}<ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /></Link>
-
-                      {showBranch && <p className="mt-1 text-xs text-slate-500">{service.branch?.name ?? "Unknown branch"}</p>}
-                      <p className="mt-1 text-xs text-slate-500">{formatServiceDate(service.serviceDate)} · {formatStartTime(service.startTime)}</p>
-                    </div>
-                  </div>
-                </TableCell>
-
-                <TableCell data-label="Type">
-                  {formatServiceType(service.serviceType, serviceTypeNames)}
-                </TableCell>
-                {canEdit && <TableCell data-label="Actions">
-                  {(service.status === "scheduled" || service.status === "ongoing") && <ServiceLifecycleActions id={service.id} status={service.status} />}
-                </TableCell>}
-
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-      {filteredServices.length > 0 && (
-        <Pagination label="Services pagination" page={currentPage} pageSize={10} total={filteredServices.length} noun="services" onPageChange={setPage} />
-      )}
+        return <details key={`${status}-${hasFilters}`} open={hasFilters || page > 1} className="group rounded-2xl border border-slate-200 bg-white">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+            <span className="font-semibold text-[#203264]">{title}</span>
+            <span className="flex items-center gap-3 text-sm tabular-nums text-slate-600">
+              <span aria-label={`${matches.length} services`}>{matches.length.toLocaleString("en-PH")}</span>
+              <ChevronDown className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+            </span>
+          </summary>
+          <div className="space-y-3 px-4 pb-4 pt-1">{content}</div>
+        </details>;
+      })}
     </div>
-  );
+  </div>;
 }
-
-function compareServices(
-  first: ServiceRecord,
-  second: ServiceRecord,
-) {
-  const firstTime = getServiceTimestamp(first);
-  const secondTime = getServiceTimestamp(second);
-  const now = Date.now();
-  const firstIsUpcoming = firstTime >= now;
-  const secondIsUpcoming = secondTime >= now;
-
-  if (firstIsUpcoming !== secondIsUpcoming) {
-    return firstIsUpcoming ? -1 : 1;
-  }
-
-  return firstIsUpcoming
-    ? firstTime - secondTime
-    : secondTime - firstTime;
-}
-
-function getServiceTimestamp(service: ServiceRecord) {
-  return serviceTimestamp(service.serviceDate, service.startTime);
-}
-
-function ServiceSummaryCard({
-  label,
-  value,
-  icon,
-}: {
-  label: string;
-  value: number;
-  icon: React.ReactNode;
-  valueClassName?: string;
-}) { return <ListMetricCard label={label} value={value} icon={icon} featured={label === "Visible Services"} />; }

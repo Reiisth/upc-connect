@@ -62,8 +62,28 @@ test('desktop navigation groups workspaces and personal destinations', () => {
   for (const group of ['Overview', 'People & Care', 'Services & Attendance', 'Church Records', 'Management', 'Personal']) {
     assert.ok(html.includes(`aria-label="${group.replaceAll('&', '&amp;')}"`), group);
   }
-  for (const label of ['Dashboard', 'Members', 'Inactivity Monitoring', 'Follow-ups', 'Services', 'Attendance',
+  for (const label of ['Dashboard', 'Members', 'Member Care', 'Services', 'Attendance',
     'Baptisms', 'Contributions', 'Accounts', 'Administration', 'My Profiles', 'My Account']) assert.ok(html.includes(label), label);
+});
+
+test('Member Care has one navigation entry and respects monitoring-only access', () => {
+  const both = nav('/portal/inactivity', ['inactivity.view', 'follow_ups.view']);
+  assert.match(both, /href="\/portal\/follow-ups" aria-current="page"[^>]*aria-label="Member Care"/);
+  assert.doesNotMatch(both, /href="\/portal\/inactivity"/);
+  assert.match(nav('/portal/inactivity', ['inactivity.view'], 'mobile'), /href="\/portal\/inactivity" aria-current="page"[^>]*aria-label="Member Care"/);
+});
+
+test('Services is one navigation entry and remains accessible to attendance-only staff', () => {
+  const both = nav('/portal/attendance/service-1', ['services.view', 'attendance.view']);
+  assert.match(both, /href="\/portal\/services" aria-current="page"[^>]*aria-label="Services"/);
+  assert.doesNotMatch(both, /href="\/portal\/attendance"/);
+  assert.match(nav('/portal/attendance', ['attendance.view'], 'mobile'),
+    /href="\/portal\/attendance" aria-current="page"[^>]*aria-label="Services"/);
+  assert.match(nav('/portal/services/history', ['services.view', 'attendance.view']),
+    /href="\/portal\/services" aria-current="page"[^>]*aria-label="Services"/);
+  const { portalRouteHeading } = loadTypeScript('lib/portal-branch.ts');
+  assert.equal(portalRouteHeading('/portal/services/history').title, 'Services');
+  assert.equal(portalRouteHeading('/portal/services/history').backHref, undefined);
 });
 
 test('mobile navigation groups only permitted destinations and marks the active page', () => {
@@ -166,12 +186,16 @@ test('service attendance action is explicit and gated by attendance.view', () =>
     branch: { id: 'branch-1', name: 'Main', code: 'MAIN', isActive: true } };
   const branches = [service.branch];
   const props = { services: [service], branches, serviceTypes: [{key:'sunday_morning',name:'Sunday Morning',isActive:true}], serviceTypeNames: {sunday_morning:'Sunday Morning'}, canEdit: false };
-  const allowed = renderToStaticMarkup(React.createElement(ServicesTable, { ...props, canManageAttendance: true }));
+  const allowed = renderToStaticMarkup(React.createElement(ServicesTable, { ...props, canManageAttendance: true, canRecordAttendance: true }));
   const denied = renderToStaticMarkup(React.createElement(ServicesTable, { ...props, canManageAttendance: false }));
   for (const html of [allowed, denied]) {
     assert.ok(html.includes('/portal/services/service-1') && html.includes('Sunday Service'));
     assert.ok(!html.includes('Manage Attendance') && !html.includes('>Actions<'));
   }
+  assert.match(allowed, /Take attendance/);
+  assert.doesNotMatch(denied, /Take attendance|View attendance|Sort by Present/);
+  const readOnly = renderToStaticMarkup(React.createElement(ServicesTable, { ...props, canManageAttendance: true }));
+  assert.match(readOnly, /View attendance/);
   const detail = require('node:fs').readFileSync('app/portal/services/[serviceId]/page.tsx', 'utf8');
   assert.ok(detail.includes('hasPermission(access.permissions, "attendance.view")'));
 });

@@ -460,6 +460,22 @@ test('Attendance landing groups ongoing first, keeps upcoming read-only and omit
  assert.equal(form.includes('name="status"'),false);
 });
 
+test('retired attendance history links redirect to an accessible Services workspace', async () => {
+ const h = harness({ permissions: ['attendance.view'] });
+ const old = h.load('app/portal/services/history/page.tsx').default();
+ await assert.rejects(old.props.children.type(old.props.children.props), /redirect:\/portal\/attendance$/);
+
+ const staff = harness({ permissions: ['services.view', 'attendance.view'] });
+ for (const route of ['services/history', 'attendance']) {
+   const landing = staff.load(`app/portal/${route}/page.tsx`).default();
+   await assert.rejects(landing.props.children.type(landing.props.children.props), /redirect:\/portal\/services$/);
+ }
+
+ const denied = harness({ permissions: ['services.view'] });
+ const history = denied.load('app/portal/services/history/page.tsx').default();
+ await assert.rejects(history.props.children.type(history.props.children.props), /access-denied/);
+});
+
 test('scheduled-edit form action returns a clean expected error after start, without mutating the Service',async()=>{
  const h=harness({status:'scheduled'});h.setNow('2026-10-27T02:00:00Z');
  const result=await h.load('app/portal/services/actions.ts').updateServiceFormAction(serviceId,h.serviceForm());assert.match(result.error,/already started/);assert.equal(h.events.some(e=>e.operation==='update'),false);

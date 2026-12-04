@@ -23,10 +23,13 @@ export type ServiceRecord = {
   serviceType: ServiceType;
   serviceDate: string;
   startTime: string | null;
+  endedAt?: string | null;
+  createdByName?: string;
   status: ServiceStatus;
   churchBranchId: string;
   notes: string | null;
   branch: ServiceBranch | null;
+  presentCount?: number;
 };
 
 export function formatServiceType(value: string, names?: Record<string, string>) {

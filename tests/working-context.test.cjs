@@ -72,6 +72,28 @@ test('member and migration histories retain filtered list sources across paginat
   }
 });
 
+test('member records and shared Back links keep cross-module source paths and reject unsafe ones',()=>{
+  const {memberRecordsNavigation}=loadTypeScript('lib/member-history-navigation.ts');
+  const {portalReturnHref}=loadTypeScript('lib/list-context-navigation.ts');
+  const source='/portal/accounts/account-1?returnTo=%2Fportal%2Faccounts%2Fmembers%3Fview.page%3D2';
+  assert.equal(memberRecordsNavigation('member-1',undefined,source).backHref,source);
+  assert.equal(memberRecordsNavigation('member-1','attendance','/portal/attendance/member/member-1').backHref,'/portal/attendance');
+  for(const invalid of ['//other.test/portal/services','/portal/services/../members','/portal/%2f%2fevil.test','/portal/members/member-1?tab=attendance']){
+    assert.equal(portalReturnHref(invalid,'/portal/members/member-1'),undefined);
+  }
+  const query = new URLSearchParams({returnTo:'/portal/services/service-1?returnTo=%2Fportal%2Freports'});
+  const r=runtime('https://portal.test/portal/attendance/service-1?'+query);
+  const {ContextBackLink}=loadTypeScript('components/ui/context-back-link.tsx',{
+    react:{...r.react,useLayoutEffect:r.react.useEffect},
+    'next/navigation':{usePathname:()=>r.window.location.pathname},
+  },r.globals);
+  const render=()=>r.render(()=>ContextBackLink({href:'/portal/attendance',label:'Back to Attendance'}));
+  assert.equal(render().props.href,'/portal/attendance');
+  r.flush();
+  assert.equal(render().props.href,'/portal/services/service-1?returnTo=%2Fportal%2Freports');
+  assert.equal(render().props['aria-label'],'Back to Service Details');
+});
+
 test('restored analytics ranges reload their summary and never show figures from the default period',async()=>{
   const {findElement}=require('./helpers/client-hooks.cjs');
   for(const [module,component,refresh] of [['baptisms','BaptismsTable','refreshBaptismSummary']]){

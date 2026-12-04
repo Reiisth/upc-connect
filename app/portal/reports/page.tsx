@@ -35,6 +35,7 @@ async function DashboardContent({ searchParams }: { searchParams: ReportSearchPa
   const branches = await getAnalyticsBranchOptions();
   const portalBranch = await getPortalBranchId();
   const parsed = parseReportFilters({...searchParams,branch: portalBranch ?? searchParams.branch}, analyticsToday(new Date()));
+  const initialTab = typeof searchParams.tab === "string" ? searchParams.tab : undefined;
   if (parsed.request?.branchId && !branches.some((branch) => branch.id === parsed.request?.branchId)) redirect("/access-denied");
   const branchOverview = await getDashboardServiceOverview(undefined, parsed.request?.branchId);
   let departmentCounts: DepartmentMemberCount[] | null = null;
@@ -77,7 +78,7 @@ async function DashboardContent({ searchParams }: { searchParams: ReportSearchPa
   return <PageContainer className="min-w-0">
     <PageHeader variant="overview" title="Dashboard"
        />
-    <ReportsView key={reportFilterUrl(parsed.values)} branches={branches} values={parsed.values} showBranchFilter={!portalBranch}
+    <ReportsView key={reportFilterUrl(parsed.values, initialTab)} branches={branches} values={parsed.values} showBranchFilter={!portalBranch}
       branchOverview={<DashboardBranchOverview overview={branchOverview} serviceTypeNames={serviceTypeNames} showReports={Boolean(overview && parsed.request)} />}
       insightFilters={overview && parsed.request ? {
         ...(parsed.request.branchId ? { branchId: parsed.request.branchId } : {}),
@@ -88,9 +89,11 @@ async function DashboardContent({ searchParams }: { searchParams: ReportSearchPa
     </div> : loadFailed ? <div role="alert" className="rounded-2xl border border-red-200 bg-white p-6">
       <div className="flex items-center gap-2 font-semibold text-red-700"><CircleAlert className="h-5 w-5" aria-hidden="true" />Dashboard could not be loaded</div>
       <p className="mt-2 text-sm text-slate-600">Your data could not be retrieved. Try again or choose another filter.</p>
-      <Button asChild variant="outline" className="mt-4"><a href={reportFilterUrl(parsed.values)}>Try again</a></Button>
+      <Button asChild variant="outline" className="mt-4"><a href={reportFilterUrl(parsed.values, initialTab)}>Try again</a></Button>
     </div> : !branches.length ? <EmptyState title="No branch access" description="Your account has no accessible branches for reporting." /> :
-      overview && <ReportsDashboard allBranches={!parsed.values.branch} departmentCounts={departmentCounts} overview={overview} previous={previous} serviceTypeNames={serviceTypeNames} migration={migration} mostAttendedService={mostAttendedService} statusHistory={statusHistory} previousStatusHistory={previousStatusHistory} />}
+      overview && <ReportsDashboard initialTab={initialTab}
+        migrationRecordsHref={branchOverview.canViewMovementRecords ? `/portal/members/migrations?${new URLSearchParams({ from: overview.range.from, to: overview.range.to, ...(parsed.values.branch && { branch: parsed.values.branch }) })}` : undefined}
+        allBranches={!parsed.values.branch} departmentCounts={departmentCounts} overview={overview} previous={previous} serviceTypeNames={serviceTypeNames} migration={migration} mostAttendedService={mostAttendedService} statusHistory={statusHistory} previousStatusHistory={previousStatusHistory} />}
     </ReportsView>
   </PageContainer>;
 }

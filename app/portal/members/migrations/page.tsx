@@ -31,6 +31,11 @@ async function CachedContent({ searchParams }: { searchParams: Search }) {
   const text = (key: string) => typeof searchParams[key] === "string" ? searchParams[key] as string : "";
   const portalBranch = await getPortalBranchId();
   const filters = { search: text("search").slice(0,100), branch: portalBranch ?? text("branch"), kind: text("kind"), sort:text("sort"), from: text("from"), to: text("to"), page: Number(text("page")) || 1 };
+  const analyticsHref = `/portal/reports?${new URLSearchParams({
+    tab: "migrations",
+    ...(filters.branch && { branch: filters.branch }),
+    ...(filters.from && filters.to && { range: "custom", from: filters.from, to: filters.to }),
+  })}`;
   let result: Awaited<ReturnType<typeof getMigrationEvents>> | null = null, error = "";
   try { result = await getMigrationEvents(filters); } catch (failure) { error = failure instanceof Error ? failure.message : "Movement records could not be loaded."; }
   function href(page: number) { const query = new URLSearchParams();for (const [key,value] of Object.entries(filters)) if (value && key !== "page") query.set(key,String(value));query.set("page",String(page));return `/portal/members/migrations?${query}`; }
@@ -40,7 +45,7 @@ async function CachedContent({ searchParams }: { searchParams: Search }) {
       <PageHeader title="Migration Records" backHref="/portal/members" backLabel="Back to Members" description="Automatically recorded transfers, departures and returns involving your branches. Dates reflect when changes were saved, not historical effective dates."
  />
       <input type="hidden" name="sort" value={filters.sort} />
-      <TableToolbar actions={hasPermission(access.permissions,"reports.view") ? <Button variant="outline" asChild><Link href="/portal/reports/migrations">Migration Analytics</Link></Button> : undefined}><SearchInput name="search" aria-label="Search movement records by member" placeholder="Search member name at movement..." defaultValue={filters.search} />
+      <TableToolbar actions={hasPermission(access.permissions,"reports.view") ? <Button variant="outline" asChild><Link preserveContext href={analyticsHref}>Migration Analytics</Link></Button> : undefined}><SearchInput name="search" aria-label="Search movement records by member" placeholder="Search member name at movement..." defaultValue={filters.search} />
         <TableFilters activeCount={Number(Boolean(filters.kind)) + Number(!portalBranch && Boolean(filters.branch))}><PageBranchFilter name="branch" defaultValue={filters.branch} /><Select name="kind" aria-label="Filter movement type" defaultValue={filters.kind}><option value="">All movements</option><option value="transfer">Transfers</option><option value="departure">Departures</option><option value="return">Returns</option></Select>
 <Button type="submit">Apply filters</Button></TableFilters>
       <Button variant="ghost" asChild><Link href="/portal/members/migrations">Clear filters</Link></Button>

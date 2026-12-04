@@ -1,5 +1,5 @@
 import * as React from "react";
-import Link from "./intent-link";
+import { ContextBackLink } from "./context-back-link";
 import { ArrowLeft } from "lucide-react";
 
 import { PortalHeadingRegistration } from "@/components/portal-heading";
@@ -42,14 +42,14 @@ export function PageHeader({
   return (
     <div className={cn("space-y-3 border-b border-slate-200/80 pb-5", className)}>
       {backHref && (
-        <Link
-          restoreContext
+        <ContextBackLink
           href={backHref}
+          label={backLabel}
+          showLabel
           className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-slate-600 transition hover:text-[#203264] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#365FA6]"
         >
           <ArrowLeft className="h-4 w-4" />
-          {backLabel}
-        </Link>
+        </ContextBackLink>
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

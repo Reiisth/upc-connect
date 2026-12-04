@@ -167,8 +167,8 @@ test('mobile sort and desktop header both indicate direction and clear back to t
  try{
   const trigger=ui.host.querySelector('summary'),sort=ui.host.querySelector('[role=group][aria-label="Sort members"] button');
   assert.equal(trigger.dataset.active,undefined);
-  await act(async()=>sort.click());assert.equal(trigger.dataset.active,'true');assert.match(trigger.getAttribute('aria-label'),/ascending/);assert.match(ui.host.querySelector('thead th').textContent,/Ascending/);
-  await act(async()=>sort.click());assert.match(trigger.getAttribute('aria-label'),/descending/);assert.match(ui.host.querySelector('thead th').textContent,/Descending/);
+  await act(async()=>sort.click());assert.equal(trigger.dataset.active,'true');assert.match(trigger.getAttribute('aria-label'),/ascending/);assert.equal(ui.host.querySelector('thead th').getAttribute('aria-sort'),'ascending');assert.doesNotMatch(ui.host.querySelector('thead th').textContent,/Ascending/);
+  await act(async()=>sort.click());assert.match(trigger.getAttribute('aria-label'),/descending/);assert.equal(ui.host.querySelector('thead th').getAttribute('aria-sort'),'descending');assert.doesNotMatch(ui.host.querySelector('thead th').textContent,/Descending/);
   await act(async()=>[...ui.host.querySelectorAll('button')].find(button=>button.textContent==='Default order').click());
   assert.equal(trigger.dataset.active,undefined);assert.equal(ui.host.querySelector('thead th').getAttribute('aria-sort'),'none');assert.doesNotMatch(ui.host.querySelector('thead th').textContent,/Ascending|Descending/);
  }finally{await ui.close();}

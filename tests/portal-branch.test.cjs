@@ -103,7 +103,7 @@ test('responsive shell exposes page, account and sidebar display choices and ref
  tree=h.render(props);
  const back=findElement(tree,e=>e.props['aria-label']==='Back to Members');
  assert.equal(back.props.href,'/portal/members?search=Cruz');
- assert.equal(back.props.restoreContext,true);
+ assert.equal(back.type.name,'ContextBackLink');
  assert.ok(findElement(tree,e=>e.props.children==='Member Details'&&e.type==='p'));
  pathname='/portal/reports';
  tree=h.render(props);

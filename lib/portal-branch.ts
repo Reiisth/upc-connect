@@ -28,6 +28,9 @@ export function portalPageName(pathname: string) {
 }
 
 const routeHeadings: Record<string, [title: string, back?: string, backLabel?: string]> = {
+  "follow-ups": ["Member Care"],
+  "inactivity": ["Member Care"],
+  "attendance": ["Services"],
   "members/new": ["New Member", "members"],
   "members/invite": ["Connect Members to Account", "members"],
   "members/migrations": ["Migration Records"],
@@ -35,6 +38,7 @@ const routeHeadings: Record<string, [title: string, back?: string, backLabel?: s
   "members/:id/edit": ["Edit Church Information", "members/:id", "Member Records"],
   "members/:id/migrations": ["Member Migration History"],
   "services/new": ["New Service", "services"],
+  "services/history": ["Services"],
   "services/:id": ["Service Details", "services"],
   "services/:id/edit": ["Edit Service", "services"],
   "attendance/:id": ["Service Attendance", "attendance"],

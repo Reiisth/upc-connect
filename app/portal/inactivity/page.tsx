@@ -7,6 +7,8 @@ import { Suspense } from "react";
 import { Activity } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageContainer } from "@/components/ui/page-container";
+import { PageHeader } from "@/components/ui/page-header";
+import { MemberCareTabs } from "../MemberCareTabs";
 import { getBranchMemberInactivity, getInactivityBranchOptions } from "@/lib/inactivity/server";
 
 import InactivityMonitoring from "./InactivityMonitoring";
@@ -38,14 +40,18 @@ async function InactivityContent({ searchParams }: PageProps) {
 
   return (
     <PageContainer>
-
+      <PageHeader title="Member Care" inTopBar />
 
       {!branches.length ? (
-        <EmptyState icon={<Activity className="h-5 w-5" />} title="No active branch access"
-          description="There are no active church branches available to your account for inactivity monitoring." />
+        <>
+          <MemberCareTabs active="inactivity" canViewOther={canViewFollowUps} />
+          <EmptyState icon={<Activity className="h-5 w-5" />} title="No active branch access"
+            description="There are no active church branches available to your account for inactivity monitoring." />
+        </>
       ) : (
         <>
           <BranchCard branches={branches} />
+          <MemberCareTabs active="inactivity" canViewOther={canViewFollowUps} />
           {monitoringUnavailable ? <FeedbackMessage>
             Inactivity summaries could not be loaded. Try a single branch or refresh the page.
           </FeedbackMessage> : <InactivityMonitoring rows={rows} canCreateFollowUps={canCreateFollowUps} canViewFollowUps={canViewFollowUps} canViewAttendance={canViewAttendance} canViewMemberStatus={canViewMemberStatus} canUpdateMemberStatus={canUpdateMemberStatus} />}

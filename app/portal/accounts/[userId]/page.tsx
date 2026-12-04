@@ -1,6 +1,6 @@
 import { safeListReturnHref } from "@/lib/list-context-navigation";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
-import Link from "next/link";
+import Link from "@/components/ui/intent-link";
 import { Suspense } from "react";
 import { Mail, UsersRound, Unlink } from "lucide-react";
 import { redirect } from "next/navigation";
@@ -117,7 +117,7 @@ async function AccountDetailsContent({
             </div>
             {canLinkMembers && (
               <Button asChild size="sm">
-                <Link href={`/portal/members/invite?email=${encodeURIComponent(authData.user.email ?? "")}&returnTo=${encodeURIComponent(`/portal/accounts/${userId}`)}`}>
+                <Link preserveContext href={`/portal/members/invite?email=${encodeURIComponent(authData.user.email ?? "")}&returnTo=${encodeURIComponent(`/portal/accounts/${userId}`)}`}>
                   <UsersRound className="h-4 w-4" />Link Members
                 </Link>
               </Button>
@@ -135,7 +135,7 @@ async function AccountDetailsContent({
                   <div key={member.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       {hasPermission(access.permissions, "members.view") ? (
-                        <Link href={`/portal/members/${member.id}`} className="break-words font-medium text-[#203264] hover:underline">{fullName}</Link>
+                        <Link preserveContext href={`/portal/members/${member.id}`} className="break-words font-medium text-[#203264] hover:underline">{fullName}</Link>
                       ) : <p className="break-words font-medium text-[#203264]">{fullName}</p>}
                       <div className="mt-2 flex flex-wrap gap-2">
                         <StatusBadge variant={member.account_status === "connected" ? "success" : member.account_status === "invited" ? "warning" : "muted"}>{accountLabel}</StatusBadge>

@@ -2,6 +2,7 @@
 
 import { usePortalBranch } from "@/components/portal-branch-context";
 import { BranchCard } from "@/components/ui/branch-card";
+import { MemberCareTabsSkeleton } from "../MemberCareTabs";
 import { ListMetricCard } from "@/components/ui/list-metric-card";
 import { PageContainer } from "@/components/ui/page-container";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,6 +23,7 @@ export default function InactivitySkeleton() {
       </div>} />
     </div>
     <div aria-hidden="true" className="space-y-4">
+      <MemberCareTabsSkeleton />
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {["Total Monitored", "Monitoring", "Needs Follow-up", "Unknown"].map((label, index) => (
           <ListMetricCard key={label} featured={index === 0}
@@ -36,7 +38,9 @@ export default function InactivitySkeleton() {
         <Skeleton className="h-9 w-16 shrink-0 rounded-2xl sm:hidden" />
       </TableToolbar>
       <div className="space-y-4">
-        <div className="flex h-7 items-center gap-3"><Skeleton className="h-5 w-52 max-w-[75%]" /><Skeleton className="h-4 w-7" /></div>
+        <div className="flex gap-2 overflow-hidden">
+          <Skeleton className="h-9 w-52 shrink-0 rounded-xl" /><Skeleton className="h-9 w-36 shrink-0 rounded-xl" />
+        </div>
         <div className="hidden sm:block">
           <Table className="min-w-[700px]">
             <TableHeader><TableRow>
@@ -74,9 +78,6 @@ export default function InactivitySkeleton() {
             <Skeleton className="h-9 w-16 rounded-2xl sm:h-8 sm:w-20" /><Skeleton className="h-3 w-14" /><Skeleton className="h-9 w-16 rounded-2xl sm:h-8 sm:w-20" />
           </div>
         </div>
-      </div>
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
-        <Skeleton className="my-0.5 h-5 w-40 max-w-full" /><Skeleton className="size-4 shrink-0" />
       </div>
     </div>
     <div role="status" className="sr-only">Loading inactivity monitoring</div>

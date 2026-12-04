@@ -14,6 +14,7 @@ export type DashboardServiceOverview = {
   multipleBranches: boolean;
   showServiceBranches: boolean;
   canViewServiceDetails: boolean;
+  canViewMovementRecords?: boolean;
   state: "ongoing" | "scheduled" | "empty" | "unavailable" | "no-access";
   services: {id: string; name: string; serviceType: string; branchName: string; date: string; startTime: string | null}[];
   scheduledTotal: number;
@@ -34,6 +35,7 @@ export async function getDashboardServiceOverview(now = new Date(), pageBranch?:
     branchNames: branches.map(branch => branch.name), multipleBranches: branches.length > 1,
     showServiceBranches: !selected,
     canViewServiceDetails: hasPermission(permissions, "services.view"),
+    canViewMovementRecords: hasPermission(permissions, "members.view"),
     state: branches.length ? "empty" : "no-access", services: [], scheduledTotal: 0,
   };
   const ids = branches.filter(branch => branch.isActive).map(branch => branch.id);

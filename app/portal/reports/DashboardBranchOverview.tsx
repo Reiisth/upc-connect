@@ -42,7 +42,7 @@ export default function DashboardBranchOverview({overview,serviceTypeNames={},sh
               </div>
             </>;
             return <li key={service.id} className="min-w-0">
-              {href ? <Link href={href} className={`${serviceCardClass} transition hover:border-[#5D94E8]/60 hover:bg-[#F8FAFD] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#365FA6]`}>{content}</Link>
+              {href ? <Link preserveContext href={href} className={`${serviceCardClass} transition hover:border-[#5D94E8]/60 hover:bg-[#F8FAFD] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#365FA6]`}>{content}</Link>
                 : <div className={serviceCardClass}>{content}</div>}
             </li>;
           })}

@@ -1,6 +1,6 @@
 import { memberNameSortKey } from "@/lib/member-name";
 import { getPortalBranchId } from "@/lib/portal-branch-server";
-import Link from "next/link";
+import Link from "@/components/ui/intent-link";
 import { Button } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { PageContainer } from "@/components/ui/page-container";
@@ -157,7 +157,7 @@ async function MemberAccountsContent() {
 
 
       {/* TABLE */}
-      <MemberAccountsTable actions={canLinkAccount ? <Button asChild><Link href="/portal/members/invite?returnTo=/portal/accounts/members"><UserPlus aria-hidden="true" />New Member Account</Link></Button> : undefined} introduction={<AccountsTabs permissions={access.permissions} />}
+      <MemberAccountsTable actions={canLinkAccount ? <Button asChild><Link preserveContext href="/portal/members/invite?returnTo=/portal/accounts/members"><UserPlus aria-hidden="true" />New Member Account</Link></Button> : undefined} introduction={<AccountsTabs permissions={access.permissions} />}
         accounts={accounts}
         canArchive={canArchive}
         canRestore={canRestore}

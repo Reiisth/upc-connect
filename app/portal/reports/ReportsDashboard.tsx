@@ -19,6 +19,7 @@ import ReportMoneyMetric from "./ReportMoneyMetric";
 import Stats from "./DashboardMetrics";
 import { dashboardChartGrid, dashboardOverviewGrid, dashboardSecondaryGrid, dashboardSecondaryCardBody, membershipChartsGrid, membershipPlotHeight } from "./dashboard-layout";
 import MigrationAnalyticsPanel from "./MigrationAnalyticsPanel";
+import Link from "@/components/ui/intent-link";
 import type { MigrationAnalytics } from "@/lib/member-migrations/server";
 import { FeedbackMessage } from "@/components/ui/feedback-message";
 import { formatReportDate, formatReportMoney, formatReportNumber, formatReportPercent } from "./presentation";
@@ -34,7 +35,7 @@ function Section({ id, title, description, current, children }: { id: string; ti
   </section>;
 }
 
-export default function ReportsDashboard({ overview: data, previous = null, serviceTypeNames = {}, migration = null, statusHistory = null, previousStatusHistory = null, mostAttendedService, departmentCounts = null, allBranches }: { overview: AnalyticsOverview; previous?: AnalyticsOverview | null; serviceTypeNames?: Record<string, string>; migration?: MigrationAnalytics | null; statusHistory?: MemberStatusHistory | null; previousStatusHistory?: MemberStatusHistory | null; mostAttendedService?: MostAttendedService | null; departmentCounts?: DepartmentMemberCount[] | null; allBranches?: boolean }) {
+export default function ReportsDashboard({ overview: data, previous = null, serviceTypeNames = {}, migration = null, statusHistory = null, previousStatusHistory = null, mostAttendedService, departmentCounts = null, allBranches, initialTab, migrationRecordsHref }: { overview: AnalyticsOverview; previous?: AnalyticsOverview | null; serviceTypeNames?: Record<string, string>; migration?: MigrationAnalytics | null; statusHistory?: MemberStatusHistory | null; previousStatusHistory?: MemberStatusHistory | null; mostAttendedService?: MostAttendedService | null; departmentCounts?: DepartmentMemberCount[] | null; allBranches?: boolean; initialTab?: string; migrationRecordsHref?: string }) {
   const { membership, attendance, inactivity, followUps, contributions, baptisms, branches } = data;
   const attendanceTypes = attendance.byServiceType.map(({ serviceType }) => serviceType);
   const mostAttendedType = attendance.byServiceType.filter(type => type.completedServices > 0).reduce<(typeof attendance.byServiceType)[number] | null>((best, type) => {
@@ -141,7 +142,7 @@ export default function ReportsDashboard({ overview: data, previous = null, serv
       </div>
     </div>
 
-    <ReportDashboardGroups groups={[
+    <ReportDashboardGroups initialTab={initialTab} groups={[
 { id: "membership", label: "Membership", content: (
 <Section id="membership" title="Membership">
       <Stats comparisons={comparisons} items={[
@@ -206,6 +207,7 @@ export default function ReportsDashboard({ overview: data, previous = null, serv
 ) },
 { id: "migrations", label: "Migration Analytics", content: (
 <Section id="migrations" title="Migration Analytics">
+  {migrationRecordsHref && <Link preserveContext href={migrationRecordsHref} className="inline-flex text-sm font-medium text-[#365FA6] hover:underline">View movement records</Link>}
   {migration ? <MigrationAnalyticsPanel data={migration} range={data.range} grouping={data.grouping} headingLevel={3} /> : <FeedbackMessage>Migration analytics could not be loaded. Try applying the filters again.</FeedbackMessage>}
 </Section>
 ) },

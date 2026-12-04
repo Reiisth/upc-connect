@@ -19,10 +19,12 @@ import { Pagination } from "@/components/ui/pagination";
 import { useId, useMemo, useState } from "react";
 import { ScrollableTabs } from "@/components/ui/scrollable-tabs";
 import { ExternalLink, History, Pencil } from "lucide-react";
+import Link from "@/components/ui/intent-link";
 import { FollowUpDetails, FollowUpDueBadge } from "./FollowUpDetails";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { MemberAvatar } from "@/components/ui/member-avatar";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { ClearFiltersButton } from "@/components/ui/clear-filters-button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -36,20 +38,23 @@ import { filterFollowUps, getDueStatus, FOLLOW_UP_METHODS, FOLLOW_UP_OUTCOMES, M
   type DueFilter, type FollowUpBranch, type FollowUpListRow } from "./types";
 
 const initialFilters = { search: "", branch: "", method: "", outcome: "", dateFrom: "", dateTo: "", due: "all" as DueFilter };
-const firstPages = { due: 1, upcoming: 1, other: 1 };
+const firstPages = { first: 1, due: 1, upcoming: 1, other: 1 };
 
 export default function FollowUpsTable({ rows, branches, today, canUpdate, canCreate = false,
-  actions,
+  actions, workspaceTabs, caseId,
 }: {
   rows: FollowUpListRow[]; branches: FollowUpBranch[]; today: string; canUpdate: boolean; canCreate?: boolean;
-} & { actions?: ReactNode }) {
+} & { actions?: ReactNode; workspaceTabs?: ReactNode; caseId?: string }) {
   const [savedFilters, setFilters] = useListState("filters", initialFilters);
   const { branch, localBranch, setBranch, showBranch } = usePageBranchFilter(branches);
   const filters = useMemo(() => ({...savedFilters, branch: branch === "all" ? "" : branch}), [savedFilters,branch]);
   const [pages, setPages] = useListState("groupPages", firstPages);
-  const [activeGroup, setActiveGroup] = useListState<keyof typeof firstPages>("followUpTab", "due");
+  const linkedCase = rows.find(row => caseId && row.followUpCase?.id === caseId && !row.followUpCase.closedAt);
+  const initialGroup = !linkedCase || linkedCase.awaitingFirstContact ? "first"
+    : getDueStatus(linkedCase.nextFollowUpDate, today) === "upcoming" ? "upcoming" : "due";
+  const [activeGroup, setActiveGroup] = useListState<keyof typeof firstPages>("followUpTab", initialGroup);
   const tabId = useId();
-  const [selectedRecord, setSelectedRecord] = useState<FollowUpListRow | null>(null);
+  const [selectedRecord, setSelectedRecord] = useState<FollowUpListRow | null>(linkedCase ?? null);
   const resetPages = () => setPages(firstPages);
   const [period, setPeriod] = useListState("period", "all");
   const [dateFrom, setDateFrom] = useListState("dateFrom", "");
@@ -69,12 +74,17 @@ export default function FollowUpsTable({ rows, branches, today, canUpdate, canCr
   function field(key: keyof typeof filters, value: string) { setFilters((current) => ({ ...current, [key]: value })); resetPages(); }
   const filtered = useMemo(() => filterFollowUps(rows, filters, today).filter(row =>
     !row.awaitingFirstContact || (!filters.method && !filters.outcome)), [rows, filters, today]);
-  const grouped = { due: [], upcoming: [], other: [] } as Record<keyof typeof firstPages, FollowUpListRow[]>;
+  const grouped: Record<keyof typeof firstPages, FollowUpListRow[]> = { first: [], due: [], upcoming: [], other: [] };
   for (const row of filtered) {
     const status = getDueStatus(row.nextFollowUpDate, today);
-    grouped[row.followUpCase?.closedAt ? "other" : row.followUpCase && !row.nextFollowUpDate ? "due" : status === "upcoming" ? "upcoming" : status ? "due" : "other"].push(row);
+    if (row.followUpCase?.closedAt) grouped.other.push(row);
+    else if (row.followUpCase && row.awaitingFirstContact) grouped.first.push(row);
+    else if (status === "upcoming") grouped.upcoming.push(row);
+    else if (status || row.followUpCase) grouped.due.push(row);
+    else grouped.other.push(row);
   }
   const groups = [
+    { key: "first", label: "Awaiting First Contact", empty: "No members are waiting for a first contact." },
     { key: "due", label: "Due and Overdue", empty: "No follow-ups are due or overdue." },
     { key: "upcoming", label: "Upcoming Follow-ups", empty: "No upcoming follow-ups." },
     { key: "other", label: "History", empty: "No follow-up history." },
@@ -88,8 +98,13 @@ export default function FollowUpsTable({ rows, branches, today, canUpdate, canCr
     resetPages();
     setFilters((current) => ({ ...current, search: "", branch: "", method: "", outcome: "", due: "all" }));
   }
-  const columnLabels = ["Member","Follow-up Date","Method","Outcome","Followed Up By","Next Follow-up","Actions"];
-  const tableSort = useTableSort(columnLabels, resetPages);
+  const firstContacts = group.key === "first";
+  const firstColumns = canCreate ? ["Member", "Actions"] : ["Member"];
+  const contactColumns = ["Member","Follow-up Date","Method","Outcome","Followed Up By","Next Follow-up","Actions"];
+  const columnLabels = firstContacts ? firstColumns : contactColumns;
+  const firstSort = useTableSort(["Member"], resetPages, "firstContactSort");
+  const contactSort = useTableSort(contactColumns, resetPages);
+  const tableSort = firstContacts ? firstSort : contactSort;
   return (
     <section aria-label="Follow-up records" className="space-y-4">
       <BranchCard branches={branches} range={{from:filters.dateFrom,to:filters.dateTo,controls:(<form onSubmit={applyRange} aria-label="Follow-up date range" className="space-y-3">
@@ -105,6 +120,7 @@ export default function FollowUpsTable({ rows, branches, today, canUpdate, canCr
           </div>
           {rangeError && <FeedbackMessage className="mt-2">{rangeError}</FeedbackMessage>}
       </form>)}} />
+      {workspaceTabs}
 
       <TableToolbar actions={actions} className="items-center">
         <SearchInput id="follow-ups-search" aria-label="Search members" value={filters.search} onChange={(event) => field("search", event.target.value)} placeholder="Search members" />
@@ -138,17 +154,14 @@ export default function FollowUpsTable({ rows, branches, today, canUpdate, canCr
         </div>
       </ScrollableTabs>
       <section id={`${tabId}-panel`} role="tabpanel" aria-labelledby={`${tabId}-${group.key}`} tabIndex={0} className="space-y-3">
-        <Table pagination={{page:currentPage,pageSize:10}} stickyColumn={0} mobileCards className="min-w-[920px]" aria-label={group.label} sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
+        <Table pagination={{page:currentPage,pageSize:10}} stickyColumn={0} mobileCards className={firstContacts ? undefined : "min-w-[920px]"} aria-label={group.label} sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
           <TableHeader><TableRow>
-            <TableHead>Member</TableHead><TableHead>Follow-up Date</TableHead>
-            <TableHead>Method</TableHead>
-            <TableHead>Outcome</TableHead>
-            <TableHead>Followed Up By</TableHead>
-            <TableHead>Next Follow-up</TableHead>
-            <TableHead data-actions-column aria-label="Row actions" />
+            <TableHead>Member</TableHead>
+            {!firstContacts && contactColumns.slice(1, -1).map(label => <TableHead key={label}>{label}</TableHead>)}
+            {(!firstContacts || canCreate) && <TableHead data-actions-column aria-label="Row actions" />}
           </TableRow></TableHeader>
           <TableBody>{!groupRows.length ? (
-            <TableRow><TableCell colSpan={7}><p className="py-3 text-center text-sm text-slate-500">{group.empty}</p></TableCell></TableRow>
+            <TableRow><TableCell colSpan={columnLabels.length}><p className="py-3 text-center text-sm text-slate-500">{group.empty}</p></TableCell></TableRow>
           ) : groupRows.map((row) => {
             const due = getDueStatus(row.nextFollowUpDate, today);
             const historyHref = memberRecordsHref(row.memberId, "follow-ups", { returnTo: "/portal/follow-ups" });
@@ -163,26 +176,32 @@ export default function FollowUpsTable({ rows, branches, today, canUpdate, canCr
             const attemptId = row.attempts?.[0]?.id ?? (!row.followUpCase ? row.id : undefined);
             const recordHref = active && canCreate && row.branchIsActive
               ? `/portal/follow-ups/new?${new URLSearchParams({ memberId: row.memberId, branchId: row.branchId, caseId: row.followUpCase!.id, returnTo: "/portal/follow-ups" })}` : undefined;
-            return <TableRow key={row.id} mobile={{title:row.memberName,onTitleClick:openDetails,avatarName:row.memberName,subtitle:`${showBranch ? row.branchName + " · " : ""}${formatAttendanceDate(row.followUpDate)}`,meta:badge,omitFields:["Follow-up date"]}}>
+            const recordButton = firstContacts && recordHref ? <Link preserveContext href={recordHref} className={buttonVariants({ variant: "outline", size: "sm", className: "!border-slate-400" })}>Record Follow-up</Link> : null;
+            const nameClass = "inline-flex items-center gap-1.5 text-left font-medium text-[#203264] hover:text-[#365FA6] hover:underline";
+            const memberLabel = <>{row.memberName}<ExternalLink aria-hidden="true" className="size-3.5 shrink-0" /></>;
+            return <TableRow key={row.id} mobile={{title:row.memberName,onTitleClick:openDetails,avatarName:row.memberName,
+              subtitle:firstContacts ? (showBranch ? row.branchName : undefined) : `${showBranch ? row.branchName + " · " : ""}${formatAttendanceDate(row.followUpDate)}`,
+              meta:badge,omitFields:firstContacts ? ["Member", "Record follow-up"] : ["Follow-up date"],actions:recordButton}}>
               <TableCell data-sort-value={memberNameSortKey(row.memberName, row.memberLastName)} data-label="Member" className="min-w-48">
                 <div className="flex items-center gap-3">
                   <MemberAvatar name={row.memberName} status={undefined} showStatus={false} />
                   <div className="min-w-0">
-                    <button type="button" aria-haspopup="dialog" onClick={openDetails} className="inline-flex items-center gap-1.5 text-left font-medium text-[#203264] hover:text-[#365FA6] hover:underline">{row.memberName}<ExternalLink aria-hidden="true" className="size-3.5 shrink-0" /></button>
+                    <button type="button" aria-haspopup="dialog" onClick={openDetails} className={nameClass}>{memberLabel}</button>
                     {showBranch && <p className="text-xs text-slate-500">{row.branchName}</p>}
                   </div>
                 </div>
               </TableCell>
-              <TableCell data-sort-value={row.followUpDate} data-label="Follow-up date" className="whitespace-nowrap">{row.awaitingFirstContact ? "—" : formatAttendanceDate(row.followUpDate)}</TableCell>
-              <TableCell data-label="Method">{row.awaitingFirstContact ? "—" : METHOD_LABELS[row.method]}</TableCell>
-              <TableCell data-label="Outcome">{row.awaitingFirstContact ? badge : <FollowUpOutcomeBadge outcome={row.outcome} />}</TableCell>
-              <TableCell data-label="Followed up by">{row.performerName || "Not specified / account removed"}</TableCell>
-              <TableCell data-sort-value={row.nextFollowUpDate ?? ""} data-label="Next follow-up" className="whitespace-nowrap">{active && !row.nextFollowUpDate ? badge : formatAttendanceDate(row.nextFollowUpDate)}{isDue && <div className="mt-1"><FollowUpDueBadge status={due} /></div>}</TableCell>
-              <TableCell data-label="Actions"><div className="flex flex-wrap gap-3">
+              {firstContacts && canCreate && <TableCell data-label="Record follow-up" className="w-px whitespace-nowrap text-right">{recordButton}</TableCell>}
+              {!firstContacts && <TableCell data-sort-value={row.followUpDate} data-label="Follow-up date" className="whitespace-nowrap">{row.awaitingFirstContact ? "—" : formatAttendanceDate(row.followUpDate)}</TableCell>}
+              {!firstContacts && <TableCell data-label="Method">{row.awaitingFirstContact ? "—" : METHOD_LABELS[row.method]}</TableCell>}
+              {!firstContacts && <TableCell data-label="Outcome">{row.awaitingFirstContact ? badge : <FollowUpOutcomeBadge outcome={row.outcome} />}</TableCell>}
+              {!firstContacts && <TableCell data-label="Followed up by">{row.performerName || "Not specified / account removed"}</TableCell>}
+              {!firstContacts && <TableCell data-sort-value={row.nextFollowUpDate ?? ""} data-label="Next follow-up" className="whitespace-nowrap">{active && !row.nextFollowUpDate ? badge : formatAttendanceDate(row.nextFollowUpDate)}{isDue && <div className="mt-1"><FollowUpDueBadge status={due} /></div>}</TableCell>}
+              {!firstContacts && <TableCell data-label="Actions"><div className="flex flex-wrap gap-3">
                 {recordHref && <TableActionButton preserveContext href={recordHref} icon={<Pencil />}>Record follow-up</TableActionButton>}
                 <TableActionButton preserveContext href={historyHref} icon={<History />}>View history</TableActionButton>
                 {canUpdate && row.branchIsActive && attemptId && <TableActionButton preserveContext href={`/portal/follow-ups/${attemptId}/edit`} icon={<Pencil />}>Edit contact</TableActionButton>}
-              </div></TableCell>
+              </div></TableCell>}
             </TableRow>;
           })}</TableBody>
         </Table>

@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasPermission } from "@/lib/permissions";
+import { formatServiceDuration, serviceDurationMinutes } from "@/lib/service-formatting";
 import { requireServicesPermission } from "../access";
 import { effectiveStoredServiceStatus } from "../lifecycle";
 import ServiceLifecycleActions from "../ServiceLifecycleActions";
@@ -53,10 +54,9 @@ async function Content({ params }: Props) {
       attendanceCounts[attendanceStatus] = count ?? 0;
     }));
   }
-  const start = service.start_time ? new Date(`${service.service_date}T${service.start_time}+08:00`) : null;
   const end = service.ended_at ? new Date(service.ended_at) : null;
-  const minutes = start && end ? Math.max(0, Math.round((end.getTime() - start.getTime()) / 60000)) : null;
-  const duration = minutes === null ? (status === "ongoing" ? "In progress" : "Not recorded") : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  const minutes = serviceDurationMinutes(service.service_date, service.start_time, service.ended_at);
+  const duration = minutes === null ? (status === "ongoing" ? "In progress" : "Not recorded") : formatServiceDuration(minutes);
   const canEdit = hasPermission(access.permissions, "services.update");
   return <PageContainer>
     <PageHeader inTopBar title={service.name} description={type?.name ?? service.service_type} backHref="/portal/services" backLabel="Back to Services" />
@@ -64,9 +64,9 @@ async function Content({ params }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ServiceStatusIcon status={status} />
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
-      {canEdit && status === "scheduled" && <Button size="sm" variant="outline" asChild><Link forwardContext href={`/portal/services/${service.id}/edit`}><Pencil aria-hidden="true" />Edit Service</Link></Button>}
+      {canEdit && status === "scheduled" && <Button size="sm" variant="outline" asChild><Link preserveContext href={`/portal/services/${service.id}/edit`}><Pencil aria-hidden="true" />Edit Service</Link></Button>}
       {canEdit && <ServiceLifecycleActions id={service.id} status={status} toolbar />}
-      {hasPermission(access.permissions, "attendance.view") && <Button size="sm" variant="outline" asChild><Link forwardContext href={`/portal/attendance/${service.id}`}><ClipboardCheck aria-hidden="true" />{status === "ongoing" ? "Manage Attendance" : "View Attendance History"}</Link></Button>}
+      {hasPermission(access.permissions, "attendance.view") && <Button size="sm" variant="outline" asChild><Link preserveContext href={`/portal/attendance/${service.id}`}><ClipboardCheck aria-hidden="true" />{status === "ongoing" ? "Manage Attendance" : "View Attendance History"}</Link></Button>}
     </div>
       </div>
       <dl className="grid gap-4 sm:grid-cols-2">

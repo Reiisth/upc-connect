@@ -306,6 +306,20 @@ test('migration tab renders the shared movement panel and isolates missing migra
   assert.match(failure,/role="alert"/);assert.match(failure,/Migration analytics could not be loaded/);assert.doesNotMatch(failure,/PRIVATE_|Transfer Events/);
 });
 
+test('standalone migration analytics redirects to the active Dashboard tab with report filters', async () => {
+  let target;
+  const Page = loadTypeScript('app/portal/reports/migrations/page.tsx', {
+    'next/navigation': { redirect: href => { target = new URL(href, 'https://portal.test'); } },
+  }).default;
+  const filters = { branch: id(1), range: 'custom', from: '2026-10-01', to: '2026-10-29', grouping: 'day' };
+  const route = Page({ searchParams: Promise.resolve({ ...filters, tab: 'attendance', unrelated: 'value' }) }).props.children;
+  await route.type(route.props);
+  assert.equal(target.pathname, '/portal/reports');
+  assert.deepEqual(Object.fromEntries(target.searchParams), { tab: 'migrations', ...filters });
+  const html = await pageHarness().html(Object.fromEntries(target.searchParams));
+  assert.match(html, /aria-selected="true"[^>]*>Migration Analytics<\/button>/);
+});
+
 test('selected and all-branch requests use only scope IDs; system administrator visibility comes exclusively from scope', async () => {
   for (const isSystemAdmin of [false, true]) {
     const h = pageHarness({ scopeIds: [id(2)], isSystemAdmin });

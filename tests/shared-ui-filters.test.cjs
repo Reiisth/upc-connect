@@ -75,16 +75,17 @@ test('filtered money aggregation retains precision above Number safe range', () 
   assert.equal(filteredModuleSummary(base,rows).totals[0].amount,'9007199254741000.01');
 });
 
-test('Services summary uses the complete filtered result rather than its current page', () => {
+test('service section counts use the complete filtered result rather than the current page', () => {
   let selected=null;
   const h=clientHooks('app/portal/services/ServicesTable.tsx',{'@/components/portal-branch-context':{usePortalBranch:()=>({branchId:selected})},'./ServiceLifecycleActions':{__esModule:true,default:()=>null}});
   const props={services:Array.from({length:23},(_,i)=>({id:String(i),name:`Service ${i}`,churchBranchId:i<12?'a':'b',serviceType:'worship',status:'scheduled',serviceDate:'2026-11-14',startTime:'09:00',branch:null})),branches:[],serviceTypes:[],serviceTypeNames:{},canEdit:false};
   let tree=h.render(props);
-  assert.equal(findElement(tree,e=>e.props.label==='Visible Services').props.value,23);
+  assert.ok(findElement(tree,e=>e.props['aria-label']==='23 services'));
+  findElement(tree,e=>e.props.role==='tab'&&e.props.id.endsWith('-scheduled')).props.onClick();
   selected='a';
-  tree=h.render(props);assert.equal(findElement(tree,e=>e.props.label==='Visible Services').props.value,12);
+  tree=h.render(props);assert.ok(findElement(tree,e=>e.props['aria-label']==='12 services'));
   findElement(tree,e=>e.type.name==='Pagination').props.onPageChange(2);
-  tree=h.render(props);assert.equal(findElement(tree,e=>e.props.label==='Visible Services').props.value,12);
+  tree=h.render(props);assert.ok(findElement(tree,e=>e.props['aria-label']==='12 services'));
 });
 
 test('Members shared client cards apply branch, archive, status and search constraints before pagination', async () => {

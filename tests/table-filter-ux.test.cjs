@@ -77,7 +77,6 @@ test('Phase 2F tables retain headers when their nonempty source dataset filters 
   const cases = [
     ['app/portal/accounts/members/MemberAccountsTable.tsx', 'displayedAccounts', 4, 'filteredAccounts'],
     ['app/portal/accounts/staff/StaffAccountsTable.tsx', 'accounts', 8, 'filteredAccounts'],
-    ['app/portal/services/ServicesTable.tsx', 'services', 'canEdit ? 3 : 2', 'filteredServices'],
     ['app/portal/attendance/AttendanceServicesTable.tsx', 'services', 'canEditServices ? 3 : 2', 'filteredServices'],
     ['app/portal/attendance/AttendanceView.tsx', 'rows', 6, 'filteredRows'],
     ['app/portal/follow-ups/FollowUpsTable.tsx', 'rows', 7, 'filtered'],

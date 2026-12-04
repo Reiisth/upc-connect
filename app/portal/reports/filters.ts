@@ -40,9 +40,10 @@ export function parseReportFilters(params: ReportSearchParams, today: string): {
   }
 }
 
-export function reportFilterUrl(values: ReportFilterValues): string {
+export function reportFilterUrl(values: ReportFilterValues, tab?: string): string {
   const query = new URLSearchParams({ range: values.preset, grouping: values.grouping });
   if (values.branch) query.set("branch", values.branch);
+  if (tab) query.set("tab", tab);
   if (values.preset === "custom") { query.set("from", values.from); query.set("to", values.to); }
   return `/portal/reports?${query.toString()}`;
 }

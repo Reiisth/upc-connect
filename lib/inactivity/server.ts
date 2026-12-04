@@ -32,7 +32,8 @@ export async function getBranchMemberInactivity(branchId: string): Promise<Inact
     throw new Error("You can only view inactivity for accessible active branches.");
   }
 
-  const { data, error } = await createAdminClient().rpc("get_branch_member_inactivity", {
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc("get_branch_member_inactivity", {
     p_actor_id: access.user.id,
     p_branch_id: branchId,
     p_today: manilaDate(new Date()),
@@ -41,7 +42,12 @@ export async function getBranchMemberInactivity(branchId: string): Promise<Inact
     console.error("Inactivity summary request failed.", { code: error?.code, branchId });
     throw new Error("Unable to load branch inactivity.");
   }
-  return data as InactivityMemberRow[];
+  const rows = data as InactivityMemberRow[];
+  if (!rows.length || !hasPermission(access.permissions, "follow_ups.view")) return rows;
+  const cases = await allRows((from, to) => admin.from("member_follow_up_cases")
+    .select("id,member_id").eq("church_branch_id", branchId).is("closed_at", null).order("member_id").range(from, to));
+  const byMember = new Map(cases.map(item => [item.member_id, item.id]));
+  return rows.map(row => ({ ...row, activeFollowUpCaseId: byMember.get(row.memberId) }));
 }
 
 /** Branch choices and UI capabilities come from the current account, never roles in this module. */

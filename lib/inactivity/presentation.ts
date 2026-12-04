@@ -1,6 +1,6 @@
 import type { MemberInactivitySummary } from "./calculate";
 
-export type InactivityMemberRow = MemberInactivitySummary & { memberName: string; branchName?: string; memberLastName?: string | null; memberStatus: string | null };
+export type InactivityMemberRow = MemberInactivitySummary & { memberName: string; branchName?: string; memberLastName?: string | null; memberStatus: string | null; activeFollowUpCaseId?: string };
 
 export type InactivityBranch = {
   id: string;

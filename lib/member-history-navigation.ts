@@ -1,3 +1,6 @@
+import { portalReturnHref } from "./list-context-navigation";
+import { portalRouteHeading } from "./portal-branch";
+
 const historySources = {
   attendance: ["/portal/attendance", "Back to Attendance"],
   baptisms: ["/portal/baptisms", "Back to Baptisms"],
@@ -11,9 +14,18 @@ export type MemberHistoryTab = keyof typeof historySources;
 export function memberRecordsNavigation(memberId: string, tab: MemberHistoryTab | undefined, returnTo: unknown) {
   const [fallback, label] = tab ? historySources[tab] : ["/portal/members", "Back to Members"];
   const sourcePath = typeof returnTo === "string" ? returnTo.split("?")[0] : "";
-  const source = sourcePath === `/portal/members/${memberId}` || sourcePath === `/portal/follow-ups/member/${memberId}`
+  const legacyPaths = Object.keys(historySources).map(module => `/portal/${module}/member/${memberId}`);
+  const source = sourcePath === `/portal/members/${memberId}` || legacyPaths.includes(sourcePath)
     ? undefined : returnTo;
-  return memberHistoryNavigation(memberId, source, fallback, label);
+  const navigation = memberHistoryNavigation(memberId, source, fallback, label);
+  const contextual = portalReturnHref(source, `/portal/members/${memberId}`);
+  if (!contextual || contextual === navigation.backHref) return navigation;
+  return {
+    ...navigation,
+    backHref: contextual,
+    backLabel: `Back to ${portalRouteHeading(contextual.split("?")[0]).title}`,
+    pageHref: (page: number) => `?${new URLSearchParams({ page: String(page), returnTo: contextual })}`,
+  };
 }
 
 export function memberRecordsHref(
@@ -55,3 +67,4 @@ export function memberHistoryNavigation(memberId: string, returnTo: unknown, fal
     pageHref: (page: number) => `?${new URLSearchParams({ page: String(page), ...(valid ? { returnTo: backHref } : {}) })}`,
   };
 }
+

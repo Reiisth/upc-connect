@@ -40,7 +40,10 @@ test('list renders joined history, useful filters and permission-gated edit acti
     h.tables.member_follow_up_cases.push({ id: id(90), member_id: ids.member, church_branch_id: ids.a,
       opened_at: '2024-01-01T00:00:00Z', closed_at: null, close_reason: null, next_due_date: '2024-01-05' });
     h.tables.member_follow_ups[0].case_id = id(90);
-    const Page = h.load('app/portal/follow-ups/page.tsx', withLinks).default;
+    const Page = h.load('app/portal/follow-ups/page.tsx', {
+      ...withLinks,
+      '@/lib/use-list-state': { useListState: (key, initial) => React.useState(key === 'followUpTab' ? 'due' : initial) },
+    }).default;
     const html = await contentHtml(Page);
     for (const text of ['Juan Cruz', 'Main Church', 'Staff Performer', 'No Response', 'View history']) assert.ok(html.includes(text), text);
     const tableSource = fs.readFileSync('app/portal/follow-ups/FollowUpsTable.tsx', 'utf8');
@@ -83,6 +86,8 @@ test('follow-up groups show due indicators and open the selected record on deskt
   for (const title of ['Due and Overdue', 'Upcoming Follow-ups', 'History']) {
     assert.ok(findElement(tree, node => node.props.role === 'tab' && node.props.children[0] === title));
   }
+  findElement(tree, node => node.props.role === 'tab' && node.props.children[0] === 'Due and Overdue').props.onClick();
+  tree = table.render(props);
   const row = index => findElement(tree, node => node.props.mobile?.title === 'Member ' + index);
   assert.equal(row(0).props.mobile.meta.props.status, 'overdue');
   assert.equal(row(1).props.mobile.meta.props.status, 'today');
@@ -100,7 +105,7 @@ test('follow-up groups show due indicators and open the selected record on deskt
   assert.equal(modal().props.record.notes, 'Notes for record 2');
 });
 
-test('a case without a first contact is due and closed cases appear only in History', () => {
+test('first contacts have their own tab and closed cases appear only in History', () => {
   const { clientHooks, findElement } = require('./helpers/client-hooks.cjs');
   const { renderToStaticMarkup } = require('react-dom/server');
   const table = clientHooks('app/portal/follow-ups/FollowUpsTable.tsx');
@@ -111,9 +116,18 @@ test('a case without a first contact is due and closed cases appear only in Hist
   const closed = { ...first, id: id(92), memberName: 'Former case', followUpCase: { ...caseData, closedAt: '2026-10-26T10:00:00Z' } };
   const props = { rows: [first, closed], branches: [], today: '2026-10-26', canCreate: true, canUpdate: false };
   const tree = table.render(props);
+  assert.equal(findElement(tree, node => node.props.role === 'tab').props.children[0], 'Awaiting First Contact');
+  assert.equal(findElement(tree, node => node.props.role === 'tab').props['aria-selected'], true);
   const firstRow = findElement(tree, node => node.props.mobile?.title === 'Juan Cruz');
   assert.match(renderToStaticMarkup(firstRow.props.mobile.meta), /Needs First Contact/);
   assert.ok(findElement(firstRow, node => node.props.href?.includes('caseId=' + caseData.id)));
+  assert.equal(firstRow.props.mobile.titleHref, undefined);
+  assert.ok(findElement(firstRow, node => node.props['aria-haspopup'] === 'dialog'));
+  firstRow.props.mobile.onTitleClick();
+  assert.equal(findElement(table.render(props), node => node.type.name === 'FollowUpDetails').props.record.id, caseData.id);
+  for (const label of ['Follow-up date', 'Method', 'Followed up by', 'Next follow-up']) {
+    assert.equal(findElement(firstRow, node => node.props['data-label'] === label), undefined);
+  }
   assert.equal(findElement(tree, node => node.props.mobile?.title === 'Former case'), undefined);
 });
 
@@ -186,8 +200,8 @@ test('navigation and default routing use follow_ups.view rather than role names'
     'next/navigation': { usePathname: () => '/portal/follow-ups' },
   }).default;
   for (const variant of ['desktop', 'mobile']) {
-    assert.ok(renderToStaticMarkup(React.createElement(Navigation, { permissions: ['follow_ups.view'], variant })).includes('Follow-ups'));
-    assert.ok(!renderToStaticMarkup(React.createElement(Navigation, { permissions: ['follow_ups.create'], variant })).includes('Follow-ups'));
+    assert.ok(renderToStaticMarkup(React.createElement(Navigation, { permissions: ['follow_ups.view'], variant })).includes('Member Care'));
+    assert.ok(!renderToStaticMarkup(React.createElement(Navigation, { permissions: ['follow_ups.create'], variant })).includes('Member Care'));
   }
   const Page = h.load('app/portal/page.tsx', {
     '@/lib/auth': { requireActiveAccount: async () => ({ user: h.access.user }) },

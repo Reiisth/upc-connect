@@ -7,8 +7,8 @@ const workspaceDestinations = [
   ["members.view", "/portal/members"],
   ["services.view", "/portal/services"],
   ["attendance.view", "/portal/attendance"],
-  ["inactivity.view", "/portal/inactivity"],
   ["follow_ups.view", "/portal/follow-ups"],
+  ["inactivity.view", "/portal/inactivity"],
   ["contributions.view", "/portal/contributions"],
   ["baptisms.view", "/portal/baptisms"],
 ] as const;

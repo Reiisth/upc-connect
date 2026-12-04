@@ -9,10 +9,11 @@ export default function ActiveNavigationLink({
   className,
   activeClassName,
   inactiveClassName,
-  children, label,
+  children, label, activePaths,
 }: {
   href: string;
   label?: string;
+  activePaths?: readonly string[];
   className: string;
   activeClassName: string;
   inactiveClassName: string;
@@ -20,7 +21,7 @@ export default function ActiveNavigationLink({
 }) {
   const pathname = usePathname();
   const activeHref = href.startsWith("/portal/accounts/") ? "/portal/accounts" : href;
-  const active = pathname === activeHref || pathname.startsWith(`${activeHref}/`);
+  const active = (activePaths ?? [activeHref]).some(path => pathname === path || pathname.startsWith(`${path}/`));
 
   return (
     <Link

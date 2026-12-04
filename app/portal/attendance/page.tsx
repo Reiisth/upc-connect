@@ -1,10 +1,10 @@
 import { getPortalBranchId, selectPortalBranches } from "@/lib/portal-branch-server";
 import { cacheLife, cacheTag } from "next/cache";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { redirect } from "next/navigation";
+import Loading from "./loading";
 import { readAllPages } from "@/lib/supabase/read-all-pages";
 import { hasPermission } from "@/lib/permissions";
 import { effectiveStoredServiceStatus } from "@/app/portal/services/lifecycle";
-import { loadAttendanceDashboard } from "@/lib/attendance-dashboard";
 import { Suspense } from "react";
 import { ClipboardCheck } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -17,6 +17,7 @@ import { getAccessibleActiveBranches } from "../services/access";
 import AttendanceServicesTable from "./AttendanceServicesTable";
 import { requireAttendancePermission } from "./access";
 import type { ServiceBranch, ServiceRecord } from "../services/types";
+import { loadAttendanceDashboard } from "@/lib/attendance-dashboard";
 
 type ServiceRow = {
   id: string;
@@ -31,7 +32,7 @@ type ServiceRow = {
 
 export default function AttendancePage() {
   return (
-    <Suspense fallback={<PageSkeleton showHeader={false} kind="dashboard" fields={6} metrics={4} columns={5} label="attendance" />}>
+    <Suspense fallback={<Loading />}>
       <AttendanceContent />
     </Suspense>
   );
@@ -44,14 +45,20 @@ async function AttendanceContent() {
   const access = await requireAttendancePermission(
     "attendance.view",
   );
+  if (hasPermission(access.permissions, "services.view")) redirect("/portal/services");
   const admin = createAdminClient();
   const branches = await selectPortalBranches(await getAccessibleActiveBranches(
     access,
     admin,
   ));
   const branchIds = branches.map((branch) => branch.id);
-  const labelsPromise = Promise.resolve(admin.from("service_types").select("key,name,is_active").order("name"));
-  const dashboardPromise = loadAttendanceDashboard(admin, branches, branches.length ? await getPortalBranchId() : null);
+  const { data: typeRows, error: typeError } = await admin.from("service_types").select("key,name,is_active").order("name");
+  if (typeError) throw new Error("Unable to load service type labels.");
+  const serviceTypes = (typeRows ?? []).map((t) => ({ key: t.key, name: t.name, isActive: t.is_active }));
+  const serviceTypeNames = Object.fromEntries(serviceTypes.map((t) => [t.key, t.name]));
+
+  const dashboardPromise = branches.length ? getPortalBranchId().then(branchId =>
+    loadAttendanceDashboard(admin, branches, branchId)) : undefined;
   let rows: ServiceRow[] = [];
 
   if (branchIds.length > 0) {
@@ -60,10 +67,6 @@ async function AttendanceContent() {
       .in("church_branch_id",branchIds).in("status",["scheduled","ongoing"])
       .order("service_date").order("id").range(from,to)) as ServiceRow[];
   }
-  const { data: typeRows, error: typeError } = await labelsPromise;
-  if (typeError) throw new Error("Unable to load service type labels.");
-  const serviceTypes = (typeRows ?? []).map((t) => ({ key: t.key, name: t.name, isActive: t.is_active }));
-  const serviceTypeNames = Object.fromEntries(serviceTypes.map((t) => [t.key, t.name]));
 
   const branchMap = new Map(
     branches.map((branch) => [
@@ -92,8 +95,7 @@ async function AttendanceContent() {
   const dashboard = await dashboardPromise;
   return (
     <PageContainer>
-
-
+      <PageHeader title="Services" inTopBar />
       {branches.length === 0 ? (
         <EmptyState
           icon={<ClipboardCheck className="h-5 w-5" />}
@@ -101,10 +103,7 @@ async function AttendanceContent() {
           description="There are no active church branches available for your account, so attendance cannot be displayed."
         />
       ) : (
-        <AttendanceServicesTable introduction={<PageHeader variant="overview"
-        title="Attendance"
-        description="Record attendance for Ongoing Services and prepare for Upcoming Services. Refresh when a start time is reached."
-      />}
+        <AttendanceServicesTable
           dashboard={dashboard}
           canEditServices={hasPermission(access.permissions,"services.update")}
           services={services}

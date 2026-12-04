@@ -36,7 +36,7 @@ async function NewFollowUpContent({ searchParams }: Props) {
       title="Record Follow-up" />
     {params.saved === "1" && <p role="status" className="text-sm text-emerald-700">Follow-up recorded successfully.</p>}
     {!options.branches.length ? <EmptyState icon={<ClipboardPen className="size-5" />} title="No active branch access" /> :
-      <FollowUpForm {...options} action={createFollowUp} cancelHref={navigation.backHref} caseId={caseId}
+      <FollowUpForm key={JSON.stringify([member?.id, branchId, caseId, params.saved])} {...options} action={createFollowUp} cancelHref={navigation.backHref} caseId={caseId}
         initialValues={{ branchId, memberId: member?.id ?? "", followUpDate: manilaDate(new Date()), method: "call", outcome: "contacted",
           followedUpBy: "", notes: "", nextFollowUpDate: "" }} />}
   </PageContainer>;

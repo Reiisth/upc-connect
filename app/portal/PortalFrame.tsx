@@ -5,6 +5,7 @@ import { useFormStatus } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "@/components/ui/intent-link";
+import { ContextBackLink } from "@/components/ui/context-back-link";
 import { ArrowLeft, Building2, ChevronDown, LogOut, PanelLeft } from "lucide-react";
 import { LoadingOverlay } from "@/components/ui/loading-overlay";
 import { Button } from "@/components/ui/button";
@@ -148,11 +149,11 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
             <div className="contents md:flex md:min-w-0 md:items-center md:gap-2">
               <div className="col-start-1 row-start-1 justify-self-start md:contents">
                 {displayedHeading.backHref && <Button asChild variant="ghost" size="icon" className="portal-topbar-back size-11 shrink-0 [&_svg]:size-5 md:size-9 md:[&_svg]:size-4">
-                  <Link restoreContext href={displayedHeading.backHref} aria-label={displayedHeading.backLabel} title={displayedHeading.backLabel}>
+                  <ContextBackLink href={displayedHeading.backHref} label={displayedHeading.backLabel} aria-label={displayedHeading.backLabel}>
                     <span className="flex size-9 items-center justify-center rounded-full bg-[#EEF3FB] text-[#365FA6] md:contents md:text-inherit">
                       <ArrowLeft aria-hidden="true" />
                     </span>
-                  </Link>
+                  </ContextBackLink>
                 </Button>}
               </div>
               <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-center gap-1 md:justify-start">

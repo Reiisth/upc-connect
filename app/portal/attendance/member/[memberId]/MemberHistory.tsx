@@ -6,7 +6,7 @@ import { MemberRecordsPanelSkeleton } from "@/app/portal/members/[memberId]/Memb
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { memberHistoryNavigation } from "@/lib/member-history-navigation";
 import { Suspense } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/intent-link";
 import { notFound } from "next/navigation";
 import { CalendarDays, Clock3, ExternalLink, MapPin, QrCode, Pencil } from "lucide-react";
 import { PageContainer } from "@/components/ui/page-container";
@@ -99,7 +99,7 @@ async function Content({ params, searchParams, embedded }: HistoryProps) {
             </div>
             <StatusBadge variant={record.attendance_status === "present" ? "success" : record.attendance_status === "excused" ? "info" : "muted"}>{record.attendance_status === "present" ? "Present" : record.attendance_status === "excused" ? "Excused" : "Absent"}</StatusBadge>
           </div>
-          <Link href={`/portal/attendance/${service.id}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-[#203264] hover:underline">{service.name}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+          <Link preserveContext href={`/portal/attendance/${service.id}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-[#203264] hover:underline">{service.name}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></Link>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
             <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{branches.find(branch => branch.id === service.church_branch_id)?.name}</span>
             <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />{record.check_in_time ? formatManilaTimestamp(record.check_in_time) : "No check-in time recorded"}</span>

@@ -49,6 +49,14 @@ test('attendance action opens the member attendance tab and preserves the inacti
   assert.match(html, /View attendance records/);
 });
 
+test('monitoring links to the active case when the viewer can access follow-ups', () => {
+  const Table = loadTypeScript('app/portal/inactivity/InactivityTable.tsx').default;
+  const member = { ...rows()[0], activeFollowUpCaseId: 'case-1' };
+  const render = canViewFollowUps => renderToStaticMarkup(React.createElement(Table, { rows: [member], canViewFollowUps }));
+  assert.match(render(true), /\/portal\/follow-ups\?case=case-1/);
+  assert.doesNotMatch(render(false), /case-1/);
+});
+
 test('low recent rate has no bearing on active status and percentages show their actual denominator', () => {
   const data = rows(4);
   assert.equal(data[0].recentAttendanceRate, 0);
@@ -117,7 +125,9 @@ test('page scopes branch selection and summary rendering under its Suspense boun
   assert.match(regular.textContent, /Maria Santos/);
   assert.match(regular.textContent, /Pedro Reyes/);
   assert.doesNotMatch(regular.textContent, /Juan Dela Cruz/);
-  assert.equal(regular.closest('details').open, false);
+  assert.equal(regular.closest('[role="tabpanel"]').hidden, true);
+  assert.equal(followUp.closest('[role="tabpanel"]').hidden, false);
+  assert.equal(document.querySelector('[role="tab"][aria-selected="true"]').textContent.trim(), 'Members Needing Follow-up 1');
   assert.equal(document.querySelectorAll('table').length, 2);
   assert.equal(document.querySelectorAll('[aria-label="Selected branch monitoring totals"]').length, 1);
   assert.doesNotMatch(html, /Monitoring Rules|Attendance monitoring begins|Swipe the table/);

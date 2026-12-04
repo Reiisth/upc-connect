@@ -41,10 +41,14 @@ export default function IntentLink({children, onMouseEnter, onFocus, onTouchStar
     href = url.pathname + url.search + url.hash;
   }
   const pathname = typeof href === "string" ? href.split(/[?#]/, 1)[0] : href.pathname;
+  function prepareNavigation() {
+    setIntent(true);
+    if (preserveContext || restoreContext || forwardContext) setSource(window.location.pathname + window.location.search);
+  }
   return <Link {...props} href={href} prefetch={intent ? null : false}
-    onMouseEnter={event => { setIntent(true); onMouseEnter?.(event); }}
-    onFocus={event => { setIntent(true); onFocus?.(event); }}
-    onTouchStart={event => { setIntent(true); onTouchStart?.(event); }}>
+    onMouseEnter={event => { prepareNavigation(); onMouseEnter?.(event); }}
+    onFocus={event => { prepareNavigation(); onFocus?.(event); }}
+    onTouchStart={event => { prepareNavigation(); onTouchStart?.(event); }}>
     {children}
     {pathname && (pathname === "/portal" || pathname.startsWith("/portal/")) && <PendingHeading pathname={pathname} />}
   </Link>;

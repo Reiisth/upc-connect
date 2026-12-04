@@ -16,8 +16,13 @@ export default function ReportFilters({ branches, values, onFiltersChange, conte
   branches: readonly AnalyticsBranch[]; values: ReportFilterValues; onFiltersChange?: () => void; action?: string; context?: ReactNode; showBranchFilter?: boolean;
 }) {
   const [preset, setPreset] = useState(values.preset);
-  const form = <form action={action} method="get" onChange={onFiltersChange} onSubmit={onFiltersChange}
+  const form = <form action={action} method="get" onChange={onFiltersChange} onSubmit={event => {
+      const tab = event.currentTarget.elements.namedItem("tab") as HTMLInputElement | null;
+      if (tab) tab.value = new URLSearchParams(window.location.search).get("tab") ?? "";
+      onFiltersChange?.();
+    }}
       className="grid min-w-0 items-end gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Dashboard filters">
+      <input type="hidden" name="tab" />
       <FormField label="Date Range" htmlFor="report-range">
         <Select id="report-range" name="range" value={preset} onChange={(event) => setPreset(event.target.value as typeof preset)}>
           {REPORT_PRESETS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}

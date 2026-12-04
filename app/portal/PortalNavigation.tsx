@@ -1,8 +1,6 @@
 import {
-  Activity,
   BarChart3,
   CalendarDays,
-  ClipboardCheck,
   ClipboardPen,
   Droplets,
   HandCoins,
@@ -40,12 +38,12 @@ const groups: Group[] = [
   ] },
   { label: "People & Care", items: [
     { label: "Members", href: "/portal/members", icon: UsersRound, requiredPermission: "members.view" },
-    { label: "Inactivity Monitoring", href: "/portal/inactivity", icon: Activity, requiredPermission: "inactivity.view" },
-    { label: "Follow-ups", href: "/portal/follow-ups", icon: ClipboardPen, requiredPermission: "follow_ups.view" },
+    { label: "Member Care", href: "/portal/follow-ups", icon: ClipboardPen,
+      canView: permissions => hasAnyPermission(permissions, ["follow_ups.view", "inactivity.view"]) },
   ] },
   { label: "Services & Attendance", items: [
-    { label: "Services", href: "/portal/services", icon: CalendarDays, requiredPermission: "services.view" },
-    { label: "Attendance", href: "/portal/attendance", icon: ClipboardCheck, requiredPermission: "attendance.view" },
+    { label: "Services", href: "/portal/services", icon: CalendarDays,
+      canView: permissions => hasAnyPermission(permissions, ["services.view", "attendance.view"]) },
   ] },
   { label: "Church Records", items: [
     { label: "Baptisms", href: "/portal/baptisms", icon: Droplets, requiredPermission: "baptisms.view" },
@@ -76,6 +74,8 @@ function NavigationLink({ item }: { item: Item }) {
     <ActiveNavigationLink
       href={item.href}
       label={item.label}
+      activePaths={item.label === "Member Care" ? ["/portal/follow-ups", "/portal/inactivity"]
+        : item.label === "Services" ? ["/portal/services", "/portal/attendance"] : undefined}
       className="portal-nav-link flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 md:min-h-9 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#365FA6]"
       activeClassName="bg-[#EEF3FB] text-[#203264]"
       inactiveClassName="text-muted-foreground hover:bg-[#EEF3FB] hover:text-[#203264]"
@@ -86,19 +86,22 @@ function NavigationLink({ item }: { item: Item }) {
   );
 }
 
+function navigationHref(item: Item, permissions: readonly PermissionKey[]) {
+  if (item.label === "Accounts") return hasPermission(permissions, "accounts.view") ? "/portal/accounts/members" : "/portal/accounts/staff";
+  if (item.label === "Member Care" && !hasPermission(permissions, "follow_ups.view")) return "/portal/inactivity";
+  if (item.label === "Services" && !hasPermission(permissions, "services.view")) return "/portal/attendance";
+  return item.href;
+}
+
 export function getPortalNavigationRoutes(permissions: readonly PermissionKey[]) {
   return groups.flatMap(group => group.items).filter(item => itemIsVisible(item, permissions)).map(item =>
-    item.label === "Accounts" ? hasPermission(permissions, "accounts.view") ? "/portal/accounts/members" : "/portal/accounts/staff" : item.href);
+    navigationHref(item, permissions));
 }
 
 export default function PortalNavigation({ permissions, variant }: PortalNavigationProps) {
   const visibleGroups = groups.map((group) => ({
     ...group,
-    items: group.items.filter((item) => itemIsVisible(item, permissions)).map((item) =>
-      item.label === "Accounts"
-        ? { ...item, href: hasPermission(permissions, "accounts.view") ? "/portal/accounts/members" : "/portal/accounts/staff" }
-        : item,
-    ),
+    items: group.items.filter(item => itemIsVisible(item, permissions)).map(item => ({ ...item, href: navigationHref(item, permissions) })),
   })).filter((group) => group.items.length > 0);
 
   if (variant === "mobile") {

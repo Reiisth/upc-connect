@@ -132,7 +132,9 @@ export default function InactivityTable({ rows, canCreateFollowUps = false, canV
                       <div className="flex min-w-44 max-w-sm flex-wrap items-center gap-x-3 gap-y-0 sm:[&_a]:min-h-8">
                         {followUpHref && derivedStatus === "needs_follow_up" && <TableActionButton preserveContext href={followUpHref}
                           icon={<ClipboardPen />} className="text-[#203264]">Record follow-up</TableActionButton>}
-                        {canViewFollowUps && <TableActionButton preserveContext href={memberRecordsHref(row.memberId, "follow-ups", { returnTo: "/portal/inactivity" })} icon={<History />}>View follow-ups</TableActionButton>}
+                        {canViewFollowUps && (row.activeFollowUpCaseId
+                          ? <TableActionButton preserveContext href={`/portal/follow-ups?case=${encodeURIComponent(row.activeFollowUpCaseId)}`} icon={<ClipboardPen />}>View active case</TableActionButton>
+                          : <TableActionButton preserveContext href={memberRecordsHref(row.memberId, "follow-ups", { returnTo: "/portal/inactivity" })} icon={<History />}>View follow-ups</TableActionButton>)}
                         {canViewAttendance && <TableActionButton preserveContext href={memberRecordsHref(row.memberId, "attendance", { returnTo: "/portal/inactivity" })} icon={<CalendarDays />}>View attendance records</TableActionButton>}
                         {canUpdateMemberStatus && <TableActionButton preserveContext href={`/portal/members/${row.memberId}/edit`} icon={<UserRoundCog />}>Review member status</TableActionButton>}
                       </div>
