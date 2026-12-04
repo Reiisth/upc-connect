@@ -73,10 +73,10 @@ async function ServicesContent() {
       .range(from, to).overrideTypes<ServiceRow[], { merge: false }>());
   }
 
-  const creatorsPromise = loadServiceCreators(admin, rows.filter(row => row.status === "completed").map(row => row.id), branchIds)
+  const creatorsPromise = loadServiceCreators(admin, rows.filter(row => row.status !== "cancelled").map(row => row.id), branchIds)
     .catch((error: unknown) => {
       console.error("Unable to load service creators.", error);
-      return new Map<string, string>();
+      return {};
     });
   const liveCounts = new Map<string, number>();
   const liveIds = canViewAttendance ? rows.filter(row => row.status !== "completed" &&
@@ -101,7 +101,6 @@ async function ServicesContent() {
     ]),
   );
 
-  const creators = await creatorsPromise;
   const services: ServiceRecord[] = rows.map((service) => ({
     id: service.id,
     name: service.name,
@@ -109,7 +108,6 @@ async function ServicesContent() {
     serviceDate: service.service_date,
     startTime: service.start_time,
     endedAt: service.ended_at,
-    createdByName: creators.get(service.id),
     status: effectiveStoredServiceStatus(service),
     churchBranchId: service.church_branch_id,
     notes: service.notes,
@@ -150,6 +148,7 @@ async function ServicesContent() {
             </Button>
           ) : undefined}
           services={services}
+          creators={creatorsPromise}
           serviceTypes={serviceTypes}
           serviceTypeNames={serviceTypeNames}
           branches={branches}

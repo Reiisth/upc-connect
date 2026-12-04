@@ -1,10 +1,37 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Actual client handlers with the existing test harness. */
 const test = require('node:test'), assert = require('node:assert/strict'), React = require('react');
 const { clientHooks, findElement } = require('./helpers/client-hooks.cjs');
+const { loadTypeScript } = require('./helpers/load-typescript.cjs');
 const cards = tree => {
   const grid = findElement(tree, element => React.Children.toArray(element.props.children).some(child => child.type?.displayName === 'Card'));
   return grid ? React.Children.toArray(grid.props.children) : [];
 };
+
+test('creator lookup loads scoped creation events with names in one small-page query', async () => {
+  const { loadServiceCreators } = loadTypeScript('app/portal/services/creators.ts', { 'server-only': {} });
+  const filters = [];
+  let reads = 0;
+  const builder = {
+    select(columns) { assert.match(columns, /profiles!system_activity_actor_id_fkey/); return this; },
+    in(key, values) { filters.push([key, Array.from(values)]); return this; },
+    eq(key, value) { filters.push([key, value]); return this; },
+    order() { return this; },
+    range() { return this; },
+    async overrideTypes() {
+      return { error: null, data: [
+        { entity_id: 'a', actor_id: 'staff-1', actor: { display_name: ' Irene Chavez ' } },
+        { entity_id: 'b', actor_id: 'staff-1', actor: { display_name: 'Irene Chavez' } },
+        { entity_id: 'b', actor_id: null, actor: null },
+        { entity_id: 'other', actor_id: 'staff-1', actor: { display_name: 'Irene Chavez' } },
+      ] };
+    },
+  };
+  const creators = await loadServiceCreators({ from(table) { reads++; assert.equal(table, 'system_activity'); return builder; } },
+    ['a', 'b', ...Array.from({ length: 150 }, (_, index) => String(index))], ['branch']);
+  assert.equal(reads, 1);
+  assert.deepEqual(Object.entries(creators), [['a', 'Irene Chavez']]);
+  assert.deepEqual(filters, [['resource', 'services'], ['action', 'record.created'], ['source', 'database'], ['branch_id', ['branch']]]);
+});
 
 test('service tabs show ongoing and scheduled cards and a completed table', () => {
   const h = clientHooks('app/portal/services/ServicesTable.tsx', { './ServiceLifecycleActions': { __esModule: true, default: () => null } });
@@ -12,23 +39,25 @@ test('service tabs show ongoing and scheduled cards and a completed table', () =
   const props = {
     services: statuses.map(status => ({ id: status, name: status, status, serviceType: 'worship',
       churchBranchId: 'a', serviceDate: '2026-01-01', startTime: '09:00', endedAt: '2026-01-01T03:30:00Z', branch: { name: 'North' },
-      createdByName: status === 'completed' ? 'Irene Chavez' : undefined })),
+      createdByName: status === 'cancelled' ? undefined : 'Irene Chavez' })),
     serviceTypes: [], serviceTypeNames: {}, branches: [], canEdit: false, canManageAttendance: false,
   };
   let tree = h.render(props);
   assert.equal(cards(tree).length, 1);
   assert.ok(findElement(tree, element => element.props.href === '/portal/services/ongoing'));
+  assert.ok(findElement(tree, element => element.props.label === 'Scheduled by' && element.props.service?.createdByName === 'Irene Chavez'));
   assert.equal(findElement(tree, element => element.props.href === '/portal/services/scheduled'), undefined);
   findElement(tree, element => element.props.role === 'tab' && element.props.id.endsWith('-scheduled')).props.onClick();
   tree = h.render(props);
   assert.equal(cards(tree).length, 1);
   assert.ok(findElement(tree, element => element.props.href === '/portal/services/scheduled'));
+  assert.ok(findElement(tree, element => element.props.label === 'Scheduled by' && element.props.service?.createdByName === 'Irene Chavez'));
   findElement(tree, element => element.props.role === 'tab' && element.props.id.endsWith('-completed')).props.onClick();
   tree = h.render(props);
   assert.ok(findElement(tree, element => element.type.displayName === 'Table'));
   assert.ok(findElement(tree, element => element.type.displayName === 'TableHead' && element.props.children === 'Duration'));
   assert.ok(findElement(tree, element => element.type.displayName === 'TableCell' && element.props.children === '2h 30m'));
-  assert.ok(findElement(tree, element => element.props.title === 'Created by Irene Chavez'));
+  assert.ok(findElement(tree, element => element.props.label === 'Created by' && element.props.service?.createdByName === 'Irene Chavez'));
   assert.equal(findElement(tree, element => element.type === 'details' && element.props.open === false).props.open, false);
 });
 

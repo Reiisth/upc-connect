@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, type ReactNode } from "react";
+import { Suspense, use, useId, useMemo, type ReactNode } from "react";
 import { CalendarDays, ChevronDown, ClipboardCheck, ExternalLink, MapPin, SearchX } from "lucide-react";
 import { BranchCard } from "@/components/ui/branch-card";
 import { Card, standardCardPadding } from "@/components/ui/card";
@@ -13,6 +13,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { useRecordDateRange } from "@/components/ui/record-date-range";
 import { RowActionsMenu } from "@/components/ui/row-actions-menu";
 import { ScrollableTabs } from "@/components/ui/scrollable-tabs";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TableActionButton } from "@/components/ui/table-action-button";
 import { TableColumnFilter } from "@/components/ui/table-column-filter";
@@ -20,6 +21,7 @@ import { TableFilters } from "@/components/ui/table-filters";
 import { TableSortMenu } from "@/components/ui/table-sort-menu";
 import { SearchInput, TableToolbar } from "@/components/ui/table-toolbar";
 import { useTableSort } from "@/components/ui/use-table-sort";
+import { Tooltip } from "@/components/ui/tooltip";
 import { serviceTimestamp } from "@/lib/manila-time";
 import { formatServiceDate, formatServiceDuration, formatStartTime, serviceDurationMinutes } from "@/lib/service-formatting";
 import { compareTableValues } from "@/lib/table-values";
@@ -42,9 +44,10 @@ const sectionOrder = { ongoing: 0, scheduled: 1, completed: 2, cancelled: 3 };
 const firstPages = { ongoing: 1, scheduled: 1, completed: 1, cancelled: 1 };
 
 export default function ServicesTable({
-  services, serviceTypes, serviceTypeNames, branches, canEdit, canDelete, canManageAttendance, canRecordAttendance, actions,
+  services, creators, serviceTypes, serviceTypeNames, branches, canEdit, canDelete, canManageAttendance, canRecordAttendance, actions,
 }: {
   services: ServiceRecord[];
+  creators?: Promise<Record<string, string>>;
   serviceTypes: ServiceTypeOption[];
   serviceTypeNames: Record<string, string>;
   branches: ServiceBranch[];
@@ -190,10 +193,9 @@ export default function ServicesTable({
                 {canDelete && <DeleteServiceAction serviceId={service.id} name={service.name} />}
               </TableCell>}
               <TableCell className="w-px text-center">
-                {service.createdByName ? <span title={`Created by ${service.createdByName}`} className="inline-flex">
-                  <span className="sr-only">Created by {service.createdByName}</span>
-                  <span aria-hidden="true"><MemberAvatar name={service.createdByName} status={undefined} showStatus={false} className="size-6 text-[10px]" /></span>
-                </span> : <span title="Creator not recorded" aria-label="Creator not recorded">—</span>}
+                <Suspense fallback={<Skeleton className="mx-auto size-6 rounded-full" />}>
+                  <ServiceCreator service={service} creators={creators} label="Created by" />
+                </Suspense>
               </TableCell>
               </TableRow>;
             })}</TableBody>
@@ -201,8 +203,14 @@ export default function ServicesTable({
             {visible.map(service => {
               const canChangeStatus = canEdit && (status === "scheduled" || status === "ongoing");
               return <Card key={service.id} className={`flex min-w-0 flex-col gap-3 ${standardCardPadding}`}>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
                   <ServiceStatusIcon status={status} />
+                  {status !== "cancelled" && <div className="ml-auto flex items-center gap-2 text-xs text-slate-600">
+                    <span>Scheduled by</span>
+                    <Suspense fallback={<Skeleton className="size-6 rounded-full" />}>
+                      <ServiceCreator service={service} creators={creators} label="Scheduled by" />
+                    </Suspense>
+                  </div>}
                   {(canChangeStatus || canDelete) && <RowActionsMenu>
                     {canChangeStatus && <ServiceLifecycleActions id={service.id} status={status} />}
                     {canDelete && <DeleteServiceAction serviceId={service.id} name={service.name} />}
@@ -251,4 +259,20 @@ export default function ServicesTable({
       })}
     </div>
   </div>;
+}
+
+function ServiceCreatorAvatar({ name, label }: { name: string; label: string }) {
+  return <Tooltip label="Service creator" content={`${label} ${name}`}>
+    <span aria-hidden="true"><MemberAvatar name={name} status={undefined} showStatus={false} className="size-6 text-[10px]" /></span>
+  </Tooltip>;
+}
+
+function ServiceCreator({ service, creators, label }: {
+  service: ServiceRecord;
+  creators?: Promise<Record<string, string>>;
+  label: "Scheduled by" | "Created by";
+}) {
+  const name = creators ? use(creators)[service.id] : service.createdByName;
+  if (name) return <ServiceCreatorAvatar name={name} label={label} />;
+  return label === "Scheduled by" ? <span>Not recorded</span> : <span aria-label="Creator not recorded">—</span>;
 }
