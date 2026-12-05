@@ -11,6 +11,7 @@ import {
   RefreshCw,
   UsersRound,
   Volume2,
+  X,
 } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
@@ -418,10 +419,13 @@ export default function QrAttendanceScanner({
         </div> : <p className="pt-2 text-sm text-slate-500">No present members recorded yet.</p>}
       </section>
     </CardContent></Card>
-    <Dialog open={manualOpen} onClose={() => setManualOpen(false)} labelledBy={manualTitle} className="max-w-3xl">
+    <Dialog open={manualOpen} onClose={() => setManualOpen(false)} labelledBy={manualTitle} className="max-w-3xl overflow-visible">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 id={manualTitle} className="text-lg font-semibold text-[#203264]">Record attendance manually</h2>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setManualOpen(false)}>Close</Button>
+        <h2 id={manualTitle} className="text-lg font-semibold text-[#203264]">Manual Attendance Record</h2>
+        <Button type="button" variant="ghost" size="icon" aria-label="Close manual attendance"
+          className="!size-6 !min-h-0 !min-w-0 !rounded-full !p-0" onClick={() => setManualOpen(false)}>
+          <X aria-hidden="true" className="!size-3.5" />
+        </Button>
       </div>
       {manualEntry}
     </Dialog>

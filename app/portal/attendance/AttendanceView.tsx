@@ -20,7 +20,7 @@ import {
   Search,
   SearchX,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "@/components/ui/intent-link";
 import { useRouter } from "next/navigation";
 
@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/table";
 import { TableActionButton } from "@/components/ui/table-action-button";
 import { TableColumnFilter } from "@/components/ui/table-column-filter";
+import { TimeField } from "@/components/ui/time-field";
 import { VisitorAttendanceForm } from "./VisitorAttendanceForm";
 
 import { saveAttendanceRecord, searchAttendanceMembers } from "./actions";
@@ -87,6 +88,20 @@ export default function AttendanceView({
   const statusControl = useRef<HTMLSelectElement>(null);
   const [lookupBranch, setLookupBranch] = useState("");
   const [manualTab, setManualTab] = useState<"members" | "visiting" | "visitors">("members");
+  const manualPanel = useRef<HTMLDivElement | null>(null);
+  const previousPanelHeight = useRef<number | null>(null);
+  const panelAnimation = useRef<Animation | null>(null);
+  const attachManualPanel = useCallback((panel: HTMLDivElement | null) => {
+    manualPanel.current = panel;
+    if (!panel || previousPanelHeight.current === null) return;
+    const from = previousPanelHeight.current;
+    previousPanelHeight.current = null;
+    panelAnimation.current?.cancel();
+    const to = panel.getBoundingClientRect().height;
+    if (Math.abs(from - to) < 1 || !panel.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    panelAnimation.current = panel.animate([{ height: `${from}px` }, { height: `${to}px` }],
+      { duration: 180, easing: "ease-out" });
+  }, [manualTab]);
   const [lookupMessage, setLookupMessage] = useState("");
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupOpen, setLookupOpen] = useState(false);
@@ -160,16 +175,22 @@ export default function AttendanceView({
   const canEdit = canRecord || canCorrect;
   const showVisitingFields = canRecord && (!manualOnly || manualTab === "visiting");
   const showMemberField = !manualOnly || manualTab === "members";
+  const visitingPresentOnly = manualOnly && manualTab === "visiting";
   const pickerRows = manualOnly ? recordableRows.filter(row => row.member.churchBranchId === serviceBranchId) : recordableRows;
+  const visitingOptions = manualOnly && showVisitingFields
+    ? recordableRows.filter(row => row.member.churchBranchId === lookupBranch &&
+        (row.member.id === selectedMemberId || lookupRows.some(found => found.member.id === row.member.id)))
+    : [];
+  const memberOptions = (options: AttendanceMemberRow[]) => options.map(({ member }) => ({
+    id: member.id, fullName: formatMemberName(member), churchBranchId: member.churchBranchId,
+    homeBranchName: member.homeBranchName ?? undefined, isArchived: member.isArchived,
+  }));
 
   function selectMember(row: AttendanceMemberRow, focusEditor = false) {
     setSelectedMemberId(row.member.id);
     setSelectedStatus(row.attendance?.status ?? "present");
-    setCheckInTime(
-      row.attendance?.checkInTime
-        ? toManilaDateTimeValue(row.attendance.checkInTime)
-        : "",
-    );
+    const storedTime = row.attendance?.checkInTime ? toManilaDateTimeValue(row.attendance.checkInTime) : "";
+    setCheckInTime(manualOnly ? storedTime.slice(11) : storedTime);
     setErrorMessage(null);
     setSuccessMessage(null);
     if (focusEditor) {
@@ -209,11 +230,12 @@ export default function AttendanceView({
   const tableSort = useTableSort(columnLabels);
   return (
     <div className="space-y-6">
-      {manualOnly && canRecord && <div className="ui-tab-list flex flex-wrap" role="group" aria-label="Attendance type">
+      {manualOnly && canRecord && <div className="ui-tab-list flex flex-wrap bg-background" role="group" aria-label="Attendance type">
         {([{ id: "members", label: "Members" }, { id: "visiting", label: "Visiting Members" }, { id: "visitors", label: "Visitors" }] as const).map(tab =>
-          <button key={tab.id} type="button" className="ui-tab-trigger" aria-pressed={manualTab === tab.id} disabled={isPending}
+          <button key={tab.id} type="button" className="ui-tab-trigger aria-pressed:border-slate-200 aria-pressed:bg-white aria-pressed:shadow-sm" aria-pressed={manualTab === tab.id} disabled={isPending}
             onClick={() => {
               if (manualTab === tab.id) return;
+              previousPanelHeight.current = manualPanel.current?.getBoundingClientRect().height ?? null;
               setManualTab(tab.id);
               setSelectedMemberId("");
               setSelectedStatus("present");
@@ -228,12 +250,13 @@ export default function AttendanceView({
               setSuccessMessage(null);
             }}>{tab.label}</button>)}
       </div>}
+      <div ref={manualOnly ? attachManualPanel : undefined}>
       {manualOnly && manualTab === "visitors" ? <VisitorAttendanceForm serviceId={serviceId} /> : canEdit ? (
         <FormSection
           title={manualOnly ? undefined : "Manual Attendance"}
           className={manualOnly ? "border-0 p-0" : undefined}
           description={
-            canRecord && canCorrect
+            manualOnly ? undefined : canRecord && canCorrect
               ? "Record attendance for a non-archived Active or Inactive member or correct an existing record. Manual records use the current account as the recorder."
               : canRecord
                 ? "Record attendance for a non-archived Active or Inactive member from any home branch. New manual records use the current account as the recorder. Existing records require the attendance.correct permission."
@@ -252,13 +275,28 @@ export default function AttendanceView({
                   {visitingBranches.filter(branch => !manualOnly || branch.id !== serviceBranchId).map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                 </Select>
               </FormField>
-              <FormField label="Find Visiting Member" htmlFor="attendance-lookup" description="Select a branch, then type at least two characters to search.">
-                <div className="relative">
+              <FormField label="Find Visiting Member" htmlFor="attendance-lookup" description={manualOnly ? undefined : "Select a branch, then type at least two characters to search."}>
+                {manualOnly ? <MemberAutocomplete key={lookupBranch} id="attendance-lookup" branchId={serviceBranchId}
+                  disabled={!lookupBranch || isPending} members={memberOptions(visitingOptions)} value={selectedMemberId}
+                  onChange={memberId => {
+                    const row = visitingOptions.find(item => item.member.id === memberId);
+                    if (row) selectMember(row); else setSelectedMemberId("");
+                  }}
+                  onQueryChange={value => {
+                    setLookup(value);
+                    setLookupRows([]);
+                    setLookupMessage("");
+                    setLookupBusy(false);
+                    setLookupOpen(true);
+                  }}
+                  resultsMessage={lookup.trim().length < 2 ? "Type at least 2 characters."
+                    : lookupMessage || (lookupBusy || !lookupRows.length ? "Searching..." : "No selectable members.")} />
+                : <div className="relative">
                   <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
                   <Input id="attendance-lookup" type="search" className="pl-9" value={lookup} autoComplete="off" disabled={!lookupBranch || isPending}
                     onChange={event => { setLookup(event.target.value); setLookupRows([]); setLookupMessage(""); setLookupBusy(false); setLookupOpen(true); }}
                     onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); if (event.key === "Escape") setLookupOpen(false); }}
-                    placeholder={lookupBranch ? "Search member name..." : "Select a branch first"} />
+                    placeholder={lookupBranch ? "Type at least 2 characters" : "Select a branch first"} />
                   {lookupOpen && lookupBranch && lookup.trim().length >= 2 && <div className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
                     {lookupBusy && <p role="status" className="p-3 text-sm text-slate-500">Searching...</p>}
                     {!lookupBusy && lookupRows.map(row => <button key={row.member.id} type="button" className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-[#EEF3FB] focus:bg-[#EEF3FB]" onClick={() => {
@@ -266,10 +304,12 @@ export default function AttendanceView({
                     }}>{formatMemberName(row.member)}</button>)}
                     {!lookupBusy && lookupMessage && <p role="status" className="p-3 text-sm text-slate-500">{lookupMessage}</p>}
                   </div>}
-                </div>
+                </div>}
               </FormField>
             </div>}
-            <div className="grid gap-5 md:grid-cols-3">
+            <div className={manualOnly && !visitingPresentOnly
+              ? "grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(13rem,1.4fr)]"
+              : "grid gap-5 md:grid-cols-3"}>
               {showMemberField && <FormField
                 label="Member"
                 htmlFor="attendance-member"
@@ -277,8 +317,7 @@ export default function AttendanceView({
               >
                 <fieldset disabled={isPending || pickerRows.length === 0}>
                   <MemberAutocomplete id="attendance-member" branchId={serviceBranchId}
-                    members={pickerRows.map(row => ({ id: row.member.id, fullName: formatMemberName(row.member),
-                      churchBranchId: row.member.churchBranchId, homeBranchName: row.member.homeBranchName ?? undefined, isArchived: row.member.isArchived }))}
+                    members={memberOptions(pickerRows)}
                     value={selectedMemberId} onChange={memberId => {
                       const row = recordableRows.find(item => item.member.id === memberId);
                       if (row) selectMember(row); else setSelectedMemberId("");
@@ -286,7 +325,7 @@ export default function AttendanceView({
                 </fieldset>
               </FormField>}
 
-              <FormField
+              {visitingPresentOnly ? <input type="hidden" name="attendance_status" value="present" /> : <FormField
                 label="Attendance Status"
                 htmlFor="attendance-status"
                 required
@@ -308,14 +347,15 @@ export default function AttendanceView({
                   <option value="excused">Excused</option>
                   <option value="absent">Absent</option>
                 </Select>
-              </FormField>
+              </FormField>}
 
               <FormField
-                label="Check-in Time (Manila)"
+                label={manualOnly ? "Check-in Time" : "Check-in Time (Manila)"}
                 htmlFor="attendance-check-in"
-                description="Leave blank for excused attendance or to use the current time."
+                description={manualOnly ? undefined : "Leave blank for excused attendance or to use the current time."}
               >
-                <Input
+                {manualOnly ? <TimeField id="attendance-check-in" name="check_in_time" value={checkInTime}
+                  onChange={setCheckInTime} disabled={isPending} /> : <Input
                   id="attendance-check-in"
                   name="check_in_time"
                   type="datetime-local"
@@ -323,7 +363,7 @@ export default function AttendanceView({
                   value={checkInTime}
                   onChange={(event) => setCheckInTime(event.target.value)}
                   disabled={isPending}
-                />
+                />}
               </FormField>
             </div>
 
@@ -336,9 +376,9 @@ export default function AttendanceView({
             )}
 
             <FormActions>
-              <span className="mr-auto text-sm text-slate-500">
+              {!manualOnly && <span className="mr-auto text-sm text-slate-500">
                 Method: Manual
-              </span>
+              </span>}
 
               <Button
                 type="submit"
@@ -360,6 +400,7 @@ export default function AttendanceView({
           description="Your account can review attendance for this service but cannot add or correct records."
         />
       )}
+      </div>
 
       {!manualOnly && <>{canCorrect && !canRecord && recordableRows.length === 0 && (
         <p className="text-sm text-slate-500">

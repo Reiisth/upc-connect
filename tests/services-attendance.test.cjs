@@ -428,14 +428,16 @@ test('inactive returning members are selectable and clearly identified without o
   const manual = renderToStaticMarkup(scanner.props.manualEntry);
   assert.match(manual, /Visiting Members/);
   assert.match(manual, />Visitors</);
-  assert.match(manual, /non-archived Active or Inactive member/);
+  assert.doesNotMatch(manual, /non-archived Active or Inactive member|Method: Manual/);
+  assert.match(manual, /aria-label="AM or PM"/);
+  assert.doesNotMatch(manual, /Check-in Time \(Manila\)/);
   assert.match(manual, /Save Attendance/);
 });
 
 test('visitor check-in requires attendance permission and an ongoing service in scope', async () => {
  const form = new FormData();
  form.set('visitor_name', ' Guest Visitor ');
- form.set('check_in_time', '2026-10-25T09:30');
+ form.set('check_in_time', '09:30');
  await assert.rejects(harness({ permissions: ['attendance.view'] }).actions().saveVisitorAttendance(serviceId, id(500), form), denied);
  for (const options of [{ status: 'scheduled' }, { branchIds: [otherBranch] }]) {
    const h = harness(options);
@@ -448,6 +450,19 @@ test('visitor check-in requires attendance permission and an ongoing service in 
  assert.equal(call.args.p_visitor_name, 'Guest Visitor');
  assert.equal(call.args.p_check_in_time, '2026-10-25T01:30:00.000Z');
  assert.equal(call.args.p_actor_id, id(50));
+});
+
+test('the visiting member tab submits Present without a status picker', () => {
+ const { clientHooks, findElement } = require('./helpers/client-hooks.cjs');
+ const view = clientHooks('app/portal/attendance/AttendanceView.tsx');
+ const props = { serviceId, serviceBranchId: branch, rows: [], canRecord: true, canCorrect: false, manualOnly: true };
+ const initial = view.render(props);
+ findElement(initial, element => element.props.children === 'Visiting Members').props.onClick();
+ const visiting = view.render(props);
+ const status = findElement(visiting, element => element.props.name === 'attendance_status');
+ assert.equal(status.props.type, 'hidden');
+ assert.equal(status.props.value, 'present');
+ assert.equal(findElement(visiting, element => element.props.label === 'Attendance Status'), undefined);
 });
 
 

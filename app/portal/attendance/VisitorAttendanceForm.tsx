@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { FeedbackMessage } from "@/components/ui/feedback-message";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { TimeField } from "@/components/ui/time-field";
 import { saveVisitorAttendance } from "./actions";
 
 export function VisitorAttendanceForm({ serviceId }: { serviceId: string }) {
@@ -14,6 +15,7 @@ export function VisitorAttendanceForm({ serviceId }: { serviceId: string }) {
   const [pending, start] = useTransition();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [checkInTime, setCheckInTime] = useState("");
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,6 +33,7 @@ export function VisitorAttendanceForm({ serviceId }: { serviceId: string }) {
         }
         request.current = null;
         form.reset();
+        setCheckInTime("");
         setMessage("Visitor checked in.");
         router.refresh();
       } catch {
@@ -44,8 +47,9 @@ export function VisitorAttendanceForm({ serviceId }: { serviceId: string }) {
       <FormField label="Visitor name" htmlFor="attendance-visitor-name" required>
         <Input id="attendance-visitor-name" name="visitor_name" maxLength={160} required />
       </FormField>
-      <FormField label="Check-in time (Manila)" htmlFor="attendance-visitor-time" description="Leave blank to use the current time.">
-        <Input id="attendance-visitor-time" name="check_in_time" type="datetime-local" />
+      <FormField label="Check-in time" htmlFor="attendance-visitor-time">
+        <TimeField id="attendance-visitor-time" name="check_in_time" value={checkInTime}
+          onChange={value => { request.current = null; setCheckInTime(value); }} disabled={pending} />
       </FormField>
     </fieldset>
     {error && <FeedbackMessage>{error}</FeedbackMessage>}

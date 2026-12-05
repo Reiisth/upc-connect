@@ -26,6 +26,12 @@ function getFormText(formData: FormData, field: string) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function parseAttendanceTime(value: string) {
+  const timeOnly = /^\d{2}:\d{2}(?::\d{2})?$/.test(value);
+  const today = toManilaDateTimeValue(new Date().toISOString()).slice(0, 10);
+  return parseManilaDateTime(timeOnly ? `${today}T${value}` : value);
+}
+
 function parseCheckInTime(
   value: string,
   status: AttendanceStatus,
@@ -36,7 +42,7 @@ function parseCheckInTime(
       : new Date().toISOString();
   }
 
-  return parseManilaDateTime(value);
+  return parseAttendanceTime(value);
 }
 
 function getAttendanceStatus(formData: FormData) {
@@ -267,7 +273,7 @@ export async function saveVisitorAttendance(serviceId: string, requestId: string
   const time = getFormText(formData, "check_in_time");
   let checkInTime = null;
   try {
-    if (time) checkInTime = parseManilaDateTime(time);
+    if (time) checkInTime = parseAttendanceTime(time);
   } catch {
     return { error: "Enter a valid check-in time." };
   }
