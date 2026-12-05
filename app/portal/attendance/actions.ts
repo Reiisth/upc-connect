@@ -256,6 +256,30 @@ export async function recordQrAttendance(
   };
 }
 
+export async function saveVisitorAttendance(serviceId: string, requestId: string, formData: FormData) {
+  const access = await requireAttendancePermission("attendance.record");
+  const name = getFormText(formData, "visitor_name");
+  if (!name || name.length > 160) return { error: "Enter a visitor name of up to 160 characters." };
+  if (!memberQrIdPattern.test(requestId) || !memberQrIdPattern.test(serviceId)) return { error: "Invalid attendance request." };
+  const admin = createAdminClient();
+  const service = await loadAccessibleService(access, admin, serviceId);
+  if (!service || service.status !== "ongoing") return { error: "Visitor attendance is available only during an ongoing service." };
+  const time = getFormText(formData, "check_in_time");
+  let checkInTime = null;
+  try {
+    if (time) checkInTime = parseManilaDateTime(time);
+  } catch {
+    return { error: "Enter a valid check-in time." };
+  }
+  const { error } = await admin.rpc("record_visitor_attendance", {
+    p_service_id: service.id, p_actor_id: access.user.id, p_request_id: requestId,
+    p_visitor_name: name, p_check_in_time: checkInTime,
+  });
+  if (error) return { error: "Unable to record visitor attendance. Try again." };
+  revalidatePath(`/portal/services/${service.id}/attendance`);
+  return { success: true };
+}
+
 export async function saveAttendanceRecord(
   serviceId: string,
   formData: FormData,

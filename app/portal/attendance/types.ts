@@ -134,4 +134,25 @@ export function isVisitingMember(homeBranchId: string, serviceBranchId: string) 
   return Boolean(homeBranchId && serviceBranchId && homeBranchId !== serviceBranchId);
 }
 
-export type RecentQrScan = {recordId:string;memberName:string;attendanceStatus:AttendanceStatus;checkInTime:string|null;visitingMember:boolean;homeBranchName:string};
+export type PresentMember = {
+  visitor?: boolean;
+  recordId: string;
+  memberName: string;
+  method: string | null;
+  checkInTime: string | null;
+  visitingMember: boolean;
+  homeBranchName: string;
+};
+
+export function getPresentMembers(rows: AttendanceMemberRow[], serviceBranchId: string): PresentMember[] {
+  return rows.flatMap(({ member, attendance }) => attendance?.status === "present" ? [{
+    recordId: attendance.id,
+    memberName: formatMemberName(member),
+    method: attendance.method,
+    checkInTime: attendance.checkInTime,
+    visitingMember: isVisitingMember(member.churchBranchId, serviceBranchId),
+    homeBranchName: member.homeBranchName ?? "Home branch unknown",
+  }] : []).sort((a, b) =>
+    (Date.parse(b.checkInTime ?? "") || 0) - (Date.parse(a.checkInTime ?? "") || 0) ||
+    a.memberName.localeCompare(b.memberName));
+}

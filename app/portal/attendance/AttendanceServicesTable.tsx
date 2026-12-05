@@ -165,12 +165,12 @@ export default function AttendanceServicesTable({
             {filteredServices.filter(service => service.status === group).length === 0 ? (
               <TableRow><TableCell colSpan={canEditServices ? 3 : 2}><p role="status" className="py-3 text-center text-sm text-slate-500">No services match the current filters.</p></TableCell></TableRow>
             ) : filteredServices.filter(service => service.status === group).map((service) => (
-              <TableRow key={service.id} mobile={{title:service.name,subtitle:`${showBranch ? (service.branch?.name ?? "Unknown branch") + " | " : ""}${formatServiceDate(service.serviceDate)} ${formatStartTime(service.startTime)}`,meta:<ServiceStatusIcon status={service.status} />,href:`/portal/attendance/${service.id}`,linkLabel:"View Attendance"}}>
+              <TableRow key={service.id} mobile={{title:service.name,subtitle:`${showBranch ? (service.branch?.name ?? "Unknown branch") + " | " : ""}${formatServiceDate(service.serviceDate)} ${formatStartTime(service.startTime)}`,meta:<ServiceStatusIcon status={service.status} />,href:`/portal/services/${service.id}/attendance`,linkLabel:"View Attendance"}}>
                 <TableCell data-label="Service" data-sort-value={service.name}>
                   <div className="flex items-start gap-3">
                     <div className="min-w-0">
                       <div className="mb-2"><ServiceStatusIcon status={service.status} /></div>
-                      <Link preserveContext href={`/portal/attendance/${service.id}`} className="inline-flex items-center gap-1.5 font-medium text-[#203264] transition hover:text-[#365FA6] hover:underline">
+                      <Link preserveContext href={`/portal/services/${service.id}/attendance`} className="inline-flex items-center gap-1.5 font-medium text-[#203264] transition hover:text-[#365FA6] hover:underline">
                         {service.name}<ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       </Link>
 

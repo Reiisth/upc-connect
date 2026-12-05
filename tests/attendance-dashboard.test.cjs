@@ -1,4 +1,4 @@
-﻿/* eslint-disable @typescript-eslint/no-require-imports -- Node regression harness */
+/* eslint-disable @typescript-eslint/no-require-imports -- Node regression harness */
 const test=require('node:test'),assert=require('node:assert/strict');
 const {loadTypeScript}=require('./helpers/load-typescript.cjs');
 const now=new Date('2026-11-06T04:00:00Z');
@@ -108,21 +108,34 @@ test('effective authorized branch count drives date charts and Attendance palett
  assert.equal(chart.kind,'doughnut');assert.match(chart.description,/South/);assert.deepEqual(Array.from(chart.categoryColors),Object.values(ATTENDANCE_COLORS));
 });
 
-test('camera-first scanner renders square target and sanitized QR-only recent list without manual entry',()=>{
+test('camera-first scanner welcomes members and lists saved scans newest first',()=>{
  const React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
  const Scanner=loadTypeScript('app/portal/attendance/[serviceId]/scan/QrAttendanceScanner.tsx',{'../../actions':{recordQrAttendance:async()=>{}}}).default;
- const html=renderToStaticMarkup(React.createElement(Scanner,{serviceId:'service',initialRecent:[{recordId:'row',memberName:'Juan Cruz',attendanceStatus:'present',checkInTime:'2026-11-06T01:00:00Z',visitingMember:true,homeBranchName:'North'}]}));
- assert.match(html,/aspect-square/);assert.match(html,/data-scanner-frame/);assert.match(html,/<video/);assert.match(html,/Recently Scanned/);assert.match(html,/Juan Cruz/);assert.match(html,/Visiting Member/);assert.match(html,/North/);assert.doesNotMatch(html,/Manual QR|<input|Visitor|Inactive Member/);
+ const latest={recordId:'row',memberName:'Juan Cruz',method:'qr',checkInTime:'2026-11-06T01:00:00Z',visitingMember:true,homeBranchName:'North'};
+ const html=renderToStaticMarkup(React.createElement(Scanner,{serviceId:'service',serviceName:'Sunday Worship',serviceType:'Sunday Morning',branchName:'North Branch',weekday:'Sunday',serviceDate:'Nov 8, 2026',startsAt:0,initialPresent:[latest,{...latest,recordId:'older',memberName:'Ana Cruz',method:'manual'}],manualEntry:React.createElement('input')}));
+ assert.match(html,/aspect-square/);assert.match(html,/data-scanner-frame/);assert.match(html,/<video/);assert.match(html,/Present Members/);assert.match(html,/Juan Cruz/);assert.match(html,/Visiting Member/);assert.match(html,/North/);assert.doesNotMatch(html,/Manual QR|<input|Visitor|Inactive Member/);
+ assert.match(html,/Welcome!.*Present Members.*Juan Cruz.*Ana Cruz/);
+ assert.match(html,/portal-branch-glow.*Sunday Worship.*North Branch.*Sunday Morning.*Sunday, Nov 8, 2026.*Elapsed/);
+ assert.match(html,/Member initials.*Juan Cruz.*text-right.*<time[^>]*>[^<]+<\/time>/);
+ assert.match(html,/Record attendance manually/);
+ assert.match(html,/aria-label="Recorded by QR scan"/);assert.match(html,/aria-label="Recorded manually"/);
 });
 
-test('recent QR query is current-Service, QR-only, bounded and returns minimal display information',async()=>{
- const calls=[];const row={id:'record',attendance_status:'present',check_in_time:'2026-11-06T01:00:00Z',members:{first_name:'Juan',middle_name:null,last_name:'Cruz',church_branch_id:'north',church_branches:{name:'North'}}};
- const q={select(v){calls.push(['select',v]);return this;},eq(k,v){calls.push(['eq',k,v]);return this;},order(k,v){calls.push(['order',k,v.ascending]);return this;},limit(n){calls.push(['limit',n]);return Promise.resolve({data:[row],error:null});}};
- const {loadRecentQrScans}=loadTypeScript('app/portal/attendance/data.ts',{'server-only':{},'@/lib/supabase/admin':{},'../services/access':{}});
- const rows=await loadRecentQrScans({from:()=>q},{id:'current',churchBranchId:'south'});
- assert.equal(rows[0].memberName,'Juan Cruz');assert.equal(rows[0].visitingMember,true);assert.equal(rows[0].homeBranchName,'North');
- assert.ok(calls.some(c=>c[0]==='eq'&&c[1]==='service_id'&&c[2]==='current'));assert.ok(calls.some(c=>c[0]==='eq'&&c[1]==='method'&&c[2]==='qr'));assert.ok(calls.some(c=>c[0]==='limit'&&c[1]===20));assert.ok(calls.some(c=>c[0]==='order'&&c[1]==='created_at'&&c[2]===false));
- assert.doesNotMatch(JSON.stringify(rows),/email|phone|member_status|church_branch_id/);
+test('present member list includes manual and QR check-ins, excluding other statuses',()=>{
+ const {getPresentMembers}=loadTypeScript('app/portal/attendance/types.ts');
+ const row=(id,method,status,checkInTime)=>({
+  member:{id,firstName:id,middleName:null,lastName:null,churchBranchId:'north',homeBranchName:'North'},
+  attendance:{id,status,method,checkInTime},
+ });
+ const result=getPresentMembers([
+  row('QR','qr','present','2026-11-06T01:00:00Z'),
+  row('Manual','manual','present','2026-11-06T02:00:00Z'),
+  row('Absent','manual','absent',null),
+ ],'south');
+ assert.deepEqual(Array.from(result,entry=>entry.method),['manual','qr']);
+ assert.equal(result[0].memberName,'Manual');
+ assert.equal(result[0].visitingMember,true);
+ assert.equal(result[0].homeBranchName,'North');
 });
 
 test('latest comparison uses immediately previous attendance-bearing Service in authorized host scope',async()=>{
@@ -149,15 +162,24 @@ test('comparison edge cases never invent percent from missing/zero baselines',()
  for(const[current,previous]of[[null,4],[4,null],[null,null]])assert.equal(c(current,previous,'vs previous').label,'No previous comparison');
  assert.equal(c(5,0,'vs previous').percent,null);assert.equal(c(5,0,'vs previous').label,'Previous value was 0');assert.equal(c(0,0,'vs previous').percent,0);assert.equal(c(0,5,'vs previous').percent,-100);assert.equal(c(5,5,'vs previous').percent,0);
 });
-test('scanner page registers its title and back link with the shared top bar',async()=>{
+test('attendance recording page registers its title and back link with the shared top bar',async()=>{
  const {renderToStaticMarkup}=require('react-dom/server');
  let heading;
- const Page=loadTypeScript('app/portal/attendance/[serviceId]/scan/page.tsx',{'../../access':{requireAttendancePermission:async()=>({permissions:['attendance.record']})},'@/lib/supabase/admin':{createAdminClient:()=>({})},'../../data':{loadAccessibleService:async()=>({id:'current',name:'Sunday Service',status:'ongoing',branch:{name:'North'},serviceDate:'2026-11-07',startTime:'09:00'}),loadRecentQrScans:async()=>[]},'./QrAttendanceScanner':{__esModule:true,default:()=>null},'@/components/portal-heading':{PortalHeadingRegistration:props=>{heading=props;return null;}}}).default;
+ const Page=loadTypeScript('app/portal/services/[serviceId]/attendance/page.tsx',{
+  '../../../attendance/access':{requireAttendancePermission:async()=>({permissions:['attendance.record']})},
+  '@/lib/supabase/admin':{createAdminClient:()=>({from:table=>({select:()=>({
+    order:async()=>({data:[]}),
+    eq:()=>table==='visitor_attendance'
+      ? {order:()=>({order:()=>({range:async()=>({data:[],error:null})})})}
+      : {maybeSingle:async()=>({data:null})},
+  })})})},
+  '../../../attendance/data':{loadAccessibleService:async()=>({id:'current',name:'Sunday Service',status:'ongoing',serviceType:'sunday_morning',serviceDate:'2026-11-06',startTime:'09:00'}),loadAttendanceRows:async()=>[]},
+  '../../../attendance/[serviceId]/scan/QrAttendanceScanner':{__esModule:true,default:()=>null},
+  '@/components/portal-heading':{PortalHeadingRegistration:props=>{heading=props;return null;}}
+ }).default;
  const tree=Page({params:Promise.resolve({serviceId:'current'})});const content=await tree.props.children.type(tree.props.children.props);const html=renderToStaticMarkup(content);
- assert.match(html,/<h1 class="sr-only">QR Attendance Scanner<\/h1>/);
- assert.equal(heading.title,'QR Attendance Scanner');assert.equal(heading.backLabel,'Back to Service Attendance');assert.equal(heading.backHref,'/portal/attendance/current');
- const fallback=loadTypeScript('lib/portal-branch.ts').portalRouteHeading('/portal/attendance/current/scan');
- assert.equal(fallback.title,heading.title);assert.equal(fallback.backHref,heading.backHref);
+ assert.match(html,/<h1 class="sr-only">Record Attendance<\/h1>/);
+ assert.equal(heading.title,'Record Attendance');assert.equal(heading.backLabel,'Back to Attendance');assert.equal(heading.backHref,'/portal/attendance');
 });
 
 test('Attendance and other pages share dashboard chart visuals and HTML legends',()=>{

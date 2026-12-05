@@ -216,6 +216,34 @@ html > body[data-scroll-locked] {
     0 0 0 1px rgb(125 211 252 / 0.05);
 }
 
+[data-scanner-frame][data-scan-feedback="ready"] { --scanner-feedback-color: 125 211 252; }
+[data-scanner-frame][data-scan-feedback="success"] { --scanner-feedback-color: 52 211 153; }
+[data-scanner-frame][data-scan-feedback="failed"] { --scanner-feedback-color: 248 113 113; }
+[data-scanner-frame][data-scan-feedback="duplicate"] { --scanner-feedback-color: 251 191 36; }
+
+[data-scanner-frame][data-scan-feedback] {
+  outline: 1px solid rgb(var(--scanner-feedback-color) / 0.8);
+  box-shadow: 0 0 12px rgb(var(--scanner-feedback-color) / 0.55),
+    0 0 30px rgb(var(--scanner-feedback-color) / 0.35);
+}
+
+@keyframes scanner-ready-pulse {
+  0%, 100% {
+    box-shadow: 0 0 12px rgb(var(--scanner-feedback-color) / 0.35),
+      0 0 30px rgb(var(--scanner-feedback-color) / 0.2);
+  }
+  50% {
+    box-shadow: 0 0 12px rgb(var(--scanner-feedback-color) / 0.7),
+      0 0 30px rgb(var(--scanner-feedback-color) / 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-scanner-frame][data-scan-feedback="ready"] {
+    animation: scanner-ready-pulse 2s ease-in-out infinite;
+  }
+}
+
 @keyframes dashboard-chart-reveal {
   from { opacity: 0; clip-path: inset(100% 0 0 0); }
   to { opacity: 1; clip-path: inset(0); }

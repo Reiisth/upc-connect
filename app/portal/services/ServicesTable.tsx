@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, use, useId, useMemo, type ReactNode } from "react";
-import { CalendarDays, ChevronDown, ClipboardCheck, ExternalLink, MapPin, SearchX } from "lucide-react";
+import { CalendarDays, ChevronDown, ClipboardCheck, ExternalLink, MapPin, SearchX, UserRound } from "lucide-react";
 import { BranchCard } from "@/components/ui/branch-card";
 import { Card, standardCardPadding } from "@/components/ui/card";
 import { ClearFiltersButton } from "@/components/ui/clear-filters-button";
@@ -189,7 +189,7 @@ export default function ServicesTable({
               <TableCell className="whitespace-nowrap tabular-nums">{minutes === null ? "—" : formatServiceDuration(minutes)}</TableCell>
               {showBranch && <TableCell>{service.branch?.name ?? "Unknown branch"}</TableCell>}
               {(canManageAttendance || canDelete) && <TableCell data-label="Actions">
-                {canManageAttendance && <TableActionButton href={`/portal/attendance/${service.id}`} preserveContext icon={<ClipboardCheck />}>View attendance</TableActionButton>}
+                {canManageAttendance && <TableActionButton href={`/portal/services/${service.id}?tab=attendance`} preserveContext icon={<ClipboardCheck />}>View attendance</TableActionButton>}
                 {canDelete && <DeleteServiceAction serviceId={service.id} name={service.name} />}
               </TableCell>}
               <TableCell className="w-px text-center">
@@ -205,8 +205,7 @@ export default function ServicesTable({
               return <Card key={service.id} className={`flex min-w-0 flex-col gap-3 ${standardCardPadding}`}>
                 <div className="flex items-center gap-2">
                   <ServiceStatusIcon status={status} />
-                  {status !== "cancelled" && <div className="ml-auto flex items-center gap-2 text-xs text-slate-600">
-                    <span>Scheduled by</span>
+                  {status !== "cancelled" && <div className="ml-auto flex items-center">
                     <Suspense fallback={<Skeleton className="size-6 rounded-full" />}>
                       <ServiceCreator service={service} creators={creators} label="Scheduled by" />
                     </Suspense>
@@ -233,7 +232,7 @@ export default function ServicesTable({
                 {canManageAttendance && status !== "scheduled" &&
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 border-t border-slate-100 pt-2">
                     {service.presentCount !== undefined && <span className="text-sm text-slate-600"><strong className="text-[#203264]">{service.presentCount.toLocaleString("en-PH")}</strong> present</span>}
-                    <TableActionButton href={`/portal/attendance/${service.id}`} preserveContext icon={<ClipboardCheck />}>
+                    <TableActionButton href={status === "ongoing" ? `/portal/services/${service.id}/attendance` : `/portal/services/${service.id}?tab=attendance`} preserveContext icon={<ClipboardCheck />}>
                       {status === "ongoing" && canRecordAttendance ? "Take attendance" : "View attendance"}
                     </TableActionButton>
                   </div>}
@@ -261,18 +260,18 @@ export default function ServicesTable({
   </div>;
 }
 
-function ServiceCreatorAvatar({ name, label }: { name: string; label: string }) {
-  return <Tooltip label="Service creator" content={`${label} ${name}`}>
-    <span aria-hidden="true"><MemberAvatar name={name} status={undefined} showStatus={false} className="size-6 text-[10px]" /></span>
-  </Tooltip>;
-}
-
 function ServiceCreator({ service, creators, label }: {
   service: ServiceRecord;
   creators?: Promise<Record<string, string>>;
   label: "Scheduled by" | "Created by";
 }) {
   const name = creators ? use(creators)[service.id] : service.createdByName;
-  if (name) return <ServiceCreatorAvatar name={name} label={label} />;
-  return label === "Scheduled by" ? <span>Not recorded</span> : <span aria-label="Creator not recorded">—</span>;
+  return <Tooltip label="Service creator" content={name ? `${label} ${name}` : "Creator not recorded"}>
+    <span aria-hidden="true" className="inline-flex">
+      {name ? <MemberAvatar name={name} status={undefined} showStatus={false} className="size-6 text-[10px]" />
+        : <span className="inline-flex size-6 items-center justify-center rounded-full border border-dashed border-slate-300 bg-slate-50 text-slate-500">
+          <UserRound className="size-3.5" />
+        </span>}
+    </span>
+  </Tooltip>;
 }

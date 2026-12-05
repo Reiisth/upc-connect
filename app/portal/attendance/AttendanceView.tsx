@@ -1,6 +1,5 @@
 "use client";
 import { memberRecordsHref } from "@/lib/member-history-navigation";
-import { ListMetricCard } from "@/components/ui/list-metric-card";
 
 import { useTableSort } from "@/components/ui/use-table-sort";
 import { TableSortMenu } from "@/components/ui/table-sort-menu";
@@ -45,19 +44,20 @@ import {
 } from "@/components/ui/table";
 import { TableActionButton } from "@/components/ui/table-action-button";
 import { TableColumnFilter } from "@/components/ui/table-column-filter";
+import { VisitorAttendanceForm } from "./VisitorAttendanceForm";
 
 import { saveAttendanceRecord, searchAttendanceMembers } from "./actions";
 import { formatManilaTimestamp, toManilaDateTimeValue } from "@/lib/manila-time";
-import { getAttendanceSummary, formatAttendanceStatus, isVisitingMember, formatMemberName, type AttendanceMemberRow, type AttendanceStatus, type AttendanceSummary } from "./types";
+import { formatAttendanceStatus, isVisitingMember, formatMemberName, type AttendanceMemberRow, type AttendanceStatus } from "./types";
 
 type AttendanceViewProps = {
   serviceId: string;
   visitingBranches?: { id: string; name: string }[];
   serviceBranchId?: string;
   rows: AttendanceMemberRow[];
-  summary: AttendanceSummary;
   canRecord: boolean;
   canCorrect: boolean;
+  manualOnly?: boolean;
 };
 
 type AttendanceFilter = "all" | AttendanceStatus | "unrecorded";
@@ -80,11 +80,13 @@ export default function AttendanceView({
 
   canRecord,
   canCorrect,
+  manualOnly = false,
 }: AttendanceViewProps) {
   const router = useRouter();
   const editor = useRef<HTMLFormElement>(null);
   const statusControl = useRef<HTMLSelectElement>(null);
   const [lookupBranch, setLookupBranch] = useState("");
+  const [manualTab, setManualTab] = useState<"members" | "visiting" | "visitors">("members");
   const [lookupMessage, setLookupMessage] = useState("");
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupOpen, setLookupOpen] = useState(false);
@@ -140,7 +142,6 @@ export default function AttendanceView({
       return matchesSearch && matchesStatus && (localBranch === "all" || row.member.churchBranchId === localBranch);
     });
   }, [rows, search, statusFilter, localBranch]);
-  const summary = getAttendanceSummary(filteredRows);
   const hasClearableFilters = Boolean(search.trim() || statusFilter !== "all" || localBranch !== "all");
   function clearFilters() {
     setBranch("all");
@@ -157,6 +158,9 @@ export default function AttendanceView({
   );
 
   const canEdit = canRecord || canCorrect;
+  const showVisitingFields = canRecord && (!manualOnly || manualTab === "visiting");
+  const showMemberField = !manualOnly || manualTab === "members";
+  const pickerRows = manualOnly ? recordableRows.filter(row => row.member.churchBranchId === serviceBranchId) : recordableRows;
 
   function selectMember(row: AttendanceMemberRow, focusEditor = false) {
     setSelectedMemberId(row.member.id);
@@ -205,47 +209,29 @@ export default function AttendanceView({
   const tableSort = useTableSort(columnLabels);
   return (
     <div className="space-y-6">
-      {canEdit && <Button asChild variant="outline" className="w-full md:hidden"><a href="#attendance-entry">{canRecord ? "Record Attendance" : "Correct Attendance"}</a></Button>}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <AttendanceSummaryCard
-          label="Currently Eligible Members"
-          value={summary.totalEligible}
-          icon={<Search />}
-        />
-
-        <AttendanceSummaryCard
-          label="Present"
-          value={summary.present}
-          icon={<CheckCircle2 />}
-          valueClassName="text-emerald-700"
-        />
-
-        <AttendanceSummaryCard
-          label="Absent (Recorded)"
-          value={summary.absent}
-          icon={<SearchX />}
-          valueClassName="text-amber-700"
-        />
-
-        <AttendanceSummaryCard
-          label="Excused"
-          value={summary.excused}
-          icon={<CheckCircle2 />}
-          valueClassName="text-blue-700"
-        />
-
-        <AttendanceSummaryCard
-          label="No Record (Current Roster)"
-          value={summary.unrecorded}
-          icon={<SearchX />}
-          valueClassName="text-slate-600"
-        />
-        <AttendanceSummaryCard label="Physical Check-ins" value={summary.totalCheckIns} icon={<CheckCircle2 />} />
-      </div>
-
-      {canEdit ? (
+      {manualOnly && canRecord && <div className="ui-tab-list flex flex-wrap" role="group" aria-label="Attendance type">
+        {([{ id: "members", label: "Members" }, { id: "visiting", label: "Visiting Members" }, { id: "visitors", label: "Visitors" }] as const).map(tab =>
+          <button key={tab.id} type="button" className="ui-tab-trigger" aria-pressed={manualTab === tab.id} disabled={isPending}
+            onClick={() => {
+              if (manualTab === tab.id) return;
+              setManualTab(tab.id);
+              setSelectedMemberId("");
+              setSelectedStatus("present");
+              setCheckInTime("");
+              setLookupBranch("");
+              setLookup("");
+              setLookupRows([]);
+              setLookupMessage("");
+              setLookupBusy(false);
+              setLookupOpen(false);
+              setErrorMessage(null);
+              setSuccessMessage(null);
+            }}>{tab.label}</button>)}
+      </div>}
+      {manualOnly && manualTab === "visitors" ? <VisitorAttendanceForm serviceId={serviceId} /> : canEdit ? (
         <FormSection
-          title="Manual Attendance"
+          title={manualOnly ? undefined : "Manual Attendance"}
+          className={manualOnly ? "border-0 p-0" : undefined}
           description={
             canRecord && canCorrect
               ? "Record attendance for a non-archived Active or Inactive member or correct an existing record. Manual records use the current account as the recorder."
@@ -257,13 +243,13 @@ export default function AttendanceView({
           <form ref={editor} id="attendance-entry" tabIndex={-1} onSubmit={handleSubmit} className="scroll-mt-4 space-y-5">
             <input type="hidden" name="attendance_record_id"
               value={selectionRows.find((row) => row.member.id === selectedMemberId)?.attendance?.id ?? ""} />
-            {canRecord && <div className="grid gap-5 md:grid-cols-2">
+            {showVisitingFields && <div className="grid gap-5 md:grid-cols-2">
               <FormField label="Visiting Member Branch" htmlFor="attendance-lookup-branch">
                 <Select id="attendance-lookup-branch" value={lookupBranch} disabled={isPending} onChange={event => {
                   setLookupBranch(event.target.value); setLookup(""); setLookupRows([]); setLookupMessage(""); setLookupBusy(false); setLookupOpen(false); setSelectedMemberId("");
                 }}>
                   <option value="">Select a branch</option>
-                  {visitingBranches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                  {visitingBranches.filter(branch => !manualOnly || branch.id !== serviceBranchId).map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                 </Select>
               </FormField>
               <FormField label="Find Visiting Member" htmlFor="attendance-lookup" description="Select a branch, then type at least two characters to search.">
@@ -284,21 +270,21 @@ export default function AttendanceView({
               </FormField>
             </div>}
             <div className="grid gap-5 md:grid-cols-3">
-              <FormField
+              {showMemberField && <FormField
                 label="Member"
                 htmlFor="attendance-member"
                 required
               >
-                <fieldset disabled={isPending || recordableRows.length === 0}>
+                <fieldset disabled={isPending || pickerRows.length === 0}>
                   <MemberAutocomplete id="attendance-member" branchId={serviceBranchId}
-                    members={recordableRows.map(row => ({ id: row.member.id, fullName: formatMemberName(row.member),
+                    members={pickerRows.map(row => ({ id: row.member.id, fullName: formatMemberName(row.member),
                       churchBranchId: row.member.churchBranchId, homeBranchName: row.member.homeBranchName ?? undefined, isArchived: row.member.isArchived }))}
                     value={selectedMemberId} onChange={memberId => {
                       const row = recordableRows.find(item => item.member.id === memberId);
                       if (row) selectMember(row); else setSelectedMemberId("");
                     }} />
                 </fieldset>
-              </FormField>
+              </FormField>}
 
               <FormField
                 label="Attendance Status"
@@ -375,7 +361,7 @@ export default function AttendanceView({
         />
       )}
 
-      {canCorrect && !canRecord && recordableRows.length === 0 && (
+      {!manualOnly && <>{canCorrect && !canRecord && recordableRows.length === 0 && (
         <p className="text-sm text-slate-500">
           No existing attendance records are available for correction. An
           account with attendance.record must add the first record for a
@@ -435,9 +421,9 @@ export default function AttendanceView({
                 const branchSubtitle = [visiting ? "Visiting Member" : null, homeBranch].filter(Boolean).join(" · ");
 
                 return (
-                  <TableRow key={row.member.id} mobile={{title:formatMemberName(row.member),avatarName:formatMemberName(row.member),memberStatus:row.member.memberStatus,subtitle:branchSubtitle || undefined,href:memberRecordsHref(row.member.id, "attendance", { returnTo: `/portal/attendance/${serviceId}` }),linkLabel:"View History",details:row.member.isArchived ? <p className="text-xs text-slate-500">Historical attendee - Archived member</p> : null}}>
+                  <TableRow key={row.member.id} mobile={{title:formatMemberName(row.member),avatarName:formatMemberName(row.member),memberStatus:row.member.memberStatus,subtitle:branchSubtitle || undefined,href:memberRecordsHref(row.member.id, "attendance", { returnTo: `/portal/services/${serviceId}/attendance` }),linkLabel:"View History",details:row.member.isArchived ? <p className="text-xs text-slate-500">Historical attendee - Archived member</p> : null}}>
                     <TableCell data-label="Member" data-sort-value={memberNameSortKey(formatMemberName(row.member), row.member.lastName)}>
-                      <Link preserveContext href={memberRecordsHref(row.member.id, "attendance", { returnTo: `/portal/attendance/${serviceId}` })} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:text-[#365FA6] hover:underline">
+                      <Link preserveContext href={memberRecordsHref(row.member.id, "attendance", { returnTo: `/portal/services/${serviceId}/attendance` })} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:text-[#365FA6] hover:underline">
                         {formatMemberName(row.member)}<ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       </Link>
                       {branchSubtitle && <p className="text-xs text-slate-500">{branchSubtitle}</p>}
@@ -501,18 +487,7 @@ export default function AttendanceView({
             </TableBody>
           </Table>
         )}
-      </div>
+      </div></>}
     </div>
   );
 }
-
-function AttendanceSummaryCard({
-  label,
-  value,
-  icon,
-}: {
-  label: string;
-  value: number;
-  icon: React.ReactNode;
-  valueClassName?: string;
-}) { return <ListMetricCard label={label} value={value} icon={icon} featured={label === "Currently Eligible Members"} />; }

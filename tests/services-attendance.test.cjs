@@ -26,7 +26,7 @@ function harness({ permissions = ['services.update', 'services.create', 'attenda
       { id: id(13), first_name: 'Archived', last_name: 'Member', church_branch_id: branch, is_archived: true, member_status: 'active' },
       { id: id(14), first_name: 'Inactive', last_name: 'Member', church_branch_id: branch, is_archived: false, member_status: 'inactive' },
     ],
-    attendance_records: [], financial_contributions: [], profiles: [{ id: id(50), display_name: 'Recorder' }],
+    attendance_records: [], visitor_attendance: [], financial_contributions: [], profiles: [{ id: id(50), display_name: 'Recorder' }],
   };
   const events = [];
   let raced = false;
@@ -50,6 +50,7 @@ function harness({ permissions = ['services.update', 'services.create', 'attenda
     order() { return this; }
     limit(count, options) { if(!options)this.maximum = count; return this; }
     range(from, to) { this.bounds = [from, to]; return this; }
+    overrideTypes() { return this; }
     update(payload) { this.write = ['update', payload]; return this; }
     insert(payload) { this.write = ['insert', payload]; return this; }
     delete() { this.write = ['delete']; return this; }
@@ -101,6 +102,10 @@ function harness({ permissions = ['services.update', 'services.create', 'attenda
     return { user: { id: id(50) } };
   }
   const admin = { from: (table) => new Query(table), rpc: async (name,args) => {
+      if (name === 'record_visitor_attendance') {
+        events.push({ operation: name, args });
+        return { data: null, error: null };
+      }
       if(name!=='finalize_service_attendance')return {data:{totals:[],trend:[],breakdown:[]},error:null};
       const service=db.services.find(s=>s.id===args.p_service_id);
       const existing=db.attendance_records.filter(a=>a.service_id===service.id);
@@ -137,7 +142,7 @@ function harness({ permissions = ['services.update', 'services.create', 'attenda
   const service = () => ({ id: serviceId, churchBranchId: branch });
   const rows = () => load('app/portal/attendance/data.ts').loadAttendanceRows(admin, service());
   async function page() {
-    const wrapper = load('app/portal/attendance/[serviceId]/page.tsx').default({ params: Promise.resolve({ serviceId }) });
+    const wrapper = load('app/portal/services/[serviceId]/attendance/page.tsx').default({ params: Promise.resolve({ serviceId }) });
     return wrapper.props.children.type(wrapper.props.children.props);
   }
   return { db, events, load, admin, record, actions, serviceForm, attendanceForm, rows, page, setNow: value => {clock=value;} };
@@ -194,7 +199,7 @@ test('inactive managed types remain preservable on edit but cannot be selected f
 });
 
 test('historical archived/inactive/transferred attendees remain visible without duplicate roster rows', async () => {
-  const h = harness(); for (const member of h.db.members) h.record(member.id);
+  const h = harness({ status: 'completed' }); for (const member of h.db.members) h.record(member.id);
   const rows = await h.rows(); assert.equal(rows.length, 4);
   assert.equal(rows.filter((row) => row.isCurrentlyEligible).length, 2);
   assert.equal(rows.filter((row) => row.attendance).length, 4);
@@ -413,9 +418,36 @@ test('inactive returning members are selectable and clearly identified without o
   const h = harness(); const rows = await h.rows();
   assert.equal(rows.find(r => r.member.id === id(14)).isCurrentlyEligible, true);
   assert.equal(rows.some(r => r.member.id === id(13)), false);
-  const html = renderToStaticMarkup(await h.page());
-  assert.match(html, /Inactive Member/);
-  assert.match(html, /non-archived Active or Inactive member/);
+  const page = await h.page();
+  const html = renderToStaticMarkup(page);
+  assert.match(html, /Attendance QR camera/);
+  assert.match(html, /Record attendance manually/);
+  assert.doesNotMatch(html, /Save Attendance|Physical Check-ins/);
+  const { findElement } = require('./helpers/client-hooks.cjs');
+  const scanner = findElement(page, element => element.type.name === 'QrAttendanceScanner');
+  const manual = renderToStaticMarkup(scanner.props.manualEntry);
+  assert.match(manual, /Visiting Members/);
+  assert.match(manual, />Visitors</);
+  assert.match(manual, /non-archived Active or Inactive member/);
+  assert.match(manual, /Save Attendance/);
+});
+
+test('visitor check-in requires attendance permission and an ongoing service in scope', async () => {
+ const form = new FormData();
+ form.set('visitor_name', ' Guest Visitor ');
+ form.set('check_in_time', '2026-10-25T09:30');
+ await assert.rejects(harness({ permissions: ['attendance.view'] }).actions().saveVisitorAttendance(serviceId, id(500), form), denied);
+ for (const options of [{ status: 'scheduled' }, { branchIds: [otherBranch] }]) {
+   const h = harness(options);
+   assert.ok((await h.actions().saveVisitorAttendance(serviceId, id(500), form)).error);
+   assert.ok(!h.events.some(event => event.operation === 'record_visitor_attendance'));
+ }
+ const h = harness();
+ assert.equal((await h.actions().saveVisitorAttendance(serviceId, id(500), form)).success, true);
+ const call = h.events.find(event => event.operation === 'record_visitor_attendance');
+ assert.equal(call.args.p_visitor_name, 'Guest Visitor');
+ assert.equal(call.args.p_check_in_time, '2026-10-25T01:30:00.000Z');
+ assert.equal(call.args.p_actor_id, id(50));
 });
 
 
@@ -463,7 +495,7 @@ test('Attendance landing groups ongoing first, keeps upcoming read-only and omit
  for(const [n,status,date] of [[2,'scheduled','2026-10-26'],[3,'completed','2026-10-24'],[4,'cancelled','2026-10-24']]) h.db.services.push({...h.db.services[0],id:id(n+100),status,service_date:date,name:status+' fixture'});
  const wrapper=h.load('app/portal/attendance/page.tsx').default();const content=await wrapper.props.children.type(wrapper.props.children.props);const html=renderToStaticMarkup(content);
  assert.ok(html.indexOf('Ongoing Services')<html.indexOf('Upcoming Services'));
- assert.ok(html.includes(`href="/portal/attendance/${serviceId}"`) && html.includes('Oct 25, 2026'));
+ assert.ok(html.includes(`href="/portal/services/${serviceId}/attendance"`) && html.includes('Oct 25, 2026'));
  assert.ok(!html.includes('Open Attendance') && !html.includes('Edit Service') && !html.includes('>Actions<'));
  assert.ok(html.includes('lucide-external-link'));
  assert.equal(html.includes('completed fixture'),false);assert.equal(html.includes('cancelled fixture'),false);
@@ -528,6 +560,63 @@ test('deleting a service requires delete permission and branch access and retain
  assert.deepEqual(allowed.db.financial_contributions, [{ id: id(200), amount: 500, service_id: null, deleted_service_name: 'Worship' }]);
  assert.ok(allowed.events.some(event => event.revalidate === '/portal/services'));
  assert.ok(allowed.events.some(event => event.revalidate === '/portal/contributions'));
+});
+
+test('service Contributions tab requires contribution access and shows only linked records from the service branch', async () => {
+ const { findElement } = require('./helpers/client-hooks.cjs');
+ async function open(h) {
+   const wrapper = h.load('app/portal/services/[serviceId]/page.tsx').default({
+     params: Promise.resolve({ serviceId }), searchParams: Promise.resolve({ tab: 'contributions' }),
+   });
+   return wrapper.props.children.type(wrapper.props.children.props);
+ }
+ const denied = harness({ permissions: ['services.view', 'attendance.view'] });
+ const deniedPage = await open(denied);
+ assert.equal(findElement(deniedPage, element => element.type.name === 'ServiceRecordsTabs').props.activeTab, 'attendance');
+ const singleTab = renderToStaticMarkup(deniedPage);
+ assert.match(singleTab, /Attended \(Present\)/);
+ assert.doesNotMatch(singleTab, /aria-label="Service records"/);
+ assert.equal(denied.events.some(event => event.table === 'financial_contributions'), false);
+
+ const allowed = harness({ permissions: ['services.view', 'contributions.view'] });
+ allowed.db.financial_contributions.push(
+   { id: id(200), church_branch_id: branch, service_id: serviceId, amount: 500, contribution_date: '2026-10-25', contribution_type: 'tithe', contributor_type: 'visitor', visitor_name: 'Linked contributor' },
+   { id: id(201), church_branch_id: otherBranch, service_id: serviceId, amount: 600, contribution_date: '2026-10-25', contribution_type: 'tithe', contributor_type: 'visitor', visitor_name: 'Outside branch' },
+   { id: id(202), church_branch_id: branch, service_id: null, amount: 700, contribution_date: '2026-10-25', contribution_type: 'tithe', contributor_type: 'visitor', visitor_name: 'Unlinked contributor' },
+ );
+ const panel = findElement(await open(allowed), element => element.type.name === 'ServiceContributions');
+ const html = renderToStaticMarkup(await panel.type(panel.props));
+ assert.match(html, /Linked contributor/);
+ assert.match(html, /Search contributors/);
+ assert.match(html, /Total contributions/);
+ assert.match(html, /Service contributions/);
+ assert.doesNotMatch(html, /Outside branch|Unlinked contributor/);
+ const filtered = renderToStaticMarkup(await panel.type({ ...panel.props, search: 'missing' }));
+ assert.match(filtered, /No matching contributors/);
+ assert.match(filtered, /500\.00/);
+});
+
+test('service attendance tab lists only present attendees for that service', async () => {
+ const h = harness({ permissions: ['services.view', 'attendance.view'] });
+ Object.assign(h.record(id(11)), { member: { first_name: 'Present', last_name: 'Visitor' } });
+ Object.assign(h.record(id(12), 'absent'), { member: { first_name: 'Absent', last_name: 'Visitor' } });
+ Object.assign(h.record(id(14)), { service_id: id(999), member: { first_name: 'Other', last_name: 'Visitor' } });
+ const wrapper = h.load('app/portal/services/[serviceId]/page.tsx').default({ params: Promise.resolve({ serviceId }) });
+ const html = renderToStaticMarkup(await wrapper.props.children.type(wrapper.props.children.props));
+ assert.match(html, /Search present attendees/);
+ assert.match(html, /Manage Attendance/);
+ assert.match(html, new RegExp(`href="/portal/services/${serviceId}/attendance"`));
+ assert.match(html, /Present Visitor/);
+ assert.doesNotMatch(html, /Absent Visitor|Other Visitor/);
+});
+
+test('old service attendance links forward to recording, and completed services open their details tab', async () => {
+ const params = Promise.resolve({ serviceId });
+ const h = harness({ status: 'completed', permissions: ['attendance.view', 'services.view'] });
+ const legacy = h.load('app/portal/attendance/[serviceId]/page.tsx').default({ params });
+ await assert.rejects(legacy.props.children.type(legacy.props.children.props), new RegExp(`redirect:/portal/services/${serviceId}/attendance$`));
+ const recording = h.load('app/portal/services/[serviceId]/attendance/page.tsx').default({ params });
+ await assert.rejects(recording.props.children.type(recording.props.children.props), new RegExp(`redirect:/portal/services/${serviceId}\\?tab=attendance$`));
 });
 
 test('service detail requires service view and branch scope, and preserves permission-gated management controls', async () => {
