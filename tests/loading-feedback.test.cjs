@@ -22,6 +22,18 @@ test('portal starts with spinner only, reveals messages after three seconds, loo
   for(let i=0;i<4;i++)interval.callback();
   assert.match(renderToStaticMarkup(PortalLoading()),/Preparing your workspace/);
   cleanup();assert.deepEqual(cleared,[1,2]);
+
+  state = -1;
+  const entry = () => renderToStaticMarkup(PortalLoading({showVerses:true}));
+  assert.doesNotMatch(entry(), /Psalm 37:7/);
+  const cleanupEntry = effect();
+  delay.callback();
+  assert.match(entry(), /Psalm 37:7/);
+  interval.callback();
+  assert.match(entry(), /Lamentations 3:26/);
+  interval.callback();
+  assert.match(entry(), /Psalm 37:7/);
+  cleanupEntry();
 });
 
 test('submit buttons reflect their form pending status and respect existing disabled state', () => {

@@ -1,4 +1,4 @@
-import { PortalLoading } from "@/components/ui/portal-loading";
+import { PortalEntryLoading } from "@/components/ui/portal-loading";
 import { Suspense } from "react";
 
 import { requireActiveAccount } from "@/lib/auth";
@@ -19,7 +19,7 @@ export default function PortalLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense fallback={<PortalLoading />}>
+    <Suspense fallback={<PortalEntryLoading />}>
       <PortalShell>{children}</PortalShell>
     </Suspense>
   );

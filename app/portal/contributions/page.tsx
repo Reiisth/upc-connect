@@ -1,5 +1,5 @@
 import { getPortalBranchId, selectPortalBranches } from "@/lib/portal-branch-server";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import Link from "@/components/ui/intent-link";
 import { Suspense } from "react";
 import { HandCoins, Plus } from "lucide-react";
@@ -16,13 +16,13 @@ import {
   requireContributionsPermission,
 } from "./access";
 import { hasPermission } from "@/lib/permissions";
-import { loadContributionListPage } from "./list-data";
+import { loadContributionListPage, loadContributionWorkingSet } from "./list-data";
 import { defaultContributionListQuery } from "./list-query";
 import ContributionsTable from "./ContributionsTable";
 
 export default function ContributionsPage() {
   return (
-    <Suspense fallback={<PageSkeleton showHeader={false} kind="dashboard" fields={6} metrics={4} columns={5} label="contributions" />}>
+    <Suspense fallback={<Loading />}>
       <ContributionsContent />
     </Suspense>
   );
@@ -68,6 +68,7 @@ async function ContributionsContent() {
             </Button>
           ) : undefined}
           initialPage={initialPage}
+          workingSet={loadContributionWorkingSet(admin, branches, initialPage)}
           branches={branches}
           canUpdate={canUpdate}
         />

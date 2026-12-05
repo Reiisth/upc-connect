@@ -6,6 +6,8 @@ import { revalidatePortalPath as revalidatePath } from "@/lib/portal-invalidatio
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { assertHistoricalRecordBranch } from "@/lib/historical-records";
+import { hasPermission } from "@/lib/permissions";
+import { loadAccessibleService } from "../attendance/data";
 
 import {
   assertActiveServiceBranch,
@@ -253,6 +255,14 @@ export async function createContribution(
   _previousState: ContributionActionState,
   formData: FormData,
 ): Promise<ContributionActionState> {
+  return saveNewContribution(formData);
+}
+
+export async function createServiceContribution(serviceId: string, _previousState: ContributionActionState, formData: FormData) {
+  return saveNewContribution(formData, serviceId);
+}
+
+async function saveNewContribution(formData: FormData, serviceId?: string): Promise<ContributionActionState> {
   const access = await requireContributionsPermission(
     "contributions.create",
   );
@@ -260,6 +270,16 @@ export async function createContribution(
   let contributionId: string | null = null;
 
   try {
+    if (serviceId !== undefined) {
+      if (!hasPermission(access.permissions, "services.view") || !/^[0-9a-f-]{36}$/i.test(serviceId)) {
+        throw new ContributionValidationError("This service is unavailable.");
+      }
+      const service = await loadAccessibleService(access, admin, serviceId);
+      if (!service || service.status === "cancelled") throw new ContributionValidationError("This service is unavailable for recording contributions.");
+      formData.set("service_id", service.id);
+      formData.set("church_branch_id", service.churchBranchId);
+      formData.set("contribution_date", service.serviceDate);
+    }
     const payload = validateContributionForm(formData);
 
     await assertActiveServiceBranch(
@@ -307,6 +327,11 @@ export async function createContribution(
     revalidatePath(`${contributionsPath}/${contributionId}/edit`);
   }
 
+  if (serviceId !== undefined) {
+    revalidatePath(`/portal/services/${serviceId}`);
+    revalidatePath(`/portal/services/${serviceId}/contributions`);
+    return { error: null, saved: true };
+  }
   redirect(safeListReturnHref(contributionsPath, formData.get("returnTo")));
 }
 

@@ -37,20 +37,20 @@ export async function loadServiceAttendees(admin: ReturnType<typeof createAdminC
   return { records: result.data ?? [], page: current, total: result.count ?? 0 };
 }
 
-export function ServiceAttendees({ attendees, search, detailPath, serviceId, returnTo, ongoing, clearHref, hrefForPage }: {
+export function ServiceAttendees({ attendees, search, detailPath, serviceId, returnTo, canRecord, clearHref, hrefForPage }: {
   attendees: Awaited<ReturnType<typeof loadServiceAttendees>>;
   search: string;
   detailPath: string;
   serviceId: string;
   returnTo?: string;
-  ongoing: boolean;
+  canRecord: boolean;
   clearHref: string;
   hrefForPage: (page: number) => string;
 }) {
   return <div className="space-y-3">
     <ServiceRecordsSearch tab="attendance" search={search} detailPath={detailPath} returnTo={returnTo}
       clearHref={clearHref} label="Search present attendees" placeholder="Search attendees..."
-      actions={ongoing ? <Button size="sm" asChild>
+      actions={canRecord ? <Button size="sm" asChild>
       <Link preserveContext href={`/portal/services/${serviceId}/attendance`}><ClipboardCheck aria-hidden="true" />
         Manage Attendance
       </Link>

@@ -23,9 +23,11 @@ import {
   ExternalLink,
   Pencil,
   SearchX,
+  UserRound,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { filterContributionWorkingSet, paginateContributionRecords, sortContributionRecords, type ContributionWorkingSet } from "./local-list";
 import { refreshContributionList } from "./list-actions";
 import { contributionListKey, normalizeContributionListQuery, CONTRIBUTION_PAGE_SIZE, CONTRIBUTION_SORT_COLUMNS, type ContributionListPage } from "./list-query";
 import { resolveAnalyticsDateRange, validAnalyticsDate } from "@/lib/analytics/date-range";
@@ -45,6 +47,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TableActionButton } from "@/components/ui/table-action-button";
+import { MemberAvatar } from "@/components/ui/member-avatar";
+import { Tooltip } from "@/components/ui/tooltip";
 import { TableColumnFilter } from "@/components/ui/table-column-filter";
 
 import {
@@ -60,6 +64,7 @@ import {
 
 type ContributionsTableProps = {
   initialPage: ContributionListPage;
+  workingSet?: Promise<ContributionWorkingSet | null>;
   branches: ContributionBranch[];
   canUpdate: boolean;
 };
@@ -75,6 +80,7 @@ const contributionTypeVariants: Record<
 
 export default function ContributionsTable({
   initialPage,
+  workingSet,
   branches,
   canUpdate,
   actions,
@@ -87,6 +93,8 @@ export default function ContributionsTable({
   const { branch: branchFilter, localBranch, setBranch, showBranch } = usePageBranchFilter(branches);
   const [typeFilter, setTypeFilter] = useListState("typeFilter", "all");
   const [paymentFilter, setPaymentFilter] = useListState("paymentFilter", "all");
+  const [serviceScope, setServiceScope] = useListState("serviceScope", "all");
+  const excludeServiceTied = serviceScope === "standalone";
   const [dateFrom, setDateFrom] = useListState("dateFrom", dashboard.from);
   const [dateTo, setDateTo] = useListState("dateTo", dashboard.to);
   const [range, setRange] = useListState("range", {from: dashboard.from, to: dashboard.to});
@@ -94,35 +102,55 @@ export default function ContributionsTable({
   const [loadError, setLoadError] = useState("");
   const [retry, setRetry] = useState(0);
   const [preset, setPreset] = useListState("preset", "recent");
-  const [loaded, setLoaded] = useState(initialPage);
-  const allColumnLabels = ["Date","Contributor","Type","Branch","Service","Payment Method","Amount","Recorded By","Actions"];
+  const [loaded, setLoaded] = useState({ initialPage, page: initialPage });
+  const [preloaded, setPreloaded] = useState<{ source: typeof workingSet; data: ContributionWorkingSet | null }>();
+  const allColumnLabels = ["Date","Contributor","Type","Branch","Service","Payment Method","Amount"];
   const columnLabels = showBranch ? allColumnLabels : allColumnLabels.filter(label => label !== "Branch");
   const tableSort = useTableSort(columnLabels, () => setPage(1));
   const sort = tableSort.sort ? `${CONTRIBUTION_SORT_COLUMNS[allColumnLabels.indexOf(columnLabels[tableSort.sort.column])]}_${tableSort.sort.direction}` : sortBy;
   let query = initialPage.query;
   let invalidQuery = false;
   try {
-    query = normalizeContributionListQuery({page, search, typeFilter, paymentFilter, from: range.from, to: range.to, sort});
+    query = normalizeContributionListQuery({page, search, typeFilter, paymentFilter, excludeServiceTied, from: range.from, to: range.to, sort});
   } catch { invalidQuery = true; }
   const requestKey = contributionListKey(query, branchFilter);
   const initialKey = contributionListKey(initialPage.query, initialPage.branchId);
-  const current = requestKey === initialKey ? initialPage : loaded;
-  const matchesRequest = !invalidQuery && requestKey === contributionListKey(current.query, current.branchId);
-  const pending = !invalidQuery && !matchesRequest && !loadError;
-  // Debounce typing, restore URL controls after hydration, and ignore superseded requests.
   useEffect(() => {
-    if (invalidQuery || requestKey === initialKey) return;
+    let cancelled = false;
+    workingSet?.then(data => {
+      if (!cancelled) setPreloaded({ source: workingSet, data });
+    });
+    return () => { cancelled = true; };
+  }, [workingSet]);
+
+  const dataset = preloaded?.source === workingSet && (initialPage.branchId === "all" || initialPage.branchId === branchFilter)
+    ? preloaded?.data : null;
+  const { from, to, search: querySearch, typeFilter: queryType, paymentFilter: queryPayment, excludeServiceTied: queryExcludeServiceTied, sort: querySort } = query;
+  const filtered = useMemo(() => dataset && !invalidQuery
+    ? filterContributionWorkingSet(dataset, { from, to, search: querySearch, typeFilter: queryType, paymentFilter: queryPayment, excludeServiceTied: queryExcludeServiceTied }, branchFilter)
+    : null, [dataset, invalidQuery, from, to, querySearch, queryType, queryPayment, queryExcludeServiceTied, branchFilter]);
+  const sorted = useMemo(() => filtered && sortContributionRecords(filtered.records, querySort), [filtered, querySort]);
+  const localPage = sorted && filtered
+    ? paginateContributionRecords(sorted, query, branchFilter, filtered.summary, initialPage.dateBounds)
+    : null;
+  const remotePage = loaded.initialPage === initialPage ? loaded.page : initialPage;
+  const current = localPage ?? (requestKey === initialKey ? initialPage : remotePage);
+  const matchesRequest = !invalidQuery && requestKey === contributionListKey(current.query, current.branchId);
+  const needsRequest = !invalidQuery && !matchesRequest;
+  const pending = needsRequest && !loadError;
+  useEffect(() => {
+    if (!needsRequest) return;
     let cancelled = false;
     setLoadError("");
     const timer = setTimeout(() => {
       refreshContributionList(query, branchFilter).then(next => {
-        if (!cancelled) setLoaded(next);
+        if (!cancelled) setLoaded({ initialPage, page: next });
       }).catch(() => { if (!cancelled) setLoadError("Unable to update contributions. Try again."); });
-    }, 200);
+    }, querySearch !== remotePage.query.search ? 200 : 0);
     return () => { cancelled = true; clearTimeout(timer); };
-  // query's contents are fully represented by requestKey.
+  // query and branchFilter are fully represented by requestKey.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestKey, initialKey, initialPage, invalidQuery, retry]);
+  }, [requestKey, initialPage, needsRequest, retry]);
   const records = current.records;
   const summary = current.summary;
   const currentPage = current.page;
@@ -148,9 +176,10 @@ export default function ContributionsTable({
 
     typeFilter !== "all" ||
     paymentFilter !== "all" ||
+    excludeServiceTied ||
     dateFrom !== "" ||
     dateTo !== "";
-  const hasClearableFilters = localBranch !== "all" || search.trim() !== "" ||  typeFilter !== "all" || paymentFilter !== "all";
+  const hasClearableFilters = localBranch !== "all" || search.trim() !== "" ||  typeFilter !== "all" || paymentFilter !== "all" || excludeServiceTied;
 
   function clearFilters() {
     setBranch("all");
@@ -158,6 +187,7 @@ export default function ContributionsTable({
     setSearch("");
     setTypeFilter("all");
     setPaymentFilter("all");
+    setServiceScope("all");
   }
 
   return (
@@ -177,9 +207,8 @@ export default function ContributionsTable({
       <ListLoadingBoundary busy={pending} title="Updating contributions...">
       {introduction}
 
-      {(loadError || invalidQuery) && <FeedbackMessage>{invalidQuery ? "Choose valid contribution filters and dates." : loadError}{!invalidQuery && <Button type="button" variant="outline" onClick={() => {setLoadError("");setRetry(value => value + 1);}}>Retry</Button>}</FeedbackMessage>}
-      {matchesRequest && <ModuleMiniDashboard data={summary} branchId="all" branches={branchFilter === "all" ? branches : []} branchName={branchFilter === "all" ? "All accessible branches" : branches.find(b => b.id === branchFilter)?.name ?? "Selected branch"}
-        loadBranchSummary={async id => (await refreshContributionList({ ...query, page: 1 }, id)).summary} />}
+      {((needsRequest && loadError) || invalidQuery) && <FeedbackMessage>{invalidQuery ? "Choose valid contribution filters and dates." : loadError}{!invalidQuery && <Button type="button" variant="outline" onClick={() => {setLoadError("");setRetry(value => value + 1);}}>Retry</Button>}</FeedbackMessage>}
+      {matchesRequest && <ModuleMiniDashboard data={summary} branchId="all" branchName="" metricsOnly />}
       <TableToolbar actions={actions}>
         <SearchInput
             value={search}
@@ -192,10 +221,14 @@ export default function ContributionsTable({
 
 
 
-      <TableFilters activeCount={Number(localBranch !== "all") + [typeFilter !== "all", paymentFilter !== "all"].filter(Boolean).length}><PageBranchFilter branches={branches} value={localBranch} onChange={value => { setBranch(value); setPage(1); }} /><TableColumnFilter label="Contribution Type" value={typeFilter} onChange={value=>{setTypeFilter(value);setPage(1);}} options={[{ value: "all", label: "All types" }, ...CONTRIBUTION_TYPES.map((type) => ({ value: type, label: formatContributionType(type) }))]} />
+      <TableFilters activeCount={Number(localBranch !== "all") + [typeFilter !== "all", paymentFilter !== "all", excludeServiceTied].filter(Boolean).length}><PageBranchFilter branches={branches} value={localBranch} onChange={value => { setBranch(value); setPage(1); }} /><TableColumnFilter label="Contribution Type" value={typeFilter} onChange={value=>{setTypeFilter(value);setPage(1);}} options={[{ value: "all", label: "All types" }, ...CONTRIBUTION_TYPES.map((type) => ({ value: type, label: formatContributionType(type) }))]} />
 <TableColumnFilter label="Payment Method" value={paymentFilter} onChange={value=>{setPaymentFilter(value);setPage(1);}} options={[{ value: "all", label: "All payment methods" }, ...PAYMENT_METHODS.map((method) => ({ value: method, label: formatPaymentMethod(method) }))]} />
-</TableFilters>
-<TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort contributions" />
+<TableColumnFilter label="Service Link" value={serviceScope} onChange={value => { setServiceScope(value); setPage(1); }} options={[
+        { value: "all", label: "All contributions" },
+        { value: "standalone", label: "Exclude service-linked contributions" },
+      ]} />
+      </TableFilters>
+<TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels} label="Sort contributions" />
 {hasClearableFilters && <ClearFiltersButton onClick={clearFilters} />}
 </TableToolbar>
 
@@ -220,7 +253,7 @@ export default function ContributionsTable({
               <TableHead>Service</TableHead>
               <TableHead>Payment Method</TableHead>
               <TableHead>Amount</TableHead>
-              <TableHead>Recorded By</TableHead>
+              <TableHead aria-label="Recorder" className="w-12 px-2" />
               <TableHead data-actions-column aria-label="Row actions" />
             </TableRow>
           </TableHeader>
@@ -264,17 +297,7 @@ export default function ContributionsTable({
 
                 {showBranch && <TableCell data-label="Branch">
                   {record.branch ? (
-                    <div>
-                      <p className="font-medium text-slate-800">
-                        {record.branch.name}
-                      </p>
-
-                      {record.branch.code && (
-                        <p className="mt-1 text-xs text-slate-500">
-                          {record.branch.code}
-                        </p>
-                      )}
-                    </div>
+                    <span className="font-medium text-slate-800">{record.branch.name}</span>
                   ) : (
                     <StatusBadge variant="muted">
                       Unknown branch
@@ -294,9 +317,18 @@ export default function ContributionsTable({
                   {formatAmount(record.amount)}
                 </TableCell>
 
-                <TableCell data-label="Recorded by">
-                  {record.recordedByName ??
-                    (record.recordedBy ? "Staff account" : "—")}
+                <TableCell data-label="Recorder" className="w-12 px-2">
+                  <Tooltip label={record.recordedByName ? `Recorded by ${record.recordedByName}` : "Contribution recorder"} content={record.recordedByName
+                    ? `Recorded by ${record.recordedByName}`
+                    : record.recordedBy ? "Recorded by a staff account" : "Recorder not recorded"}>
+                    <span aria-hidden="true" className="inline-flex">
+                      {record.recordedByName
+                        ? <MemberAvatar name={record.recordedByName} status={undefined} showStatus={false} className="size-6 text-[10px]" />
+                        : <span className="inline-flex size-6 items-center justify-center rounded-full border border-dashed border-slate-300 bg-slate-50 text-slate-500">
+                            <UserRound className="size-3.5" />
+                          </span>}
+                    </span>
+                  </Tooltip>
                 </TableCell>
 
                 <TableCell data-label="Actions">

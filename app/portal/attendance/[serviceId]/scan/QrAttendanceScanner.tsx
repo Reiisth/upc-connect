@@ -13,7 +13,7 @@ import {
   Volume2,
   X,
 } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { BranchCard } from "@/components/ui/branch-card";
 import { Card, CardContent, CardTitle, standardCardPadding } from "@/components/ui/card";
@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Dialog } from "@/components/ui/dialog";
 import { MemberAvatar } from "@/components/ui/member-avatar";
+import { FadingScrollArea } from "@/components/ui/fading-scroll-area";
 import { Select } from "@/components/ui/select";
 import { Tooltip } from "@/components/ui/tooltip";
 
@@ -290,27 +291,6 @@ export default function QrAttendanceScanner({
     : scannerState === "ready" ? "ready" : undefined;
   const history = welcoming ? present.filter(row => row.recordId !== (result.recordId ?? result.checkInTime)) : present;
   const hasHistory = history.length > 0;
-  const historyViewport = useRef<HTMLDivElement>(null);
-  const [historyEdges, setHistoryEdges] = useState({ above: false, below: false });
-
-  useLayoutEffect(() => {
-    const viewport = historyViewport.current;
-    if (!hasHistory || !viewport) return;
-    const update = () => {
-      const above = viewport.scrollTop > 1;
-      const below = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop > 1;
-      setHistoryEdges(previous => previous.above === above && previous.below === below ? previous : { above, below });
-    };
-    update();
-    viewport.addEventListener("scroll", update, { passive: true });
-    const resize = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
-    resize?.observe(viewport);
-    if (viewport.firstElementChild) resize?.observe(viewport.firstElementChild);
-    return () => {
-      viewport.removeEventListener("scroll", update);
-      resize?.disconnect();
-    };
-  }, [hasHistory]);
   return <section aria-label="Member QR scanner" className="grid gap-3 lg:h-[calc(100dvh-64px-var(--portal-page-inset,1.25rem)-var(--portal-page-inset,1.25rem))] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:grid-rows-[auto_minmax(0,1fr)]">
     <div className="lg:col-span-2"><BranchCard context={<div className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-2">
       <div className="flex min-w-0 items-center gap-3 sm:gap-4">
@@ -353,7 +333,8 @@ export default function QrAttendanceScanner({
           {cameraId && !cameras.some(device => device.deviceId === cameraId) && <option value={cameraId}>Unavailable camera</option>}
         </Select>
       </div>
-      <Button type="button" variant={mirrored ? "secondary" : "outline"} size="sm" aria-pressed={mirrored}
+      <Button type="button" variant="outline" size="sm" aria-pressed={mirrored}
+        className="shrink-0 aria-pressed:border-[#5D94E8] aria-pressed:bg-[#EEF3FB] aria-pressed:text-[#203264]"
         onClick={() => setMirrored(value => !value)}>Mirror preview</Button>
     </div>
     </div>
@@ -392,10 +373,7 @@ export default function QrAttendanceScanner({
       </div>
       <section aria-label="Present members" className="flex min-h-0 flex-1 flex-col">
         <CardTitle className="flex items-center gap-2 border-b border-slate-200 pb-2"><UsersRound className="size-4 text-[#365FA6]" aria-hidden="true" /><h3>Present Members</h3></CardTitle>
-        {hasHistory ? <div className="relative -mx-4 flex min-h-0 flex-col sm:-mx-5 lg:flex-1">
-          <div ref={historyViewport} tabIndex={0} role="region" aria-label="Present member list"
-            className="max-h-96 min-h-0 overflow-y-auto overscroll-contain [scrollbar-width:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary lg:max-h-none lg:flex-1 [&::-webkit-scrollbar]:hidden"
-            style={historyEdges.below ? { maskImage: "linear-gradient(to bottom, black calc(100% - 2.75rem), transparent)" } : undefined}>
+        {hasHistory ? <FadingScrollArea label="Present member list">
           <ul className="divide-y divide-slate-100 px-4 sm:px-5">
           {history.map(row => <li key={row.recordId} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 py-2 sm:gap-3">
             <span aria-hidden="true"><MemberAvatar name={row.memberName} status={undefined} showStatus={false} className="size-8 text-xs" /></span>
@@ -414,14 +392,12 @@ export default function QrAttendanceScanner({
             </span>
           </li>)}
           </ul>
-          </div>
-          {historyEdges.above && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-3 bg-gradient-to-b from-slate-300/45 to-transparent" />}
-        </div> : <p className="pt-2 text-sm text-slate-500">No present members recorded yet.</p>}
+        </FadingScrollArea> : <p className="pt-2 text-sm text-slate-500">No present members recorded yet.</p>}
       </section>
     </CardContent></Card>
     <Dialog open={manualOpen} onClose={() => setManualOpen(false)} labelledBy={manualTitle} className="max-w-3xl overflow-visible">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 id={manualTitle} className="text-lg font-semibold text-[#203264]">Manual Attendance Record</h2>
+        <CardTitle><h2 id={manualTitle} className="text-base sm:text-lg">Manual Attendance Record</h2></CardTitle>
         <Button type="button" variant="ghost" size="icon" aria-label="Close manual attendance"
           className="!size-6 !min-h-0 !min-w-0 !rounded-full !p-0" onClick={() => setManualOpen(false)}>
           <X aria-hidden="true" className="!size-3.5" />

@@ -17,9 +17,10 @@ export type ModuleSummary = {
   breakdown: { branchId: string | null; label: string; value: Value }[];
 };
 
-export default function ModuleMiniDashboard({ data, branchId, branchName, branches = [], loadBranchSummary }: {
+export default function ModuleMiniDashboard({ data, branchId, branchName, branches = [], loadBranchSummary, metricsOnly = false }: {
   data: ModuleSummary; branchId: string; branchName: string; branches?: { id: string; name: string }[];
   loadBranchSummary?: (branchId: string) => Promise<ModuleSummary>;
+  metricsOnly?: boolean;
 }) {
   const [showBreakdown, setShowBreakdown] = useState(false);
   const id = branchId === "all" ? null : branchId;
@@ -33,6 +34,9 @@ export default function ModuleMiniDashboard({ data, branchId, branchName, branch
   ] : data.module === "baptisms" ? [
     ["Dated Baptism Records", number("count")], ["Water Records", number("water")], ["Holy Ghost Records", number("holyGhost")],
   ] : [["Total Received", money("amount")], ["Contribution Records", number("count")], ["Average Contribution", money("average")]];
+  const previous = data.comparison?.totals.find(row => row.branchId === id);
+  const metricCards = <div className="grid grid-cols-2 gap-3 tabular-nums lg:grid-cols-3">{metrics.map(([label,value],index) => <ListMetricCard key={label} label={label} value={value} featured={index===0} figureClassName="text-2xl sm:text-3xl" className={hasComparison&&index===0?"col-span-2 lg:col-span-1":""}>{hasComparison&&<ModuleComparison label={isMoney?"Contribution":"Baptism"} current={total?.[(isMoney?["amount","count","average"]:["count","water","holyGhost"])[index]]??(isMoney&&index===2?null:0)} previous={Number(previous?.count??0)>0?previous?.[(isMoney?["amount","count","average"]:["count","water","holyGhost"])[index]]??null:null} context={data.comparison?`${data.comparison.from} to ${data.comparison.to}`:undefined}/>}</ListMetricCard>)}</div>;
+  if (metricsOnly) return <section aria-label="Contribution metrics">{metricCards}</section>;
   const months: string[] = [];
   const month = new Date(`${data.from.slice(0,7)}-01T00:00:00Z`);
   const monthCount=hasComparison?(Number(data.to.slice(0,4))-Number(data.from.slice(0,4)))*12+Number(data.to.slice(5,7))-Number(data.from.slice(5,7))+1:data.module==="baptisms"?12:6;
@@ -54,10 +58,9 @@ export default function ModuleMiniDashboard({ data, branchId, branchName, branch
     values: categories.map(label => summary.breakdown.find(row => row.branchId === scope && row.label === label)?.value ?? (isMoney ? "0.00" : 0)),
   }];
   const breakdownLabels = categories.map(key => names[key]);
-  const previous=data.comparison?.totals.find(row=>row.branchId===id);
   return <section aria-label="Module mini dashboard" className="space-y-3 tabular-nums">
     <p className="text-xs text-slate-500">{branchName} · {data.from} to {data.to}{hasComparison?" · Selected date range":" · Last "+(data.module === "baptisms" ? 12 : 6)+" calendar months, through today. Other filters below apply to the table only."}</p>
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">{metrics.map(([label,value],index) => <ListMetricCard key={label} label={label} value={value} featured={index===0} figureClassName="text-2xl sm:text-3xl" className={hasComparison&&index===0?"col-span-2 lg:col-span-1":""}>{hasComparison&&<ModuleComparison label={isMoney?"Contribution":"Baptism"} current={total?.[(isMoney?["amount","count","average"]:["count","water","holyGhost"])[index]]??(isMoney&&index===2?null:0)} previous={Number(previous?.count??0)>0?previous?.[(isMoney?["amount","count","average"]:["count","water","holyGhost"])[index]]??null:null} context={data.comparison?`${data.comparison.from} to ${data.comparison.to}`:undefined}/>}</ListMetricCard>)}</div>
+    {metricCards}
     {data.module === "baptisms" && <p className="text-xs text-slate-500">{number("undated")} undated records in this branch scope are excluded from the dated period. Types count records, not distinct people.</p>}
     <div className="grid min-w-0 gap-3 lg:grid-cols-3">
       <div className="min-w-0 lg:col-span-2"><ScopedReportChart compact title={title} kind={isMoney ? "bar" : "line"} money={isMoney} moneyScale={isMoney?"absolute":"relative"} labels={labels}

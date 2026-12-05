@@ -11,6 +11,7 @@ export type ContributionListQuery = {
   search: string;
   typeFilter: string;
   paymentFilter: string;
+  excludeServiceTied?: boolean;
   from: string;
   to: string;
   sort: string;
@@ -36,14 +37,15 @@ export function normalizeContributionListQuery(input: ContributionListQuery): Co
     || typeof input.search !== "string" || input.search.length > 500
     || !["all", ...CONTRIBUTION_TYPES].includes(input.typeFilter)
     || !["all", ...PAYMENT_METHODS].includes(input.paymentFilter)
+    || (input.excludeServiceTied !== undefined && typeof input.excludeServiceTied !== "boolean")
     || !validAnalyticsDate(input.from) || !validAnalyticsDate(input.to) || input.from > input.to
     || !["newest", "oldest", "name_asc", "name_desc", ...CONTRIBUTION_SORT_COLUMNS.flatMap(key => [`${key}_asc`, `${key}_desc`])].includes(input.sort)) {
     throw new Error("Choose valid contribution filters and a start date on or before the end date.");
   }
   return { page: input.page, search: input.search.trim().toLowerCase(), typeFilter: input.typeFilter,
-    paymentFilter: input.paymentFilter, from: input.from, to: input.to, sort: input.sort };
+    paymentFilter: input.paymentFilter, excludeServiceTied: input.excludeServiceTied === true, from: input.from, to: input.to, sort: input.sort };
 }
 
 export function contributionListKey(query: ContributionListQuery, branchId: string) {
-  return JSON.stringify([branchId, query.page, query.search.trim().toLowerCase(), query.typeFilter, query.paymentFilter, query.from, query.to, query.sort]);
+  return JSON.stringify([branchId, query.page, query.search.trim().toLowerCase(), query.typeFilter, query.paymentFilter, query.excludeServiceTied === true, query.from, query.to, query.sort]);
 }

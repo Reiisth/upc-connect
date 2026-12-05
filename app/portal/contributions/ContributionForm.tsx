@@ -5,10 +5,12 @@ import { FeedbackMessage } from "@/components/ui/feedback-message";
 import MemberAutocomplete from "./MemberAutocomplete";
 import Link from "@/components/ui/intent-link";
 import { WorkingContextField } from "@/components/ui/working-context-field";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
+import { HandCoins } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { standardCardPadding } from "@/components/ui/card";
 import { FormActions } from "@/components/ui/form-actions";
 import { FormField } from "@/components/ui/form-field";
 import { FormSection } from "@/components/ui/form-section";
@@ -38,6 +40,7 @@ type ContributionFormProps = {
   action: ContributionAction;
   submitLabel: string;
   values?: ContributionFormValues;
+  serviceContext?: { branchId: string; returnHref: string };
 };
 
 const defaultValues: ContributionFormValues = {
@@ -60,8 +63,11 @@ export function ContributionForm({
   action,
   submitLabel,
   values,
+  serviceContext,
 }: ContributionFormProps) {
-  const formValues = values ?? defaultValues;
+  const formValues = values ?? (serviceContext
+    ? { ...defaultValues, churchBranchId: serviceContext.branchId }
+    : defaultValues);
   const [branchId, setBranchId] = useState(
     formValues.churchBranchId,
   );
@@ -84,10 +90,28 @@ export function ContributionForm({
     formValues.contributionDate,
   );
   const [notes, setNotes] = useState(formValues.notes ?? "");
+  const [entry, setEntry] = useState(0);
+  const [showSaved, setShowSaved] = useState(false);
   const [actionState, formAction] = useActionState(
-    action,
+    async (previousState: Parameters<ContributionAction>[0], formData: FormData) => {
+      const result = await action(previousState, formData);
+      if (serviceContext && result.saved) {
+        setAmount("");
+        setMemberId("");
+        setVisitorName("");
+        setNotes("");
+        setEntry(previous => previous + 1);
+        setShowSaved(true);
+      }
+      return result;
+    },
     initialContributionActionState,
   );
+  useEffect(() => {
+    if (!showSaved) return;
+    const timer = window.setTimeout(() => setShowSaved(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [entry, showSaved]);
 
   const existingMemberId = formValues.memberId;
   const existingServiceId = formValues.serviceId;
@@ -124,8 +148,8 @@ export function ContributionForm({
   }
 
   return (
-    <form action={formAction} className="space-y-6">
-      <WorkingContextField fallback="/portal/contributions" />
+    <form action={formAction} className={serviceContext ? "min-w-0 space-y-3" : "space-y-6"}>
+      {!serviceContext && <WorkingContextField fallback="/portal/contributions" />}
       {actionState.error && (
         <FeedbackMessage>
           <p className="font-semibold">Unable to save contribution</p>
@@ -134,11 +158,15 @@ export function ContributionForm({
       )}
 
       <FormSection
-        title="Contribution Information"
-        description={values ? "The historical branch is fixed. Existing member and service links can be retained; replacements must meet current eligibility rules." : "Record a contribution for one of your assigned active church branches. Choose a Member from any home branch, a named Visitor, or Anonymous. Service links are optional."}
+        title={serviceContext ? "Contribution Entry" : "Contribution Information"}
+        icon={serviceContext ? <HandCoins /> : undefined}
+        className={serviceContext
+          ? `rounded-3xl shadow-sm ${standardCardPadding} [&>div:first-child]:border-b [&>div:first-child]:border-slate-200 [&>div:first-child]:pb-2 [&>div:first-child>h2]:text-base [&>div:first-child>h2_svg]:size-4 max-sm:[&_input:not([type=hidden])]:h-9 max-sm:[&_input:not([type=hidden])]:text-sm max-sm:[&_button[role=combobox]]:h-9 max-sm:[&_button[role=combobox]]:text-sm max-sm:[&_.ui-attached-search]:min-h-9`
+          : undefined}
+        description={serviceContext ? undefined : values ? "The historical branch is fixed. Existing member and service links can be retained; replacements must meet current eligibility rules." : "Record a contribution for one of your assigned active church branches. Choose a Member from any home branch, a named Visitor, or Anonymous. Service links are optional."}
       >
-        <div className="grid gap-5 md:grid-cols-2">
-          <FormField
+        <div className={serviceContext ? "grid gap-4 sm:grid-cols-2" : "grid gap-5 md:grid-cols-2"}>
+          {!serviceContext && <FormField
             label="Church Branch"
             htmlFor="contribution-branch"
             required
@@ -167,7 +195,7 @@ export function ContributionForm({
                 </option>
               ))}
             </Select>
-          </FormField>
+          </FormField>}
 
           <FormField label="Contributor Type" htmlFor="contributor-type" required>
             <Select id="contributor-type" name="contributor_type" value={contributorType}
@@ -176,14 +204,14 @@ export function ContributionForm({
             </Select>
           </FormField>
           {contributorType === "member" && <FormField label="Member" htmlFor="contribution-member" required>
-            <MemberAutocomplete members={branchMembers} value={memberId} onChange={setMemberId} branchId={branchId}/>
+            <MemberAutocomplete key={entry} members={branchMembers} value={memberId} onChange={setMemberId} branchId={branchId}/>
           </FormField>}
-          {contributorType === "visitor" && <FormField label="Visitor Name" htmlFor="visitor-name" required description="Name retained on this contribution only.">
+          {contributorType === "visitor" && <FormField label="Visitor Name" htmlFor="visitor-name" required description={serviceContext ? undefined : "Name retained on this contribution only."}>
             <Input id="visitor-name" name="visitor_name" value={visitorName} onChange={event => setVisitorName(event.target.value)} maxLength={160} required />
           </FormField>}
 
 
-          <FormField
+          {!serviceContext && <FormField
             label="Service"
             htmlFor="contribution-service"
             description="Optional. The selected service must belong to the same branch."
@@ -210,7 +238,7 @@ export function ContributionForm({
                 </option>
               ))}
             </Select>
-          </FormField>
+          </FormField>}
 
           <FormField
             label="Contribution Type"
@@ -261,10 +289,10 @@ export function ContributionForm({
           </FormField>
 
           <FormField
-            label="Amount"
+            label={serviceContext ? "Amount (PHP)" : "Amount"}
             htmlFor="contribution-amount"
             required
-            description="Enter an amount greater than zero."
+            description={serviceContext ? undefined : "Enter an amount greater than zero."}
           >
             <Input
               id="contribution-amount"
@@ -277,10 +305,11 @@ export function ContributionForm({
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
               placeholder="0.00"
+              className={serviceContext ? "tabular-nums" : undefined}
             />
           </FormField>
 
-          <FormField
+          {!serviceContext && <FormField
             label="Contribution Date"
             htmlFor="contribution-date"
             required
@@ -295,18 +324,18 @@ export function ContributionForm({
                 setContributionDate(event.target.value)
               }
             />
-          </FormField>
+          </FormField>}
 
           <FormField
             label="Notes"
             htmlFor="contribution-notes"
-            className="md:col-span-2"
-            description="Optional notes for this contribution."
+            className={serviceContext ? "sm:col-span-2" : "md:col-span-2"}
+            description={serviceContext ? undefined : "Optional notes for this contribution."}
           >
             <Textarea
               id="contribution-notes"
               name="notes"
-              rows={5}
+              rows={serviceContext ? 3 : 5}
               maxLength={2000}
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
@@ -315,9 +344,10 @@ export function ContributionForm({
           </FormField>
         </div>
 
-        <FormActions>
+        {actionState.saved && showSaved && <FeedbackMessage variant="success">Contribution saved.</FeedbackMessage>}
+        <FormActions className={serviceContext ? "pt-3 max-sm:[&>a]:min-h-9 max-sm:[&>button]:min-h-9 max-sm:[&>a]:text-xs max-sm:[&>button]:text-xs" : undefined}>
           <Button variant="outline" asChild>
-            <Link restoreContext href="/portal/contributions">Cancel</Link>
+            <Link restoreContext={!serviceContext} href={serviceContext?.returnHref ?? "/portal/contributions"}>Cancel</Link>
           </Button>
 
           <ContributionSubmitButton label={submitLabel} />

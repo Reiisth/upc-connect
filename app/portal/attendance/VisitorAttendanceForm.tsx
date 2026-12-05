@@ -54,6 +54,6 @@ export function VisitorAttendanceForm({ serviceId }: { serviceId: string }) {
     </fieldset>
     {error && <FeedbackMessage>{error}</FeedbackMessage>}
     {message && <FeedbackMessage variant="success">{message}</FeedbackMessage>}
-    <div className="flex justify-end"><Button type="submit" disabled={pending}>{pending ? "Saving..." : "Check in visitor"}</Button></div>
+    <div className="flex justify-end"><Button type="submit" className="w-full sm:w-auto" disabled={pending}>{pending ? "Saving..." : "Check in visitor"}</Button></div>
   </form>;
 }

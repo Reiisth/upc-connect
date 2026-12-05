@@ -8,7 +8,7 @@ const cents = (amount: string) => { const [whole, fraction = ""] = amount.split(
 const decimal = (value: bigint) => `${value / BigInt(100)}.${String(value % BigInt(100)).padStart(2, "0")}`;
 
 /** Input contains all authorized records matching the non-date filters, never a page slice. */
-export function filteredModuleSummary(base: ModuleSummary, rows: Row[]): ModuleSummary {
+export function filteredModuleSummary(base: ModuleSummary, rows: Row[], { metricsOnly = false } = {}): ModuleSummary {
   const money = base.module === "contributions";
   function period(from: string, to: string, branchId: string | null = null, scopedRows = rows) {
     const dated = scopedRows.filter(row => { const date = dateOf(row); return date && date >= from && date <= to; });
@@ -21,6 +21,7 @@ export function filteredModuleSummary(base: ModuleSummary, rows: Row[]): ModuleS
       holyGhost: dated.filter(row => "baptismType" in row && row.baptismType === "holy_ghost").length,
       undated: scopedRows.filter(row => !dateOf(row)).length,
     }) }];
+    if (metricsOnly) return { totals, trend: [], breakdown: [] };
     const months = [...new Set(dated.map(row => `${dateOf(row)!.slice(0, 7)}-01`))].sort();
     const trend = months.map(period => {
       const items = dated.filter(row => dateOf(row)!.slice(0, 7) === period.slice(0, 7));
@@ -36,7 +37,7 @@ export function filteredModuleSummary(base: ModuleSummary, rows: Row[]): ModuleS
   }
   const current = period(base.from, base.to);
   const byBranch = new Map<string, Row[]>();
-  for (const row of rows) {
+  for (const row of metricsOnly ? [] : rows) {
     if (!row.churchBranchId) continue;
     const branch = byBranch.get(row.churchBranchId) ?? [];
     branch.push(row);

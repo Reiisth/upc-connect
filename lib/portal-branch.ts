@@ -42,6 +42,7 @@ const routeHeadings: Record<string, [title: string, back?: string, backLabel?: s
   "services/:id": ["Service Details", "services"],
   "services/:id/edit": ["Edit Service", "services"],
   "services/:id/attendance": ["Record Attendance", "services/:id", "Service Details"],
+  "services/:id/contributions": ["Record Contributions", "services/:id", "Service Details"],
   "attendance/:id": ["Service Attendance", "attendance"],
   "attendance/:id/scan": ["QR Attendance Scanner", "services/:id/attendance", "Service Attendance"],
   "attendance/member/:id": ["Member Attendance History"],

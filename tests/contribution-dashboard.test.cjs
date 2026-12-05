@@ -47,10 +47,36 @@ test('cards compare total/count/average in selected branch and both charts use a
  const html=renderToStaticMarkup(React.createElement(Dashboard,{data,branchId:'b',branchName:'Receiving Branch'}));
  assert.match(html,/up 100% vs previous period/);assert.match(html,/down 50% vs previous period/);assert.match(html,/up 300% vs previous period/);assert.match(html,/text-emerald-700/);assert.match(html,/text-rose-700/);assert.equal(charts.length,2);assert.ok(charts.every(c=>c.moneyScale==='absolute'));
  assert.deepEqual(Array.from(charts[0].labels),['Feb','Mar']);assert.deepEqual(Array.from(charts[0].series[0].values),['200.00','0.00']);
+ charts.length=0;
+ const metrics=renderToStaticMarkup(React.createElement(Dashboard,{data,branchId:'b',branchName:'Receiving Branch',metricsOnly:true}));
+ assert.match(metrics,/up 100% vs previous period/);assert.match(metrics,/down 50% vs previous period/);assert.equal(charts.length,0);
  const empty=renderToStaticMarkup(React.createElement(Dashboard,{data:{...data,totals:[],comparison:{...data.comparison,totals:[]}},branchId:'all',branchName:'All'}));assert.equal((empty.match(/No previous comparison<\/p>/g)||[]).length,3);
 });
 test('Contributions range has visible fieldset/labels/presets/apply and contributor identities have no dollar icon',()=>{
  const Table=loadTypeScript('app/portal/contributions/ContributionsTable.tsx',{'./list-actions':{}}).default;
  const html=renderToStaticMarkup(React.createElement(Table,{initialPage:require('./helpers/contribution-page.cjs').contributionPage(),branches:[],canUpdate:false}));
  assert.match(html,/<h2 id="contribution-range-title"[^>]*>Date range/);assert.match(html,/for="contributions-from"/);assert.match(html,/for="contributions-to"/);assert.match(html,/Apply range/);assert.match(html,/Custom range/);assert.match(html,/Recent 6 months/);assert.doesNotMatch(html,/dollar-sign/i);
+});
+
+test('preloaded contribution rows preserve filtered totals across paging and compare equal periods',()=>{
+ const {filterContributionWorkingSet,sortContributionRecords,paginateContributionRecords}=loadTypeScript('app/portal/contributions/local-list.ts');
+ const record=(id,date,amount,branch='b')=>({id,contributionDate:date,amount,churchBranchId:branch,contributorType:'member',memberName:'Maria Chavez',memberLastName:'Chavez',contributionType:'tithe',paymentMethod:'cash'});
+ const dataset={from:'2026-02-19',to:'2026-03-10',records:[
+  ...Array.from({length:11},(_,i)=>({...record(String(i),'2026-03-01',i===0?'20.00':'1.00'), serviceId:i===0?'service':null})),
+  {...record('prior','2026-02-19','10.00'), deletedServiceName:'Prayer Meeting'},
+  record('other','2026-03-02','100.00','other'),
+ ]};
+ const query={from:'2026-03-01',to:'2026-03-10',search:'chavez',typeFilter:'tithe',paymentFilter:'cash',sort:'amount_asc',page:2};
+ const filtered=filterContributionWorkingSet(dataset,query,'b');
+ const sorted=sortContributionRecords(filtered.records,query.sort);
+ const page=paginateContributionRecords(sorted,query,'b',filtered.summary,{from:dataset.from,to:dataset.to});
+ assert.equal(page.total,11);
+ assert.equal(page.records[0].amount,'20.00');
+ assert.equal(page.summary.totals[0].amount,'30.00');
+ assert.equal(page.summary.comparison.totals[0].amount,'10.00');
+ const standalone=filterContributionWorkingSet(dataset,{...query,excludeServiceTied:true},'b');
+ assert.equal(standalone.records.length,10);
+ assert.equal(standalone.summary.totals[0].amount,'10.00');
+ assert.equal(standalone.summary.comparison.totals[0].count,0);
+ assert.equal(filterContributionWorkingSet(dataset,{...query,from:'2026-02-28'},'b'),null);
 });

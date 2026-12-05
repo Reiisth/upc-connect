@@ -137,10 +137,11 @@ async function CachedContent(serviceId: string, queryParams?: Awaited<Props["sea
           { label: "Excused", value: attendanceCounts.excused.toLocaleString("en-PH") },
         ]} />
         <ServiceAttendees attendees={attendees} search={search} detailPath={detailPath} serviceId={service.id}
-          returnTo={returnTo} ongoing={status === "ongoing"}
+          returnTo={returnTo} canRecord={status === "ongoing" && hasPermission(access.permissions, "attendance.record")}
           clearHref={tabHref("attendance")} hrefForPage={page => tabHref("attendance", page, search)} />
       </div>}
       {activeTab === "contributions" && <ServiceContributions admin={admin} serviceId={service.id}
+        canRecord={status !== "cancelled" && hasPermission(access.permissions, "contributions.create")}
         branchId={service.church_branch_id} page={Number(queryParams?.page)} search={search}
         detailPath={detailPath} returnTo={returnTo} clearHref={tabHref("contributions")}
         hrefForPage={page => tabHref("contributions", page, search)} />}

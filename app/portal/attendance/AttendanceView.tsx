@@ -229,10 +229,10 @@ export default function AttendanceView({
   const columnLabels = ["Member","Status","Check-in Time","Method","Recorded By","Actions"];
   const tableSort = useTableSort(columnLabels);
   return (
-    <div className="space-y-6">
-      {manualOnly && canRecord && <div className="ui-tab-list flex flex-wrap bg-background" role="group" aria-label="Attendance type">
+    <div className={manualOnly ? "space-y-4 sm:space-y-6" : "space-y-6"}>
+      {manualOnly && canRecord && <div className="ui-tab-list grid w-full grid-cols-3 bg-background sm:flex sm:w-fit sm:flex-wrap" role="group" aria-label="Attendance type">
         {([{ id: "members", label: "Members" }, { id: "visiting", label: "Visiting Members" }, { id: "visitors", label: "Visitors" }] as const).map(tab =>
-          <button key={tab.id} type="button" className="ui-tab-trigger aria-pressed:border-slate-200 aria-pressed:bg-white aria-pressed:shadow-sm" aria-pressed={manualTab === tab.id} disabled={isPending}
+          <button key={tab.id} type="button" className="ui-tab-trigger aria-pressed:border-slate-200 aria-pressed:bg-white aria-pressed:shadow-sm max-sm:whitespace-normal max-sm:px-1.5 max-sm:text-xs" aria-pressed={manualTab === tab.id} disabled={isPending}
             onClick={() => {
               if (manualTab === tab.id) return;
               previousPanelHeight.current = manualPanel.current?.getBoundingClientRect().height ?? null;
@@ -250,7 +250,8 @@ export default function AttendanceView({
               setSuccessMessage(null);
             }}>{tab.label}</button>)}
       </div>}
-      <div ref={manualOnly ? attachManualPanel : undefined}>
+      <div ref={manualOnly ? attachManualPanel : undefined}
+        className={manualOnly ? "max-sm:[&_input:not([type=hidden])]:h-9 max-sm:[&_input:not([type=hidden])]:text-sm max-sm:[&_button]:min-h-9 max-sm:[&_button]:py-1.5 max-sm:[&_button]:text-xs max-sm:[&_[role=combobox]:is(button)]:h-9 max-sm:[&_.ui-attached-search]:min-h-9" : undefined}>
       {manualOnly && manualTab === "visitors" ? <VisitorAttendanceForm serviceId={serviceId} /> : canEdit ? (
         <FormSection
           title={manualOnly ? undefined : "Manual Attendance"}
@@ -263,10 +264,11 @@ export default function AttendanceView({
                 : "Correct existing attendance records. New records require the attendance.record permission."
           }
         >
-          <form ref={editor} id="attendance-entry" tabIndex={-1} onSubmit={handleSubmit} className="scroll-mt-4 space-y-5">
+          <form ref={editor} id="attendance-entry" tabIndex={-1} onSubmit={handleSubmit}
+            className={manualOnly ? "scroll-mt-4 space-y-4 sm:space-y-5" : "scroll-mt-4 space-y-5"}>
             <input type="hidden" name="attendance_record_id"
               value={selectionRows.find((row) => row.member.id === selectedMemberId)?.attendance?.id ?? ""} />
-            {showVisitingFields && <div className="grid gap-5 md:grid-cols-2">
+            {showVisitingFields && <div className="grid gap-4 md:grid-cols-2">
               <FormField label="Visiting Member Branch" htmlFor="attendance-lookup-branch">
                 <Select id="attendance-lookup-branch" value={lookupBranch} disabled={isPending} onChange={event => {
                   setLookupBranch(event.target.value); setLookup(""); setLookupRows([]); setLookupMessage(""); setLookupBusy(false); setLookupOpen(false); setSelectedMemberId("");
@@ -309,7 +311,7 @@ export default function AttendanceView({
             </div>}
             <div className={manualOnly && !visitingPresentOnly
               ? "grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(13rem,1.4fr)]"
-              : "grid gap-5 md:grid-cols-3"}>
+              : "grid gap-4 md:grid-cols-3"}>
               {showMemberField && <FormField
                 label="Member"
                 htmlFor="attendance-member"
@@ -382,6 +384,7 @@ export default function AttendanceView({
 
               <Button
                 type="submit"
+                className={manualOnly ? "w-full sm:w-auto" : undefined}
                 disabled={
                   isPending ||
                   !selectedMemberId ||

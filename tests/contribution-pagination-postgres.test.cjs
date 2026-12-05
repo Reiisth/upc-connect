@@ -9,7 +9,7 @@ test('contribution pages preserve complete filtered summaries, historical scope 
  function sql(source,db=database,fail=false){const r=spawnSync('psql',['-X','-w','-qAt','-h','127.0.0.1','-p',process.env.UPC_AUTHZ_TEST_PG_PORT,'-U','postgres','-d',db,'-v','ON_ERROR_STOP=1'],{input:source,encoding:'utf8',maxBuffer:8*1024*1024});if(r.error)throw r.error;if(fail){assert.notEqual(r.status,0);return r.stderr;}assert.equal(r.status,0,r.stderr);return r.stdout.trim();}
  const actor=randomUUID(),denied=randomUUID(),role=randomUUID(),a=randomUUID(),b=randomUUID(),member=randomUUID();
  const quote=v=>`'${String(v).replaceAll("'","''")}'`;
- const call=(options={},fail=false)=>{const o={actor,branches:[a],from:'2026-11-01',to:'2026-11-30',search:'',type:'all',payment:'all',sort:'newest',page:1,...options};const result=sql(`SET ROLE service_role; SELECT get_contribution_list_page(${quote(o.actor)},ARRAY[${o.branches.map(quote)}]::uuid[],${[o.from,o.to,o.search,o.type,o.payment,o.sort].map(quote)},${o.page},10);`,database,fail);return fail?result:JSON.parse(result);};
+ const call=(options={},fail=false)=>{const o={actor,branches:[a],from:'2026-11-01',to:'2026-11-30',search:'',type:'all',payment:'all',sort:'newest',page:1,...options};const result=sql(`SET ROLE service_role; SELECT ${o.standalone ? 'get_standalone_contribution_list_page' : 'get_contribution_list_page'}(${quote(o.actor)},ARRAY[${o.branches.map(quote)}]::uuid[],${[o.from,o.to,o.search,o.type,o.payment,o.sort].map(quote)},${o.page},10);`,database,fail);return fail?result:JSON.parse(result);};
  sql(`CREATE DATABASE ${database};`,'postgres');
  try {
   sql(`DO $$BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon; END IF; IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated; END IF; IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role BYPASSRLS; END IF; END$$; CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb); CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;`);
@@ -39,6 +39,14 @@ test('contribution pages preserve complete filtered summaries, historical scope 
   assert.match(call({sort:'bad'},true),/Invalid contribution/);
   assert.match(call({from:'2026-12-01'},true),/Invalid contribution/);
   for(const r of ['anon','authenticated'])assert.match(sql(`SET ROLE ${r}; SELECT get_contribution_list_page('${actor}',ARRAY['${a}']::uuid[],'2026-11-01','2026-11-30');`,database,true),/permission denied/);
+  sql(`INSERT INTO financial_contributions(church_branch_id,contributor_type,contribution_type,amount,contribution_date,payment_method,deleted_service_name) VALUES
+   ('${a}','anonymous','other',100,'2026-11-15','cash','Prior service'),
+   ('${a}','anonymous','other',50,'2026-10-15','cash','Prior service');`);
+  assert.equal(call().total,36);
+  const standalone=call({standalone:true});
+  assert.equal(standalone.total,35);
+  assert.equal(standalone.summary.comparison.totals[0].count,5);
+  assert.match(call({standalone:true,branches:[b]},true),/outside your access/);
   sql(`UPDATE profiles SET archived_at=now() WHERE id='${actor}';`);
   assert.match(call({},true),/outside your access/);
  } finally {sql(`DROP DATABASE ${database} WITH (FORCE);`,'postgres');}

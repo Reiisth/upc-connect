@@ -52,6 +52,7 @@ export type ContributionRecord = {
   memberName: string | null; memberLastName?: string | null;
   serviceId: string | null;
   serviceName: string | null;
+  deletedServiceName?: string | null;
   churchBranchId: string;
   branch: ContributionBranch | null;
   contributionType: ContributionType;
@@ -72,6 +73,7 @@ export type ContributionSummary = {
 
 export type ContributionActionState = {
   error: string | null;
+  saved?: boolean;
 };
 
 export type ContributionAction = (

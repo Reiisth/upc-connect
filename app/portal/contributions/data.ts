@@ -73,6 +73,7 @@ export type ContributionEditRecord = {
 export async function loadContributionOptions(
   access: ContributionAccess,
   admin: ReturnType<typeof createAdminClient>,
+  includeServices = true,
 ) {
   const branches = await getAccessibleActiveBranches(
     access,
@@ -97,14 +98,14 @@ export async function loadContributionOptions(
       .eq("is_archived", false)
       .order("last_name")
       .order("first_name").range(from, to)),
-    readAllPages((from, to) => admin
+    includeServices ? readAllPages((from, to) => admin
       .from("services")
       .select(
         "id, name, service_date, church_branch_id, status",
       )
       .in("church_branch_id", branchIds)
       .order("service_date", { ascending: false })
-      .order("name").range(from, to)),
+      .order("name").range(from, to)) : [],
   ]);
 
   return {
@@ -131,9 +132,17 @@ export async function loadContributionOptions(
   };
 }
 
+export function loadContributionRecords(
+  admin: ReturnType<typeof createAdminClient>, branches: ContributionBranch[],
+): Promise<ContributionRecord[]>;
+export function loadContributionRecords(
+  admin: ReturnType<typeof createAdminClient>, branches: ContributionBranch[],
+  window: { from: string; to: string; limit: number },
+): Promise<ContributionRecord[] | null>;
 export async function loadContributionRecords(
   admin: ReturnType<typeof createAdminClient>,
   branches: ContributionBranch[],
+  window?: { from: string; to: string; limit: number },
 ) {
   const branchIds = branches.map((branch) => branch.id);
 
@@ -141,14 +150,19 @@ export async function loadContributionRecords(
     return [] as ContributionRecord[];
   }
 
-  const rows = await readAllPages((from, to) => admin
+  const rows = await readAllPages((from, to) => {
+    if (window && from >= window.limit) return Promise.resolve({ data: [], error: null });
+    const query = admin
     .from("financial_contributions")
     .select(
       "id, member_id, contributor_type, visitor_name, service_id, deleted_service_name, church_branch_id, contribution_type, amount, contribution_date, payment_method, recorded_by, notes",
     )
     .in("church_branch_id", branchIds)
-    .order("contribution_date", { ascending: false }).order("id")
-    .range(from, to)) as ContributionRow[];
+    .order("contribution_date", { ascending: false }).order("id");
+    if (window) query.gte("contribution_date", window.from).lte("contribution_date", window.to);
+    return query.range(from, window ? Math.min(to, window.limit - 1) : to);
+  }) as ContributionRow[];
+  if (window && rows.length === window.limit) return null;
   const memberIds = Array.from(
     new Set(
       rows
@@ -241,6 +255,7 @@ export async function loadContributionRecords(
       ? members.get(row.member_id) ?? "Unknown member"
       : null,
     serviceId: row.service_id,
+    deletedServiceName: row.deleted_service_name,
     serviceName: row.service_id
       ? services.get(row.service_id) ?? "Unknown service"
       : row.deleted_service_name ? `${row.deleted_service_name} (service deleted)` : null,

@@ -611,6 +611,21 @@ test('service Contributions tab requires contribution access and shows only link
  assert.match(filtered, /500\.00/);
 });
 
+test('manual service contribution ignores submitted service, branch and date overrides', async () => {
+ const h = harness({ permissions: ['services.view', 'contributions.create'], branchIds: [branch] });
+ const form = new FormData();
+ for (const [key, value] of Object.entries({
+   contributor_type: 'anonymous', service_id: id(999), church_branch_id: otherBranch,
+   contribution_type: 'tithe', amount: '500.00', contribution_date: '2026-10-24', payment_method: 'cash',
+ })) form.set(key, value);
+ const saved = await h.load('app/portal/contributions/actions.ts').createServiceContribution(serviceId, null, form);
+ assert.equal(saved.saved, true);
+ assert.ok(h.events.some(event => event.revalidate === `/portal/services/${serviceId}/contributions`));
+ assert.equal(h.db.financial_contributions[0].service_id, serviceId);
+ assert.equal(h.db.financial_contributions[0].church_branch_id, branch);
+ assert.equal(h.db.financial_contributions[0].contribution_date, h.db.services[0].service_date);
+});
+
 test('service attendance tab lists only present attendees for that service', async () => {
  const h = harness({ permissions: ['services.view', 'attendance.view'] });
  Object.assign(h.record(id(11)), { member: { first_name: 'Present', last_name: 'Visitor' } });
@@ -619,8 +634,7 @@ test('service attendance tab lists only present attendees for that service', asy
  const wrapper = h.load('app/portal/services/[serviceId]/page.tsx').default({ params: Promise.resolve({ serviceId }) });
  const html = renderToStaticMarkup(await wrapper.props.children.type(wrapper.props.children.props));
  assert.match(html, /Search present attendees/);
- assert.match(html, /Manage Attendance/);
- assert.match(html, new RegExp(`href="/portal/services/${serviceId}/attendance"`));
+ assert.doesNotMatch(html, /Manage Attendance/);
  assert.match(html, /Present Visitor/);
  assert.doesNotMatch(html, /Absent Visitor|Other Visitor/);
 });
@@ -642,11 +656,12 @@ test('service detail requires service view and branch scope, and preserves permi
  assert.ok(html.includes('Worship') && html.includes('Sunday Morning'));
  assert.ok(!html.includes('Edit Service') && !html.includes('Cancel Service') && !html.includes('Manage Attendance'));
  for(const options of [{permissions:[]},{permissions:['services.view'],branchIds:[otherBranch]},{permissions:['services.view'],archivedAccount:true}]) await assert.rejects(htmlFor(harness(options)),/access-denied|not-found/);
- const manager=harness({permissions:['services.view','services.update','attendance.view']});
+ const manager=harness({permissions:['services.view','services.update','attendance.view','attendance.record']});
  manager.record(id(11),'present');manager.record(id(12),'excused');manager.record(id(13),'absent');
  manager.db.services[0].ended_at='2026-10-25T03:30:00Z';
  const manage=await htmlFor(manager);
  assert.ok(manage.includes('Attended (Present)') && manage.includes('>1</dd>') && manage.includes('2h 30m'));
  assert.ok(!html.includes('Attended (Present)'));
  assert.ok(manage.includes('Cancel Service') && manage.includes('Manage Attendance'));
+ assert.match(manage, new RegExp(`href="/portal/services/${serviceId}/attendance"`));
 });

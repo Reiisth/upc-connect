@@ -1,5 +1,7 @@
 import { HandCoins } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Button } from "@/components/ui/button";
+import Link from "@/components/ui/intent-link";
 import { Pagination } from "@/components/ui/pagination";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import type { createAdminClient } from "@/lib/supabase/admin";
@@ -32,7 +34,7 @@ function formatTotal(cents: bigint) {
   return `₱${whole}.${fractional}`;
 }
 
-export async function ServiceContributions({ admin, serviceId, branchId, page, search = "", detailPath, returnTo, clearHref, hrefForPage }: {
+export async function ServiceContributions({ admin, serviceId, branchId, page, search = "", detailPath, returnTo, clearHref, hrefForPage, canRecord }: {
   admin: ReturnType<typeof createAdminClient>;
   serviceId: string;
   branchId: string;
@@ -41,6 +43,7 @@ export async function ServiceContributions({ admin, serviceId, branchId, page, s
   detailPath: string;
   returnTo?: string;
   clearHref: string;
+  canRecord: boolean;
   hrefForPage: (page: number) => string;
 }) {
   const records = await readAllPages((from, to) => admin.from("financial_contributions")
@@ -70,7 +73,10 @@ export async function ServiceContributions({ admin, serviceId, branchId, page, s
       { label: "Love offerings", value: formatTotal(totals.love_offering) },
     ]} />
     <ServiceRecordsSearch tab="contributions" search={search} detailPath={detailPath} returnTo={returnTo}
-      clearHref={clearHref} label="Search contributors" placeholder="Search contributors..." />
+      clearHref={clearHref} label="Search contributors" placeholder="Search contributors..."
+      actions={canRecord && <Button size="sm" asChild>
+        <Link preserveContext href={`${detailPath}/contributions`}><HandCoins aria-hidden="true" />Record Contributions</Link>
+      </Button>} />
     {visible.length ? <>
       <Table aria-label="Service contributions" className="min-w-[480px] [&_td]:py-2">
         <TableHeader><TableRow>
