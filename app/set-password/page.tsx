@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { RecoveryLayout } from "@/components/ui/recovery-layout";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
@@ -93,184 +93,105 @@ export default function SetPasswordPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#EEF3FB]">
-      <div className="grid min-h-screen lg:grid-cols-2">
-        {/* BRANDING SIDE */}
-        <section className="hidden bg-gradient-to-br from-[#5D94E8] to-[#203264] p-12 text-white lg:flex lg:flex-col lg:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="shrink-0">
-              <Image
-                src="/upc-logo.webp"
-                alt="UPC Connect"
-                width={52}
-                height={52}
-                priority
-              />
-            </div>
-
-            <div>
-              <p className="font-heading text-xl font-semibold">
-                UPC CONNECT
-              </p>
-              <p className="text-sm text-white/70">
-                Unified Portal
-              </p>
-            </div>
-          </div>
-
-          <div className="max-w-lg">
-            <p className="text-sm font-medium uppercase tracking-widest text-white/70">
-              Welcome to UPC Connect
-            </p>
-
-            <h1 className="mt-4 font-body text-4xl font-semibold leading-tight">
-              Create your account password.
-            </h1>
-
-            <p className="mt-4 max-w-md leading-7 text-white/80">
-              Set a secure password to continue activating your account.
-            </p>
-          </div>
-
-          <p className="text-xs text-white/60">
-            United Pentecostal Church Batangas
+    <RecoveryLayout>
+      <Card>
+        <CardContent className="p-5 sm:p-6">
+          <h1 className="font-radio-canada text-2xl font-semibold text-[#203264]">Create your password</h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">
+            Set a password of at least 8 characters to activate your UPC Connect account.
           </p>
-        </section>
 
-        {/* FORM SIDE */}
-        <section className="flex min-h-screen items-center justify-center bg-[#EEF3FB] px-5 py-10 sm:px-8">
-          <div className="w-full max-w-md">
-            {/* MOBILE BRAND */}
-            <div className="mb-8 flex lg:hidden">
-              <div className="flex items-center gap-3">
-                <Image
-                  src="/upc-logo.webp"
-                  alt="UPC Connect"
-                  width={52}
-                  height={52}
-                  priority
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            {/* PASSWORD */}
+            <FormField label="Password" htmlFor="password" required>
+
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="new-password"
+                  required
+                  disabled={loading}
+                  minLength={8}
+                  className="pr-12"
                 />
 
-                <div>
-                  <p className="font-heading text-xl font-semibold text-[#203264]">
-                    UPC CONNECT
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    Unified Portal
-                  </p>
-                </div>
+                <Button
+                  type="button"
+                  onClick={() =>
+                    setShowPassword((current) => !current)
+                  }
+                  aria-label={
+                    showPassword ? "Hide password" : "Show password"
+                  }
+                  variant="ghost" size="icon" disabled={loading}
+                  aria-pressed={showPassword}
+                  className="absolute right-1 top-1/2 -translate-y-1/2"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-5 w-5" />
+                  ) : (
+                    <Eye className="h-5 w-5" />
+                  )}
+                </Button>
               </div>
-            </div>
+            </FormField>
 
-            <Card className="rounded-3xl"><CardContent className="p-6 sm:p-8">
-              <div>
-                <p className="text-sm font-medium text-[#365FA6]">
-                  Account Setup
-                </p>
+            {/* CONFIRM PASSWORD */}
+            <FormField label="Confirm Password" htmlFor="confirm-password" required>
 
-                <h1 className="mt-2 font-body text-2xl font-semibold text-[#203264] sm:text-3xl">
-                  Create your password
-                </h1>
+              <div className="relative">
+                <Input
+                  id="confirm-password"
+                  type={showConfirmPassword ? "text" : "password"}
+                  value={confirmPassword}
+                  onChange={(event) =>
+                    setConfirmPassword(event.target.value)
+                  }
+                  autoComplete="new-password"
+                  required
+                  disabled={loading}
+                  minLength={8}
+                  className="pr-12"
+                />
 
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Choose a secure password with at least 8 characters.
-                </p>
+                <Button
+                  type="button"
+                  onClick={() =>
+                    setShowConfirmPassword((current) => !current)
+                  }
+                  aria-label={
+                    showConfirmPassword
+                      ? "Hide confirmed password"
+                      : "Show confirmed password"
+                  }
+                  variant="ghost" size="icon" disabled={loading}
+                  aria-pressed={showConfirmPassword}
+                  className="absolute right-1 top-1/2 -translate-y-1/2"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="h-5 w-5" />
+                  ) : (
+                    <Eye className="h-5 w-5" />
+                  )}
+                </Button>
               </div>
+            </FormField>
 
-              <form onSubmit={handleSubmit} className="mt-7 space-y-5">
-                {/* PASSWORD */}
-                <FormField label="Password" htmlFor="password" required>
+            {/* ERROR */}
+            {error && (
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {error}
+              </div>
+            )}
 
-                  <div className="relative">
-                    <Input
-                      id="password"
-                      type={showPassword ? "text" : "password"}
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      autoComplete="new-password"
-                      required
-                      disabled={loading}
-                      minLength={8}
-                      className="pr-12"
-                    />
-
-                    <Button
-                      type="button"
-                      onClick={() =>
-                        setShowPassword((current) => !current)
-                      }
-                      aria-label={
-                        showPassword ? "Hide password" : "Show password"
-                      }
-                      variant="ghost" size="icon" disabled={loading}
-                      aria-pressed={showPassword}
-                      className="absolute right-1 top-1/2 -translate-y-1/2"
-                    >
-                      {showPassword ? (
-                        <EyeOff className="h-5 w-5" />
-                      ) : (
-                        <Eye className="h-5 w-5" />
-                      )}
-                    </Button>
-                  </div>
-                </FormField>
-
-                {/* CONFIRM PASSWORD */}
-                <FormField label="Confirm Password" htmlFor="confirm-password" required>
-
-                  <div className="relative">
-                    <Input
-                      id="confirm-password"
-                      type={showConfirmPassword ? "text" : "password"}
-                      value={confirmPassword}
-                      onChange={(event) =>
-                        setConfirmPassword(event.target.value)
-                      }
-                      autoComplete="new-password"
-                      required
-                      disabled={loading}
-                      minLength={8}
-                      className="pr-12"
-                    />
-
-                    <Button
-                      type="button"
-                      onClick={() =>
-                        setShowConfirmPassword((current) => !current)
-                      }
-                      aria-label={
-                        showConfirmPassword
-                          ? "Hide confirmed password"
-                          : "Show confirmed password"
-                      }
-                      variant="ghost" size="icon" disabled={loading}
-                      aria-pressed={showConfirmPassword}
-                      className="absolute right-1 top-1/2 -translate-y-1/2"
-                    >
-                      {showConfirmPassword ? (
-                        <EyeOff className="h-5 w-5" />
-                      ) : (
-                        <Eye className="h-5 w-5" />
-                      )}
-                    </Button>
-                  </div>
-                </FormField>
-
-                {/* ERROR */}
-                {error && (
-                  <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                    {error}
-                  </div>
-                )}
-
-                {/* SUBMIT */}
-                <Button type="submit" disabled={!sessionReady} loading={loading} pendingLabel="Creating password..." className="w-full">Create Password</Button>
-              </form>
-            </CardContent></Card>
-          </div>
-        </section>
-      </div>
-    </main>
+            {/* SUBMIT */}
+            <Button type="submit" disabled={!sessionReady} loading={loading} pendingLabel="Creating password..." className="w-full">Create Password</Button>
+          </form>
+        </CardContent>
+      </Card>
+    </RecoveryLayout>
   );
 }
-

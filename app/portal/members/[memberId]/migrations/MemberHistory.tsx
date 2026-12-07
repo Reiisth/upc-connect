@@ -17,7 +17,7 @@ async function Content({ params, searchParams, embedded }: HistoryProps) { const
 async function CachedContent({ memberId, page, returnTo, sort, embedded }: { memberId: string; page: number; sort:string; embedded?: boolean; returnTo?: string | string[] }) {
   "use cache: private";
   cacheLife({ stale: 30 });cacheTag("portal:members");
-  const navigation = memberHistoryNavigation(memberId, returnTo, "/portal/members/migrations", "Back to Migration Records");
+  const navigation = memberHistoryNavigation(memberId, returnTo, "/portal/migrations", "Back to Migrations");
   const result = await getMemberMigrationHistory(memberId, page, sort);
   return <PageContainer className={embedded ? "space-y-3 sm:space-y-3" : undefined}>{!embedded && <PageHeader title="Member Migration History" backHref={navigation.backHref} backLabel={navigation.backLabel} description="Recorded movements involving your accessible branches. History stays with the event even when the member moves again. No earlier movements are inferred." />}
     {result.rows.length ? <MigrationHistoryTable rows={result.rows} sort={sort} /> : <EmptyState title="No migration records" description="No recorded movements are available within your branch access." />}

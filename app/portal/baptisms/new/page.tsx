@@ -1,4 +1,4 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { Suspense } from "react";
 import { Droplets } from "lucide-react";
 
@@ -14,11 +14,12 @@ import {
 } from "../access";
 import { createBaptism } from "../actions";
 import { BaptismForm } from "../BaptismForm";
+import { formatBaptismType } from "../types";
 import { loadBaptismOptions } from "../data";
 
 export default function NewBaptismPage() {
   return (
-    <Suspense fallback={<PageSkeleton kind="form" fields={8} metrics={0} columns={5} label="baptisms new" />}>
+    <Suspense fallback={<Loading />}>
       <NewBaptismContent />
     </Suspense>
   );
@@ -34,13 +35,12 @@ async function NewBaptismContent() {
   );
 
   return (
-    <PageContainer>
+    <PageContainer className="max-w-3xl">
       <PageHeader
         backHref="/portal/baptisms"
         backLabel="Back to Baptism Records"
         inTopBar
-        title="New Baptism Record"
-        description="Record a water or Holy Ghost baptism for an active member."
+        title={allowedBaptismTypes.length === 1 ? `New ${formatBaptismType(allowedBaptismTypes[0])} Baptism Record` : "New Baptism Record"}
       />
 
       {options.branches.length === 0 ? (

@@ -1,5 +1,5 @@
 import { getPortalBranchId } from "@/lib/portal-branch-server";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { Suspense } from "react";
 import Link from "next/link";
 
@@ -10,7 +10,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasPermission } from "@/lib/permissions";
 
-import AccountsTabs from "../AccountsTabs";
 import StaffAccountsTable, {
   type StaffAccount,
   type StaffAccountStatus,
@@ -48,7 +47,7 @@ type StaffRoleRow = {
 
 export default function StaffAccountsPage() {
   return (
-    <Suspense fallback={<PageSkeleton showHeader={false} kind="table" fields={6} metrics={0} columns={5} label="accounts staff" />}>
+    <Suspense fallback={<Loading />}>
       <StaffAccountsContent />
     </Suspense>
   );
@@ -233,7 +232,7 @@ async function StaffAccountsContent() {
                 New Staff Account
               </Link>
             </Button>
-          ) : undefined} introduction={<AccountsTabs permissions={access.permissions} />}
+          ) : undefined}
         accounts={staffAccounts.filter(account => !selectedBranch || account.hasAllBranchAccess || account.branchAccess.some(branch => branch.id === selectedBranch))}
         branches={branches}
         canArchive={canArchive}

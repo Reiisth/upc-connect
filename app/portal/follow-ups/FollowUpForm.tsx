@@ -9,6 +9,7 @@ import { useActionState, useLayoutEffect, useState } from "react";
 import { ClipboardPen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { compactFormActions, compactFormGrid, compactFormSection } from "@/components/ui/compact-form-styles";
 import { FormActions } from "@/components/ui/form-actions";
 import { FormField } from "@/components/ui/form-field";
 import { FormSection } from "@/components/ui/form-section";
@@ -44,9 +45,9 @@ function FollowUpFormFields({ branches, members, initialValues, action, immutabl
   return (
     <form action={formAction}>
       <WorkingContextField fallback={cancelHref} />
-      <FormSection title="Follow-up Details" icon={<ClipboardPen />} className="rounded-3xl p-4 sm:p-5">
+      <FormSection title="Follow-up Details" icon={<ClipboardPen />} className={compactFormSection}>
         {state.error && <FeedbackMessage>{state.error}</FeedbackMessage>}
-        <fieldset disabled={pending} className="grid gap-5 md:grid-cols-2">
+        <fieldset disabled={pending} className={compactFormGrid}>
           {immutable ? (
             <>
               <input type="hidden" name="church_branch_id" value={values.branchId} />
@@ -106,11 +107,11 @@ function FollowUpFormFields({ branches, members, initialValues, action, immutabl
           {((immutable && !caseId) || caseAction === "schedule") && <FormField label="Next Follow-up Date" htmlFor="follow-up-next" required={!immutable}>
             <Input id="follow-up-next" name="next_follow_up_date" type="date" required={!immutable} min={values.followUpDate || undefined} value={values.nextFollowUpDate} onChange={(event) => field("nextFollowUpDate", event.target.value)} />
           </FormField>}
-          <FormField label="Notes" htmlFor="follow-up-notes" className="md:col-span-2">
-            <Textarea id="follow-up-notes" name="notes" rows={5} maxLength={5000} value={values.notes} onChange={(event) => field("notes", event.target.value)} />
+          <FormField label="Notes" htmlFor="follow-up-notes" className="sm:col-span-2">
+            <Textarea id="follow-up-notes" name="notes" rows={3} maxLength={5000} value={values.notes} onChange={(event) => field("notes", event.target.value)} />
           </FormField>
         </fieldset>
-        <FormActions>
+        <FormActions className={compactFormActions}>
           <Link restoreContext href={cancelHref} className={buttonVariants({ variant: "outline" })}>Cancel</Link>
           <Button type="submit" disabled={pending || !values.memberId}>{pending ? "Saving…" : immutable ? "Save Changes" : "Record Follow-up"}</Button>
         </FormActions>

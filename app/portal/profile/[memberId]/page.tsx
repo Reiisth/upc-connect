@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import MemberCard from "../../components/MemberCard";
@@ -29,7 +29,7 @@ export default async function MemberProfilePage({
   cacheLife({ stale: 120 });
   cacheTag("portal:profile");
   return (
-    <Suspense fallback={<PageSkeleton kind="form" fields={8} sections={2} metrics={0} columns={5} label="profile" />}>
+    <Suspense fallback={<Loading />}>
       <MemberProfileContent params={params} />
     </Suspense>
   );
@@ -88,7 +88,6 @@ async function MemberProfileContent({
           backLabel="Back to Profiles"
           inTopBar
           title="Complete Profile"
-          description={`Complete the profile information for ${member.first_name} ${member.last_name}.`}
         />
 
         <MemberProfileForm
@@ -118,7 +117,6 @@ async function MemberProfileContent({
         backLabel="Back to Profiles"
         inTopBar
         title="Member Profile"
-        description="View your member card and profile information."
       />
 
       <div className="flex flex-col items-center">

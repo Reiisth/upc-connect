@@ -80,30 +80,21 @@ export default function ForgotPasswordPage() {
 
   return (
     <RecoveryLayout>
-      <Card className="w-full max-w-md rounded-3xl">
-        <CardContent className="p-6 sm:p-8">
+      <Card>
+        <CardContent className="p-5 sm:p-6">
           <div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EEF3FB] text-[#203264]">
-              <Mail className="h-5 w-5" aria-hidden="true" />
-            </div>
-
-            <p className="mt-5 text-sm font-medium text-[#365FA6]">
-              Account recovery
-            </p>
-            <h1 className="mt-1 font-body text-2xl font-semibold text-[#203264]">
+            <h1 className="font-radio-canada text-2xl font-semibold text-[#203264]">
               Forgot your password?
             </h1>
-
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Enter the email address connected to your UPC Connect account.
-              We&apos;ll send you a link to reset your password.
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">
+              Enter your UPC Connect email address to request a reset link.
             </p>
           </div>
 
           {success ? (
             <div
               role="status"
-              className="mt-7 rounded-xl border border-green-200 bg-green-50 p-4"
+              className="mt-6 rounded-xl border border-green-200 bg-green-50 p-4"
             >
               <p className="flex items-center gap-2 text-sm font-semibold text-green-800">
                 <CircleCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -122,7 +113,7 @@ export default function ForgotPasswordPage() {
           ) : (
             <form
               onSubmit={handleSubmit}
-              className="mt-7 space-y-5"
+              className="mt-6 space-y-4"
               aria-busy={loading}
             >
               <FormField
@@ -160,11 +151,11 @@ export default function ForgotPasswordPage() {
             </form>
           )}
 
-          <div className="mt-7 border-t pt-6 text-center">
+          <div className="mt-6 border-t border-slate-200 pt-4 text-center">
             <Button asChild variant="link" className="h-auto p-0">
               <Link href="/login">
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Back to Login
+                Back to sign in
               </Link>
             </Button>
           </div>

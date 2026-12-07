@@ -8,6 +8,39 @@ html {
   scrollbar-color: #94a3b8 #f1f5f9;
 }
 
+/* The activity workspace owns its log scroll area. Flex sizing accounts for
+   the actual top bar and the mobile navigation clearance. */
+html:has(.portal-chrome[data-contained-activity]) {
+  overflow-y: auto;
+}
+
+.portal-chrome[data-contained-activity] {
+  height: 100dvh;
+  min-height: 0;
+  overflow: clip;
+}
+
+[data-contained-activity] .portal-content-column,
+[data-contained-activity] .portal-main {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+[data-contained-activity] .portal-content-column {
+  height: 100%;
+}
+
+[data-contained-activity] .portal-topbar {
+  flex: none;
+}
+
+[data-contained-activity] .portal-main,
+[data-contained-activity] .portal-page-padding {
+  flex: 1;
+  min-height: 0;
+}
+
 /* The root owns scrolling and reserves its gutter. A body scroll container
    would detach sticky navigation from the viewport while a picker is open. */
 html > body[data-scroll-locked] {

@@ -1,6 +1,7 @@
 "use client";
+import { formatBaptismType, type BaptismType } from "@/app/portal/baptisms/types";
 import { HOLY_GHOST_COLOR } from "@/lib/chart-colors";
-import { ArrowUpRight, ArrowDownRight, ArrowRight } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, ArrowRight, ClipboardList, Droplets, Flame, HandCoins, Calculator } from "lucide-react";
 import { contributionTicker } from "@/lib/contribution-comparison";
 import { useState } from "react";
 import { ListMetricCard } from "@/components/ui/list-metric-card";
@@ -17,10 +18,11 @@ export type ModuleSummary = {
   breakdown: { branchId: string | null; label: string; value: Value }[];
 };
 
-export default function ModuleMiniDashboard({ data, branchId, branchName, branches = [], loadBranchSummary, metricsOnly = false }: {
+export default function ModuleMiniDashboard({ data, branchId, branchName, branches = [], loadBranchSummary, metricsOnly = false, singleBaptismType }: {
   data: ModuleSummary; branchId: string; branchName: string; branches?: { id: string; name: string }[];
   loadBranchSummary?: (branchId: string) => Promise<ModuleSummary>;
   metricsOnly?: boolean;
+  singleBaptismType?: BaptismType;
 }) {
   const [showBreakdown, setShowBreakdown] = useState(false);
   const id = branchId === "all" ? null : branchId;
@@ -29,14 +31,39 @@ export default function ModuleMiniDashboard({ data, branchId, branchName, branch
   const money = (key: string) => formatReportMoney(typeof total?.[key] === "string" ? total[key] as string : key === "average" ? null : "0.00");
   const isMoney = data.module === "contributions";
   const isBaptism=data.module==="baptisms",hasComparison=isMoney||isBaptism;
-  const metrics = data.module === "attendance" ? [
+  const metrics = singleBaptismType ? [[`${formatBaptismType(singleBaptismType)} Baptisms`, number("count")]] : data.module === "attendance" ? [
     ["Attendance Records", number("count")], ["Physical Check-ins", number("physical")], ["Average / Completed Service", number("average")],
   ] : data.module === "baptisms" ? [
     ["Dated Baptism Records", number("count")], ["Water Records", number("water")], ["Holy Ghost Records", number("holyGhost")],
   ] : [["Total Received", money("amount")], ["Contribution Records", number("count")], ["Average Contribution", money("average")]];
   const previous = data.comparison?.totals.find(row => row.branchId === id);
-  const metricCards = <div className="grid grid-cols-2 gap-3 tabular-nums lg:grid-cols-3">{metrics.map(([label,value],index) => <ListMetricCard key={label} label={label} value={value} featured={index===0} figureClassName="text-2xl sm:text-3xl" className={hasComparison&&index===0?"col-span-2 lg:col-span-1":""}>{hasComparison&&<ModuleComparison label={isMoney?"Contribution":"Baptism"} current={total?.[(isMoney?["amount","count","average"]:["count","water","holyGhost"])[index]]??(isMoney&&index===2?null:0)} previous={Number(previous?.count??0)>0?previous?.[(isMoney?["amount","count","average"]:["count","water","holyGhost"])[index]]??null:null} context={data.comparison?`${data.comparison.from} to ${data.comparison.to}`:undefined}/>}</ListMetricCard>)}</div>;
-  if (metricsOnly) return <section aria-label="Contribution metrics">{metricCards}</section>;
+  const metricIcons = metricsOnly
+    ? isBaptism ? [singleBaptismType === "water" ? Droplets : singleBaptismType === "holy_ghost" ? Flame : ClipboardList, Droplets, Flame] : [HandCoins, ClipboardList, Calculator]
+    : undefined;
+  const comparisonKeys = isMoney ? ["amount", "count", "average"] : ["count", "water", "holyGhost"];
+  const metricCards = (
+    <div className="grid grid-cols-2 gap-3 tabular-nums lg:grid-cols-3">
+      {metrics.map(([label, value], index) => {
+        const Icon = metricIcons?.[index];
+        const comparisonKey = comparisonKeys[index];
+        return (
+          <ListMetricCard key={label} label={label} value={value} featured={index === 0}
+            icon={Icon ? <Icon /> : undefined}
+            figureClassName={metricIcons ? undefined : "text-2xl sm:text-3xl"}
+            className={singleBaptismType ? "col-span-2 lg:col-span-1" : hasComparison && index === 0 ? "col-span-2 lg:col-span-1" : undefined}>
+            {hasComparison && <ModuleComparison
+              label={isMoney ? "Contribution" : "Baptism"}
+              current={total?.[comparisonKey] ?? (isMoney && index === 2 ? null : 0)}
+              previous={Number(previous?.count ?? 0) > 0 ? previous?.[comparisonKey] ?? null : null}
+              context={data.comparison ? `${data.comparison.from} to ${data.comparison.to}` : undefined}
+            />}
+          </ListMetricCard>
+        );
+      })}
+    </div>
+  );
+  const baptismNote = isBaptism && <p className="text-xs text-slate-500">{number("undated")} undated records in this branch scope are excluded from the dated period. Types count records, not distinct people.</p>;
+  if (metricsOnly) return <section aria-label={isBaptism ? "Baptism metrics" : "Contribution metrics"} className={isBaptism ? "space-y-3" : undefined}>{metricCards}{baptismNote}</section>;
   const months: string[] = [];
   const month = new Date(`${data.from.slice(0,7)}-01T00:00:00Z`);
   const monthCount=hasComparison?(Number(data.to.slice(0,4))-Number(data.from.slice(0,4)))*12+Number(data.to.slice(5,7))-Number(data.from.slice(5,7))+1:data.module==="baptisms"?12:6;
@@ -61,7 +88,7 @@ export default function ModuleMiniDashboard({ data, branchId, branchName, branch
   return <section aria-label="Module mini dashboard" className="space-y-3 tabular-nums">
     <p className="text-xs text-slate-500">{branchName} · {data.from} to {data.to}{hasComparison?" · Selected date range":" · Last "+(data.module === "baptisms" ? 12 : 6)+" calendar months, through today. Other filters below apply to the table only."}</p>
     {metricCards}
-    {data.module === "baptisms" && <p className="text-xs text-slate-500">{number("undated")} undated records in this branch scope are excluded from the dated period. Types count records, not distinct people.</p>}
+    {baptismNote}
     <div className="grid min-w-0 gap-3 lg:grid-cols-3">
       <div className="min-w-0 lg:col-span-2"><ScopedReportChart compact title={title} kind={isMoney ? "bar" : "line"} money={isMoney} moneyScale={isMoney?"absolute":"relative"} labels={labels}
         series={trendSeries(id)} branches={branches.map(branch => ({ ...branch, labels, series: loadBranchSummary ? [] : trendSeries(branch.id) }))}

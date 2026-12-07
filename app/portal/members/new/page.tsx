@@ -1,4 +1,4 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { Suspense } from "react";
 import { UserPlus } from "lucide-react";
 
@@ -14,7 +14,7 @@ import { getAccessibleActiveBranches } from "../../services/access";
 
 export default function NewMemberPage(props: { searchParams: Promise<{ created?: string }> }) {
   return (
-    <Suspense fallback={<PageSkeleton kind="form" fields={5} metrics={0} columns={5} label="members new" />}>
+    <Suspense fallback={<Loading />}>
       <NewMemberContent {...props} />
     </Suspense>
   );

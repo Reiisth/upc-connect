@@ -1,4 +1,4 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { Suspense } from "react";
 import { CalendarPlus } from "lucide-react";
 
@@ -17,7 +17,7 @@ import { ServiceForm } from "../ServiceForm";
 
 export default function NewServicePage() {
   return (
-    <Suspense fallback={<PageSkeleton kind="form" fields={5} metrics={0} columns={5} label="services new" />}>
+    <Suspense fallback={<Loading />}>
       <NewServiceContent />
     </Suspense>
   );
@@ -35,13 +35,12 @@ async function NewServiceContent() {
   if (typesError) throw new Error("Unable to load active service types.");
 
   return (
-    <PageContainer>
+    <PageContainer className="max-w-3xl">
       <PageHeader
         backHref="/portal/services"
         backLabel="Back to Services"
         inTopBar
         title="New Service"
-        description="Create a service schedule for an assigned active branch."
       />
 
       {branches.length === 0 ? (

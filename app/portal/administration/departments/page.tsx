@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Network, Pencil, Plus } from "lucide-react";
@@ -19,7 +19,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { DepartmentLifecycleAction } from "./DepartmentLifecycleAction";
 
 export default function DepartmentsPage() {
-  return <Suspense fallback={<PageSkeleton kind="table" fields={6} metrics={0} columns={5} label="administration departments" />}><DepartmentsContent /></Suspense>;
+  return <Suspense fallback={<Loading />}><DepartmentsContent /></Suspense>;
 }
 
 async function DepartmentsContent() {
@@ -43,11 +43,10 @@ async function DepartmentsContent() {
         backLabel="Back to Administration"
         inTopBar
         title="Church Departments"
-        description="Manage the global department options used in Member church information."
-        action={canManage ? <Button asChild><Link href="/portal/administration/departments/new"><Plus />Add Department</Link></Button> : undefined}
       />
+      {canManage ? <div className="flex justify-end"><Button asChild><Link href="/portal/administration/departments/new"><Plus />Add Department</Link></Button></div> : null}
       {!departments?.length ? (
-        <EmptyState icon={<Network className="h-5 w-5" />} title="No departments yet" description={canManage ? "Add a department to make it available for Member assignments." : "There are no church departments to display."} />
+        <EmptyState icon={<Network className="h-5 w-5" />} title="No departments yet" description={canManage ? "Add a department to the global department options for member records." : "There are no church departments to display."} />
       ) : (
         <Table mobileCards mobileLabels={["Department", "Status", "Actions"]}>
           <TableHeader><TableRow><TableHead>Department</TableHead><TableHead>Status</TableHead><TableHead data-actions-column aria-label="Row actions" /></TableRow></TableHeader>

@@ -8,7 +8,7 @@ export function activityFilters(values:Record<string,string|string[]|undefined>,
  const branch=value('branch','');
  return{from,to,search,source,action,page,sort,...(branch ? {branch} : {})};
 }
-export function activityUrl({branch,...filters}:ActivityFilters,page=filters.page){const params=new URLSearchParams({...filters,page:String(page)});if(branch)params.set('branch',branch);return '/portal/administration/logs?'+params.toString();}
+export function activityUrl({branch,...filters}:ActivityFilters,page=filters.page){const {page: _page,...criteria}=filters;const params=new URLSearchParams(criteria);if(page>1)params.set("page",String(page));if(branch)params.set('branch',branch);return '/portal/administration/logs?'+params.toString();}
 export function activityLabel(action:string,resource:string){
  if(action==='data.exported')return 'Exported data';
  const names:Record<string,string>={financial_contributions:'contributions',attendance_records:'attendance',baptism_records:'baptisms',member_follow_ups:'follow-ups',member_migrations:'member movements',church_branches:'branches',member_field_definitions:'profile fields',user_roles:'account roles',user_branch_access:'branch access',account_members:'member links',role_permissions:'role permissions',historical_import_batches:'historical imports'};

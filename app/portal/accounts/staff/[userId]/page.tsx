@@ -1,4 +1,7 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { detailLabelClass, detailValueClass } from "@/components/ui/detail-field-styles";
+import Loading from "./loading";
+import { BranchCard } from "@/components/ui/branch-card";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { UserRoundCog } from "lucide-react";
@@ -6,6 +9,8 @@ import { UserRoundCog } from "lucide-react";
 import {
   Card,
   CardContent,
+  CardTitle,
+  standardCardPadding,
 } from "@/components/ui/card";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
@@ -66,7 +71,7 @@ export default function StaffAccountDetailsPage(
   props: PageProps,
 ) {
   return (
-    <Suspense fallback={<PageSkeleton kind="detail" fields={4} metrics={0} columns={5} label="accounts staff" />}>
+    <Suspense fallback={<Loading />}>
       <StaffAccountDetailsContent {...props} />
     </Suspense>
   );
@@ -240,62 +245,59 @@ async function StaffAccountDetailsContent({
   const title = profileData?.display_name?.trim() || email;
 
   return (
-    <PageContainer>
+    <PageContainer className="max-w-4xl">
       <PageHeader
         backHref="/portal/accounts/staff"
         backLabel="Back to Staff Accounts"
         inTopBar
-        title={title}
-        description="View staff account access and account information."
+        title="Staff Account"
       />
 
-      {!targetScope.canChangeAccount && (
-        <p className="text-sm text-slate-600">
-          Account-wide changes require access to every linked member and staff
-          branch. You can manage branch assignments within your scope.
-        </p>
-      )}
-
-      <Card>
-        <CardContent className="p-5 sm:p-6">
-          <div className="mb-5 flex items-center gap-2">
-            <UserRoundCog className="h-5 w-5 text-[#365FA6]" />
-
-            <div>
-              <h2 className="font-prompt text-lg font-semibold text-[#203264]">
-                Account Information
-              </h2>
-
-              <p className="text-sm text-slate-500">
-                Read-only authentication and account details.
-              </p>
+      <BranchCard context={
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <MemberAvatar name={title} status={undefined} showStatus={false} className="h-14 w-14 text-xl sm:h-16 sm:w-16 sm:text-2xl" />
+            <div className="min-w-0">
+              <h2 className="break-words font-body text-xl font-semibold leading-tight text-[#203264] sm:text-2xl">{title}</h2>
+              {title !== email && <p className="mt-1 break-words text-sm text-slate-600">{email}</p>}
             </div>
           </div>
+          <StatusBadge className="shrink-0" variant={statusVariants[status]}>{statusLabels[status]}</StatusBadge>
+        </div>
+      } actionsLabel="Staff account actions" actions={profileData && (isArchived ? canRestore : canArchive) && (
+          <StaffAccountActions
+            userId={userId}
+            accountLabel={title}
+            isArchived={isArchived}
+            canArchive={canArchive}
+            canRestore={canRestore}
+          />
+      )
+      } />
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <Card>
+        <CardContent className={`space-y-4 ${standardCardPadding}`}>
+          <CardTitle className="flex items-center gap-2 border-b border-slate-200 pb-2 text-base">
+            <UserRoundCog className="size-4 text-[#365FA6]" aria-hidden="true" />
+            <h2>Account Information</h2>
+          </CardTitle>
+
+          <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
             <StaffDisplayNameEditor
               userId={userId}
               initialDisplayName={profileData?.display_name ?? null}
               canEdit={Boolean(profileData) && canUpdateDisplayName}
               readOnlyReason={
                 !profileData
-                  ? "Display-name editing is unavailable because this account has no profile record."
-                  : "Display-name editing is unavailable because you do not have the required account permission."
+                  ? "No profile is available for this account."
+                  : !targetScope.canChangeAccount
+                    ? "Editing requires access to all branches linked to this account."
+                    : "Display name is read-only for your account."
               }
             />
 
-            <InfoItem label="Email">{email}</InfoItem>
-
             <InfoItem label="Account ID">
-              <span className="break-all font-mono text-xs">
-                {user.id}
-              </span>
-            </InfoItem>
-
-            <InfoItem label="Account Status">
-              <StatusBadge variant={statusVariants[status]}>
-                {statusLabels[status]}
-              </StatusBadge>
+              <span className="break-all font-mono text-xs">{user.id}</span>
             </InfoItem>
 
             <InfoItem label="Created">
@@ -311,7 +313,7 @@ async function StaffAccountDetailsContent({
                 {emailState.label}
               </StatusBadge>
             </InfoItem>
-          </div>
+          </dl>
         </CardContent>
       </Card>
 
@@ -327,34 +329,6 @@ async function StaffAccountDetailsContent({
         canManageRoles={canManageRoles}
         canManageBranchAccess={canManageBranchAccess}
       />
-
-      <Card>
-        <CardContent className="p-5 sm:p-6">
-          <h2 className="font-prompt text-lg font-semibold text-[#203264]">
-            Account Actions
-          </h2>
-
-          <p className="mt-2 text-sm text-slate-500">
-            Archive or restore this staff account without removing its access records.
-          </p>
-
-          {profileData ? (
-            <div className="mt-5">
-              <StaffAccountActions
-                userId={userId}
-                accountLabel={title}
-                isArchived={isArchived}
-                canArchive={canArchive}
-                canRestore={canRestore}
-              />
-            </div>
-          ) : (
-            <p className="mt-5 text-sm text-slate-500">
-              Account archive and restore actions are unavailable because this account has no profile record.
-            </p>
-          )}
-        </CardContent>
-      </Card>
     </PageContainer>
   );
 }
@@ -368,13 +342,9 @@ function InfoItem({
 }) {
   return (
     <div>
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-        {label}
-      </p>
+      <dt className={detailLabelClass}>{label}</dt>
 
-      <div className="mt-1 text-sm text-slate-800">
-        {children}
-      </div>
+      <dd className={detailValueClass}>{children}</dd>
     </div>
   );
 }

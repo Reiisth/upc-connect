@@ -116,7 +116,7 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
   return <PortalHeadingContext.Provider value={registerHeading}>
   <PortalNavigationContext.Provider value={reportDestination}>
   <PortalBranchContext.Provider value={{branchId,branches}}>
-    <div className="portal-chrome min-h-screen bg-[#EEF3FB] md:flex">
+    <div className="portal-chrome min-h-screen bg-[#EEF3FB] md:flex" data-contained-activity={pathname === "/portal/administration/logs" || undefined}>
       <div className="portal-sidebar-slot sticky top-0 z-50 hidden h-dvh shrink-0 md:block" data-sidebar-mode={sidebarMode} data-menu-open={sidebarMenuOpen || undefined}>
         <aside id={`${id}-sidebar`} className="portal-sidebar portal-sidebar-glow flex h-full flex-col border-r border-slate-200 bg-white">
           <Link href="/portal" aria-label="UPC Connect home" className="portal-sidebar-home flex h-16 shrink-0 items-center gap-1.5 border-b border-slate-200 px-4">
@@ -143,12 +143,12 @@ export default function PortalFrame({userId,identity,branches,branchId,desktopNa
           </div>
         </aside>
       </div>
-      <div className="min-w-0 flex-1">
+      <div className="portal-content-column min-w-0 flex-1">
         <header data-scrolled={scrolled || undefined} className="portal-topbar portal-topbar-glow sticky top-0 z-40 border-b border-slate-200 bg-white/95 px-3 pb-2.5 backdrop-blur-md md:px-5 md:py-0">
           <div className="portal-topbar-grid grid items-center gap-x-2 gap-y-1 md:min-h-[63px] md:gap-x-3">
             <div className="contents md:flex md:min-w-0 md:items-center md:gap-2">
               <div className="col-start-1 row-start-1 justify-self-start md:contents">
-                {displayedHeading.backHref && <Button asChild variant="ghost" size="icon" className="portal-topbar-back size-11 shrink-0 [&_svg]:size-5 md:size-9 md:[&_svg]:size-4">
+                {displayedHeading.backHref && <Button asChild variant="ghost" size="icon" className="portal-topbar-back size-11 shrink-0 [&_svg]:size-[22px] md:size-9">
                   <ContextBackLink href={displayedHeading.backHref} label={displayedHeading.backLabel} aria-label={displayedHeading.backLabel}>
                     <span className="flex size-9 items-center justify-center rounded-full bg-[#EEF3FB] text-[#365FA6] md:contents md:text-inherit">
                       <ArrowLeft aria-hidden="true" />

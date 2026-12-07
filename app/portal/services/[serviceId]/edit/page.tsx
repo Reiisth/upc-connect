@@ -1,4 +1,4 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { effectiveStoredServiceStatus } from "../../lifecycle";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Suspense } from "react";
@@ -41,7 +41,7 @@ export default function EditServicePage(
   props: EditServicePageProps,
 ) {
   return (
-    <Suspense fallback={<PageSkeleton kind="form" fields={5} metrics={0} columns={5} label="services edit" />}>
+    <Suspense fallback={<Loading />}>
       <EditServiceContent {...props} />
     </Suspense>
   );
@@ -84,7 +84,7 @@ async function EditServiceContent({
   }
 
   const service = data as ServiceRow;
-  if (effectiveStoredServiceStatus(service) !== "scheduled") return <PageContainer><PageHeader backHref="/portal/services" backLabel="Back to Services" title="Service is read-only" /><EmptyState title="Scheduling edits are closed" description="Only a future Scheduled Service can be edited. Use Services for explicit completion or cancellation; recorded history is retained." /></PageContainer>;
+  if (effectiveStoredServiceStatus(service) !== "scheduled") return <PageContainer className="max-w-3xl"><PageHeader inTopBar backHref="/portal/services" backLabel="Back to Services" title="Service is read-only" /><EmptyState title="Scheduling edits are closed" description="Only a future Scheduled Service can be edited. Use Services for explicit completion or cancellation; recorded history is retained." /></PageContainer>;
   const { data: types, error: typesError } = await admin.from("service_types").select("key,name,is_active").order("name");
   if (typesError) throw new Error("Unable to load service types.");
   const serviceTypes = (types ?? []).filter((t) => t.is_active || t.key === service.service_type).map((t) => ({ key: t.key, name: t.name, isActive: t.is_active }));
@@ -94,13 +94,12 @@ async function EditServiceContent({
   );
 
   return (
-    <PageContainer>
+    <PageContainer className="max-w-3xl">
       <PageHeader
         backHref="/portal/services"
         backLabel="Back to Services"
         inTopBar
         title="Edit Service"
-        description={`Update the future schedule for ${service.name}.`}
       />
 
       <ServiceForm

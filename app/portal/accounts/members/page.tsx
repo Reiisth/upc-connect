@@ -2,13 +2,12 @@ import { memberNameSortKey } from "@/lib/member-name";
 import { getPortalBranchId } from "@/lib/portal-branch-server";
 import Link from "@/components/ui/intent-link";
 import { Button } from "@/components/ui/button";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
 
 import MemberAccountsTable from "./MemberAccountsTable";
 import { UserPlus } from "lucide-react";
-import AccountsTabs from "../AccountsTabs";
 import { Suspense } from "react";
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -19,7 +18,7 @@ import { requireAccountsPermission } from "../access";
 
 export default function MemberAccountsPage() {
   return (
-    <Suspense fallback={<PageSkeleton showHeader={false} kind="table" fields={6} metrics={0} columns={5} label="accounts members" />}>
+    <Suspense fallback={<Loading />}>
       <MemberAccountsContent />
     </Suspense>
   );
@@ -157,7 +156,7 @@ async function MemberAccountsContent() {
 
 
       {/* TABLE */}
-      <MemberAccountsTable actions={canLinkAccount ? <Button asChild><Link preserveContext href="/portal/members/invite?returnTo=/portal/accounts/members"><UserPlus aria-hidden="true" />New Member Account</Link></Button> : undefined} introduction={<AccountsTabs permissions={access.permissions} />}
+      <MemberAccountsTable actions={canLinkAccount ? <Button asChild><Link preserveContext href="/portal/members/invite?returnTo=/portal/accounts/members"><UserPlus aria-hidden="true" />New Member Account</Link></Button> : undefined}
         accounts={accounts}
         canArchive={canArchive}
         canRestore={canRestore}

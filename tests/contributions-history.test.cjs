@@ -16,6 +16,18 @@ test('new contribution accepts a current same-branch member with a custom permis
   assert.equal(h.db.financial_contributions.at(-1).recorded_by, 'actor');
 });
 
+test('recording uses the top-bar branch and stays on the entry page after saving', async () => {
+  const h = historicalHarness({ permissions: ['contributions.create'] });
+  const actions = h.load(route);
+  const result = await actions.recordContribution('a', null, h.contributionForm({ church_branch_id: 'b', service_id: '' }));
+  assert.equal(result.saved, true);
+  assert.equal(h.db.financial_contributions.at(-1).church_branch_id, 'a');
+
+  const denied = await actions.recordContribution('b', null, h.contributionForm({ church_branch_id: 'a', service_id: '' }));
+  assert.ok(denied.error);
+  assert.equal(h.writes.length, 1);
+});
+
 test('new contribution rejects archived/unknown members, inactive branches and out-of-scope selected branches', async () => {
   for (const member of ['archived', 'missing']) {
     const h = historicalHarness();

@@ -1,3 +1,4 @@
+import { detailLabelClass, detailValueClass } from "@/components/ui/detail-field-styles";
 import { MemberAvatar } from "@/components/ui/member-avatar";
 import { cacheLife, cacheTag } from "next/cache";
 import { MemberRecordsTabs } from "./MemberRecordsTabs";
@@ -126,20 +127,17 @@ async function Content({ params, searchParams }: Props) {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {member.departed_at ? <StatusBadge variant="warning">Departed</StatusBadge> : member.is_archived && <StatusBadge variant="muted">Archived</StatusBadge>}
-          {canConnectAccount && <Button asChild>
-            <Link preserveContext href={`/portal/members/invite?memberId=${memberId}&returnTo=${memberReturn}`}>Connect Account</Link>
-          </Button>}
-        </div>
+        {member.departed_at ? <StatusBadge variant="warning">Departed</StatusBadge> : member.is_archived && <StatusBadge variant="muted">Archived</StatusBadge>}
       </div>
-    }>
-      {can("members.archive") && <div role="group" aria-label="Member record actions"
-        className="flex flex-wrap justify-end gap-2 border-t border-[#E5EEFC] pt-3">
+    } actionsLabel="Member record actions" actions={(canConnectAccount || can("members.archive")) && <>
+      {canConnectAccount && <Button asChild>
+        <Link preserveContext href={`/portal/members/invite?memberId=${memberId}&returnTo=${memberReturn}`}>Connect Account</Link>
+      </Button>}
+      {can("members.archive") && <>
         {!member.is_archived && <MemberDepartureControl memberId={memberId} />}
         <MemberArchiveControl memberId={memberId} memberName={fullName} archived={member.is_archived} departed={Boolean(member.departed_at)} />
-      </div>}
-    </BranchCard>
+      </>}
+    </>} />
 
     <MemberRecordsTabs tabs={tabs} activeTab={activeTab}>
     {historyTab ? <Suspense key={historyTab.id} fallback={<MemberRecordsPanelSkeleton tab={historyTab.id} />}>
@@ -182,5 +180,5 @@ async function Content({ params, searchParams }: Props) {
 }
 
 function Info({ label, value, className = "" }: { label: string; value: string; className?: string }) {
-  return <div className={className}><dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-1 break-words text-sm font-medium text-slate-800">{value}</dd></div>;
+  return <div className={className}><dt className={detailLabelClass}>{label}</dt><dd className={detailValueClass}>{value}</dd></div>;
 }

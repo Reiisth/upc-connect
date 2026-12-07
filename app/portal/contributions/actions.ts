@@ -258,11 +258,15 @@ export async function createContribution(
   return saveNewContribution(formData);
 }
 
+export async function recordContribution(branchId: string | null, _previousState: ContributionActionState, formData: FormData) {
+  return saveNewContribution(formData, undefined, { branchId });
+}
+
 export async function createServiceContribution(serviceId: string, _previousState: ContributionActionState, formData: FormData) {
   return saveNewContribution(formData, serviceId);
 }
 
-async function saveNewContribution(formData: FormData, serviceId?: string): Promise<ContributionActionState> {
+async function saveNewContribution(formData: FormData, serviceId?: string, recording?: { branchId: string | null }): Promise<ContributionActionState> {
   const access = await requireContributionsPermission(
     "contributions.create",
   );
@@ -280,6 +284,7 @@ async function saveNewContribution(formData: FormData, serviceId?: string): Prom
       formData.set("church_branch_id", service.churchBranchId);
       formData.set("contribution_date", service.serviceDate);
     }
+    if (recording?.branchId) formData.set("church_branch_id", recording.branchId);
     const payload = validateContributionForm(formData);
 
     await assertActiveServiceBranch(
@@ -325,6 +330,16 @@ async function saveNewContribution(formData: FormData, serviceId?: string): Prom
 
   if (contributionId) {
     revalidatePath(`${contributionsPath}/${contributionId}/edit`);
+  }
+
+  if (recording) {
+    revalidatePath(`${contributionsPath}/new`);
+    const linkedServiceId = formData.get("service_id");
+    if (typeof linkedServiceId === "string" && linkedServiceId) {
+      revalidatePath(`/portal/services/${linkedServiceId}`);
+      revalidatePath(`/portal/services/${linkedServiceId}/contributions`);
+    }
+    return { error: null, saved: true };
   }
 
   if (serviceId !== undefined) {

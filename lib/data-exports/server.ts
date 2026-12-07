@@ -2,6 +2,7 @@ import "server-only";
 import { Buffer } from "node:buffer";
 import ExcelJS from "exceljs";
 import { requirePermission } from "@/lib/permissions-server";
+import { getBaptismViewTypes } from "@/lib/baptism-view-scope";
 import { hasPermission } from "@/lib/permissions";
 import { getPortalBranchContext } from "@/lib/portal-branch-server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -43,6 +44,7 @@ export async function makeDataExport(input:{kind:unknown;format:unknown;from:unk
   let query=admin.from(source.table).select(source.columns).order('id').limit(1000);
   if(source.branch==='movement')query=query.or(`from_branch_id.in.(${ids.join(',')}),to_branch_id.in.(${ids.join(',')})`);
   else query=query.in(source.branch,ids);
+  if(kind==='baptisms')query=query.in('baptism_type',getBaptismViewTypes(access.permissions));
   if(cursor)query=query.gt('id',cursor);
   if(source.date==='created_at'||source.date==='recorded_at'){
    if(from)query=query.gte(source.date,`${from}T00:00:00+08:00`);

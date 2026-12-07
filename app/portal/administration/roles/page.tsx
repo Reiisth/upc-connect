@@ -1,7 +1,7 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Eye, Pencil, Plus, ShieldCheck } from "lucide-react";
+import { ExternalLink, Eye, Pencil, Plus, ShieldCheck } from "lucide-react";
 
 import { hasAnyPermission, hasPermission } from "@/lib/permissions";
 
@@ -21,12 +21,13 @@ import {
 import { TableActionButton } from "@/components/ui/table-action-button";
 
 import { requireAdministrationPermission } from "../access";
+import { canViewRoleAssignments } from "./assignments";
 import { getRolesOverview } from "./data";
 import { RoleLifecycleActions } from "./RoleLifecycleActions";
 
 export default function RolesPage() {
   return (
-    <Suspense fallback={<PageSkeleton kind="table" fields={6} metrics={0} columns={5} label="administration roles" />}>
+    <Suspense fallback={<Loading />}>
       <RolesContent />
     </Suspense>
   );
@@ -53,16 +54,17 @@ async function RolesContent() {
         backLabel="Back to Administration"
         inTopBar
         title="Roles & Permissions"
-        description="Review role metadata and manage permission mappings without changing account assignments."
-        action={canCreate ? (
+      />
+      {canCreate ? (
+          <div className="flex justify-end">
           <Button asChild>
             <Link href="/portal/administration/roles/new">
               <Plus />
               Add Role
             </Link>
           </Button>
-        ) : undefined}
-      />
+          </div>
+        ) : null}
 
       {roles.length === 0 ? (
         <EmptyState
@@ -85,72 +87,77 @@ async function RolesContent() {
           </TableHeader>
 
           <TableBody>
-            {roles.map((role) => (
-              <TableRow key={role.id} mobile={{ title: role.display_name ?? role.name ?? role.key }}>
-                <TableCell>
-                  <div className="min-w-[180px]">
-                    <p className="font-medium text-slate-900">
-                      {role.display_name ?? role.name ?? role.key}
-                    </p>
-                    {role.description && (
-                      <p className="mt-1 max-w-sm text-xs text-slate-500">
-                        {role.description}
-                      </p>
-                    )}
-                  </div>
-                </TableCell>
+            {roles.map((role) => {
+              const name = role.display_name ?? role.name ?? role.key;
+              const href = canViewRoleAssignments(access.permissions, role.is_staff)
+                ? `/portal/administration/roles/${role.id}/members` : undefined;
+              return (
+                <TableRow key={role.id} mobile={{ title: name, titleHref: href }}>
+                  <TableCell>
+                    <div className="min-w-[180px]">
+                      {href ? <Link href={href} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:underline">
+                        {name}<ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+                      </Link> : <p className="font-medium text-slate-900">{name}</p>}
+                      {role.description && (
+                        <p className="mt-1 max-w-sm text-xs text-slate-500">
+                          {role.description}
+                        </p>
+                      )}
+                    </div>
+                  </TableCell>
 
-                <TableCell>
-                  <code className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-700">
-                    {role.key}
-                  </code>
-                </TableCell>
+                  <TableCell>
+                    <code className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-700">
+                      {role.key}
+                    </code>
+                  </TableCell>
 
-                <TableCell>
-                  <div className="flex flex-wrap gap-1.5">
-                    <StatusBadge variant={role.is_system ? "info" : "default"}>
-                      {role.is_system ? "System" : "Custom"}
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1.5">
+                      <StatusBadge variant={role.is_system ? "info" : "default"}>
+                        {role.is_system ? "System" : "Custom"}
+                      </StatusBadge>
+                      <StatusBadge variant={role.is_staff ? "success" : "muted"}>
+                        {role.is_staff ? "Staff" : "Non-staff"}
+                      </StatusBadge>
+                    </div>
+                  </TableCell>
+
+                  <TableCell>
+                    <StatusBadge variant={role.is_active ? "success" : "muted"}>
+                      {role.is_active ? "Active" : "Inactive"}
                     </StatusBadge>
-                    <StatusBadge variant={role.is_staff ? "success" : "muted"}>
-                      {role.is_staff ? "Staff" : "Non-staff"}
-                    </StatusBadge>
-                  </div>
-                </TableCell>
+                  </TableCell>
 
-                <TableCell>
-                  <StatusBadge variant={role.is_active ? "success" : "muted"}>
-                    {role.is_active ? "Active" : "Inactive"}
-                  </StatusBadge>
-                </TableCell>
+                  <TableCell>{role.assigned_permission_count}</TableCell>
+                  <TableCell>{role.assigned_user_count}</TableCell>
 
-                <TableCell>{role.assigned_permission_count}</TableCell>
-                <TableCell>{role.assigned_user_count}</TableCell>
+                  <TableCell data-label="Actions">
+                    <div className="flex flex-wrap items-center gap-3">
+                      {canEdit ? (
+                        <TableActionButton href={`/portal/administration/roles/${role.id}`} icon={<Pencil />}>
+                          Edit
+                        </TableActionButton>
+                      ) : (
+                        <TableActionButton href={`/portal/administration/roles/${role.id}`} icon={<Eye />}>
+                          View
+                        </TableActionButton>
+                      )}
 
-                <TableCell data-label="Actions">
-                  <div className="flex flex-wrap items-center gap-3">
-                    {canEdit ? (
-                      <TableActionButton href={`/portal/administration/roles/${role.id}`} icon={<Pencil />}>
-                        Edit
-                      </TableActionButton>
-                    ) : (
-                      <TableActionButton href={`/portal/administration/roles/${role.id}`} icon={<Eye />}>
-                        View
-                      </TableActionButton>
-                    )}
-
-                    <RoleLifecycleActions
-                      roleId={role.id}
-                      roleKey={role.key}
-                      roleName={role.display_name ?? role.name ?? role.key}
-                      isSystem={role.is_system}
-                      isActive={role.is_active}
-                      canDeactivate={canDeactivate}
-                      canDelete={canDelete}
-                    />
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
+                      <RoleLifecycleActions
+                        roleId={role.id}
+                        roleKey={role.key}
+                        roleName={role.display_name ?? role.name ?? role.key}
+                        isSystem={role.is_system}
+                        isActive={role.is_active}
+                        canDeactivate={canDeactivate}
+                        canDelete={canDelete}
+                      />
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       )}

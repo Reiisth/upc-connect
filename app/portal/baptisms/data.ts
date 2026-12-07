@@ -101,6 +101,7 @@ export async function loadBaptismOptions(
 export async function loadBaptismRecords(
   admin: ReturnType<typeof createAdminClient>,
   branches: BaptismBranch[],
+  baptismTypes?: readonly BaptismType[],
 ) {
   const branchIds = branches.map((branch) => branch.id);
 
@@ -114,6 +115,7 @@ export async function loadBaptismRecords(
       "id, member_id, baptism_type, baptism_date, church_branch_id, officiated_by, location, recorded_by, notes",
     )
     .in("church_branch_id", branchIds)
+    .in("baptism_type", baptismTypes ?? ["water", "holy_ghost"])
     .order("baptism_date", { ascending: false }).order("id")
     .range(from, to)) as BaptismRow[];
   const memberIds = Array.from(

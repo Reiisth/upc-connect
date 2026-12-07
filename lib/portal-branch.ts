@@ -23,7 +23,7 @@ export function portalBranchSwitchUrl(href: string) {
 export function portalPageName(pathname: string) {
   const nested:Record<string,string>={"/portal/administration/imports":"Historical Imports","/portal/administration/exports":"Data Exports","/portal/administration/logs":"System Activity"};
   if(nested[pathname])return nested[pathname];
-  const names: Record<string,string> = {reports:"Dashboard",services:"Services",attendance:"Attendance",members:"Members",inactivity:"Inactivity Monitoring","follow-ups":"Follow-ups",contributions:"Contributions",baptisms:"Baptisms",accounts:"Accounts",administration:"Administration",profile:"My Profiles",account:"My Account"};
+  const names: Record<string,string> = {reports:"Dashboard",services:"Services",attendance:"Attendance",members:"Members",migrations:"Migrations",inactivity:"Inactivity Monitoring","follow-ups":"Follow-ups",contributions:"Contributions",baptisms:"Baptisms",accounts:"Accounts",administration:"Administration",profile:"My Profiles",account:"My Account"};
   return names[pathname.split("/")[2]] ?? "UPC Connect";
 }
 
@@ -34,6 +34,7 @@ const routeHeadings: Record<string, [title: string, back?: string, backLabel?: s
   "members/new": ["New Member", "members"],
   "members/invite": ["Connect Members to Account", "members"],
   "members/migrations": ["Migration Records"],
+  "migrations": ["Migrations"],
   "members/:id": ["Member Records", "members"],
   "members/:id/edit": ["Edit Church Information", "members/:id", "Member Records"],
   "members/:id/migrations": ["Member Migration History"],
@@ -60,6 +61,10 @@ const routeHeadings: Record<string, [title: string, back?: string, backLabel?: s
   "accounts/staff/new": ["New Staff Account", "accounts/staff", "Staff Accounts"],
   "accounts/staff/:id": ["Staff Account", "accounts/staff", "Staff Accounts"],
   "accounts/:id": ["Account Details", "accounts"],
+  "administration/landing-page": ["Landing Page", "administration"],
+  "administration/imports": ["Historical Imports", "administration"],
+  "administration/exports": ["Data Exports", "administration"],
+  "administration/logs": ["System Activity", "administration"],
   "administration/branches": ["Church Branches", "administration"],
   "administration/branches/new": ["Add Branch", "administration/branches", "Church Branches"],
   "administration/branches/:id/edit": ["Edit Church Branch", "administration/branches", "Church Branches"],
@@ -72,6 +77,7 @@ const routeHeadings: Record<string, [title: string, back?: string, backLabel?: s
   "administration/profile-fields": ["Profile Fields", "administration"],
   "administration/roles": ["Roles & Permissions", "administration"],
   "administration/roles/new": ["Add Role", "administration/roles", "Roles & Permissions"],
+  "administration/roles/:id/members": ["Role Assignments", "administration/roles", "Roles & Permissions"],
   "administration/roles/:id": ["Role Details", "administration/roles", "Roles & Permissions"],
   "profile/:id": ["My Profile", "profile"],
   "profile/:id/edit": ["Edit Profile", "profile/:id", "My Profile"],

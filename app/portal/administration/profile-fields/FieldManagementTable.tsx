@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FormActions } from "@/components/ui/form-actions";
+import { FormField } from "@/components/ui/form-field";
 import { Dialog } from "@/components/ui/dialog";
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from "@/components/ui/table";
 import { useEffect, useState } from "react";
@@ -630,34 +632,26 @@ export default function FieldManagementTable({
         </Table>
       </div>
       {showAddField && (
-        <Dialog open={showAddField} onClose={() => setShowAddField(false)} labelledBy="add-field-title" describedBy="add-field-description" className="max-w-lg">
+        <Dialog open={showAddField} onClose={() => setShowAddField(false)} labelledBy="add-field-title" className="max-w-lg">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id="add-field-title" className="font-body text-xl font-semibold text-[#203264]">
+                <h2 id="add-field-title" className="font-radio-canada text-base font-semibold text-[#203264]">
                   Add Custom Field
                 </h2>
-
-                <p id="add-field-description" className="mt-1 text-sm text-muted-foreground">
-                  Create a new field for member profiles.
-                </p>
               </div>
 
               <Button
                 type="button"
                 onClick={() => setShowAddField(false)}
-                variant="ghost" size="icon" aria-label="Close add field"
+                variant="ghost" size="icon" className="size-7 rounded-full" aria-label="Close add field"
               >
-                <X className="h-5 w-5" />
+                <X className="size-4" />
               </Button>
             </div>
 
             {errorMessage && <FeedbackMessage id="new-field-error" className="mt-4">{errorMessage}</FeedbackMessage>}
-            <div className="mt-6 space-y-4">
-              <div>
-                <label htmlFor="new-field-label" className="mb-1.5 block text-sm font-medium text-[#203264]">
-                  Field Label
-                </label>
-
+            <div className="mt-4 space-y-4">
+              <FormField label="Field Label" htmlFor="new-field-label">
                 <Input
                   id="new-field-label"
                   data-dialog-initial-focus
@@ -667,20 +661,14 @@ export default function FieldManagementTable({
                   value={newFieldLabel}
                   onChange={(event) => setNewFieldLabel(event.target.value)}
                   placeholder="e.g. Occupation"
-                  className="w-full rounded-xl border px-3 py-2.5 outline-none transition focus:border-[#5D94E8]"
                 />
-              </div>
+              </FormField>
 
-              <div>
-                <label htmlFor="new-field-type" className="mb-1.5 block text-sm font-medium text-[#203264]">
-                  Input Type
-                </label>
-
+              <FormField label="Input Type" htmlFor="new-field-type">
                 <Select
                   id="new-field-type"
                   value={newFieldType}
                   onChange={(event) => setNewFieldType(event.target.value)}
-                  className="w-full rounded-xl border bg-white px-3 py-2.5 outline-none transition focus:border-[#5D94E8]"
                 >
                   <option value="text">Text</option>
                   <option value="email">Email</option>
@@ -691,10 +679,10 @@ export default function FieldManagementTable({
                   <option value="textarea">Textarea</option>
                   <option value="checkbox">Checkbox</option>
                 </Select>
-              </div>
+              </FormField>
             </div>
 
-            <div className="mt-6 flex justify-end gap-3">
+            <FormActions className="mt-4">
               <Button
                 type="button"
                 onClick={() => setShowAddField(false)}
@@ -710,7 +698,7 @@ export default function FieldManagementTable({
               >
                 Add Field
               </Button>
-            </div>
+            </FormActions>
         </Dialog>
       )}
 

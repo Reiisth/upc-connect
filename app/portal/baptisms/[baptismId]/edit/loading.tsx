@@ -1,2 +1,5 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
-export default function Loading() { return <PageSkeleton kind="form" fields={8} metrics={0} columns={5} label="baptisms edit" />; }
+import { BaptismFormSkeleton } from "../../BaptismFormSkeleton";
+
+export default function Loading() {
+  return <BaptismFormSkeleton editing />;
+}

@@ -1,64 +1,24 @@
 import Image from "next/image";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
-export function RecoveryLayout({ children }: { children: ReactNode }) {
+export function RecoveryLayout({ children, subtitle = "Unified Portal" }: { children: ReactNode; subtitle?: string }) {
   return (
-    <main className="min-h-screen bg-white lg:grid lg:grid-cols-2">
-      <section className="hidden bg-gradient-to-br from-[#5D94E8] to-[#203264] p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="flex items-center gap-3">
-          <Image
-            src="/upc-logo.webp"
-            alt="UPC Batangas"
-            width={52}
-            height={52}
-            className="h-13 w-13 object-contain"
-          />
-          <div>
-            <p className="font-heading text-xl font-semibold">UPC CONNECT</p>
-            <p className="text-sm text-white/70">
-              United Pentecostal Church Batangas
-            </p>
-          </div>
+    <div className="flex min-h-dvh flex-col bg-[#EEF3FB]">
+      <header className="border-b border-[#DCE7F8] bg-white/95">
+        <div className="mx-auto flex min-h-16 max-w-6xl items-center px-4 py-2 sm:px-6 lg:px-8">
+          <Link href="/" className="inline-flex min-w-0 items-center gap-1 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            <Image src="/upc-logo.webp" alt="" width={42} height={42} priority className="size-10 shrink-0 object-contain" />
+            <span className="min-w-0">
+              <span className="block font-heading text-base font-semibold leading-none text-[#203264] sm:text-lg">UPC CONNECT</span>
+              <span className={subtitle === "Unified Portal" ? "-mt-0.5 block text-xs leading-none text-slate-600" : "block text-xs leading-none text-slate-600"}>{subtitle}</span>
+            </span>
+          </Link>
         </div>
-
-        <div className="max-w-lg">
-          <h2 className="font-body text-4xl font-semibold leading-tight">
-            One church.
-            <br />
-            One connected community.
-          </h2>
-          <p className="mt-5 max-w-md text-sm leading-7 text-white/75">
-            Recover access to your account and stay connected to your church
-            community.
-          </p>
-        </div>
-
-        <p className="text-xs text-white/50">UPC Batangas</p>
-      </section>
-
-      <section className="flex min-h-screen items-center justify-center bg-[#EEF3FB] px-5 py-10 sm:px-8">
-        <div className="w-full max-w-md">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <Image
-              src="/upc-logo.webp"
-              alt="UPC Batangas"
-              width={48}
-              height={48}
-              className="h-12 w-12 object-contain"
-            />
-            <div>
-              <p className="font-heading text-lg font-semibold text-[#203264]">
-                UPC CONNECT
-              </p>
-              <p className="text-xs text-muted-foreground">
-                United Pentecostal Church Batangas
-              </p>
-            </div>
-          </div>
-
-          {children}
-        </div>
-      </section>
-    </main>
+      </header>
+      <main className="flex flex-1 items-center justify-center bg-[radial-gradient(ellipse_at_top_right,#D9E8FC,transparent_62%)] px-4 py-8 sm:px-6 sm:py-12">
+        <div className="w-full max-w-md">{children}</div>
+      </main>
+    </div>
   );
 }

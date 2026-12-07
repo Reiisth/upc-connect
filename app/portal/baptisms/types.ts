@@ -1,3 +1,5 @@
+export const BAPTISM_PAGE_SIZE = 10;
+
 export const BAPTISM_TYPES = [
   "water",
   "holy_ghost",

@@ -1,11 +1,12 @@
 "use client";
 import { ListLoadingBoundary } from "@/components/ui/list-loading-boundary";
+import { AccountListBadge } from "../AccountListBadge";
+import { Pagination } from "@/components/ui/pagination";
 import { ListMetricCard } from "@/components/ui/list-metric-card";
 import { useTableSort } from "@/components/ui/use-table-sort";
 import { TableSortMenu } from "@/components/ui/table-sort-menu";
 import { memberNameSortKey } from "@/lib/member-name";
 import type { ReactNode } from "react";
-import { BranchCard } from "@/components/ui/branch-card";
 import { TableFilters } from "@/components/ui/table-filters";
 
 import { useListState } from "@/lib/use-list-state";
@@ -40,6 +41,8 @@ import { TableActionButton } from "@/components/ui/table-action-button";
 import { TableColumnFilter } from "@/components/ui/table-column-filter";
 import { PageBranchFilter, usePageBranchFilter } from "@/components/ui/page-branch-filter";
 
+const PAGE_SIZE = 10;
+
 type Account = {
   canChangeAccount: boolean;
   userId: string;
@@ -63,8 +66,8 @@ export default function MemberAccountsTable({
   canRestore,
   canLinkAccount,
   actions,
-  introduction,
-}: MemberAccountsTableProps & { actions?: ReactNode; introduction?: ReactNode }) {
+}: MemberAccountsTableProps & { actions?: ReactNode }) {
+  const [page, setPage] = useListState("page", 1);
   const [search, setSearch] = useListState("search", "");
   const [memberCountFilter, setMemberCountFilter] = useListState("memberCountFilter", "all");
   const [sortBy, setSortBy] = useListState("sortBy", "email-asc");
@@ -163,6 +166,7 @@ export default function MemberAccountsTable({
   const hasClearableFilters = hasFilters || sortBy !== "email-asc";
 
   function clearFilters() {
+    setPage(1);
     setBranch("all");
     setSearch("");
     setMemberCountFilter("all");
@@ -171,12 +175,11 @@ export default function MemberAccountsTable({
   }
 
   const columnLabels = ["Email","Linked Members","Count","Actions"];
-  const tableSort = useTableSort(columnLabels);
+  const tableSort = useTableSort(columnLabels, () => setPage(1));
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filteredAccounts.length / PAGE_SIZE)));
   return (
     <div className="space-y-4">
-      <BranchCard />
       <ListLoadingBoundary busy={actionLoading} title="Updating member accounts...">
-      {introduction}
       {/* SUMMARY */}
       <div className="grid grid-cols-2 gap-3">
         <ListMetricCard label="Member Accounts" value={filteredAccounts.length} icon={<UserRoundCog className="h-4 w-4" />} featured />
@@ -188,15 +191,15 @@ export default function MemberAccountsTable({
       <TableToolbar actions={actions}>
         <SearchInput
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => { setSearch(event.target.value); setPage(1); }}
             aria-label="Search member accounts"
             placeholder="Search by email or member name..."
           />
 
 
 
-      <TableFilters activeCount={[localBranch !== "all", statusFilter !== "active", memberCountFilter !== "all"].filter(Boolean).length}><PageBranchFilter value={localBranch} onChange={setBranch} /><TableColumnFilter label="Account Status" value={statusFilter} onChange={setStatusFilter} options={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }, { value: "all", label: "All statuses" }]} />
-<TableColumnFilter label="Linked Member Count" value={memberCountFilter} onChange={setMemberCountFilter} options={[{ value: "all", label: "All accounts" }, { value: "single", label: "1 linked member" }, { value: "multiple", label: "Multiple linked members" }]} /></TableFilters>
+      <TableFilters activeCount={[localBranch !== "all", statusFilter !== "active", memberCountFilter !== "all"].filter(Boolean).length}><PageBranchFilter value={localBranch} onChange={value => { setBranch(value); setPage(1); }} /><TableColumnFilter label="Account Status" value={statusFilter} onChange={value => { setStatusFilter(value); setPage(1); }} options={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }, { value: "all", label: "All statuses" }]} />
+<TableColumnFilter label="Linked Member Count" value={memberCountFilter} onChange={value => { setMemberCountFilter(value); setPage(1); }} options={[{ value: "all", label: "All accounts" }, { value: "single", label: "1 linked member" }, { value: "multiple", label: "Multiple linked members" }]} /></TableFilters>
 <TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort member accounts" />
 {hasClearableFilters && <ClearFiltersButton onClick={clearFilters} />}
 </TableToolbar>
@@ -216,7 +219,7 @@ export default function MemberAccountsTable({
           }
         />
       ) : (
-        <Table  mobileCards className="min-w-[760px]" sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
+        <Table pagination={{ page: currentPage, pageSize: PAGE_SIZE }} mobileCards className="min-w-[760px]" sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
           <TableHeader>
             <TableRow>
               <TableHead>Email</TableHead>
@@ -241,16 +244,7 @@ export default function MemberAccountsTable({
                 </TableCell>
 
                 <TableCell data-sort-value={(account.memberSortNames ?? account.members.map(name => memberNameSortKey(name))).slice().sort().join("; ")} data-label="Linked members">
-                  <div className="flex flex-wrap gap-2">
-                    {account.members.map((member) => (
-                      <StatusBadge
-                        key={member}
-                        variant="info"
-                      >
-                        {member}
-                      </StatusBadge>
-                    ))}
-                  </div>
+                  <AccountListBadge items={account.members} label="Linked members" />
                 </TableCell>
 
                 <TableCell data-label="Count">
@@ -308,6 +302,11 @@ export default function MemberAccountsTable({
           </TableBody>
         </Table>
       )}
+      {filteredAccounts.length > 0 && (
+        <Pagination label="Member accounts pagination" page={currentPage} pageSize={PAGE_SIZE}
+          total={filteredAccounts.length} noun="member accounts" onPageChange={setPage} />
+      )}
+
       <ConfirmActionModal
         open={selectedAccount !== null}
         title={
@@ -342,4 +341,3 @@ export default function MemberAccountsTable({
     </div>
   );
 }
-

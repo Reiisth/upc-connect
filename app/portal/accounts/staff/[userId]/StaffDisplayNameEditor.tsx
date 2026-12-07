@@ -1,5 +1,6 @@
 "use client";
 
+import { detailLabelClass, detailValueClass } from "@/components/ui/detail-field-styles";
 import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -89,82 +90,82 @@ export function StaffDisplayNameEditor({
   }
 
   return (
-    <div className="sm:col-span-2 lg:col-span-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-          Display Name
-        </p>
+    <div className="sm:col-span-2">
+      <dt className={`flex items-center gap-1 ${detailLabelClass}`}>
+        Display Name
 
         {canEdit && !isEditing && (
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon"
+            aria-label="Edit display name"
+            className="size-6 rounded-full"
             onClick={startEditing}
             disabled={isPending}
           >
-            <Pencil />
-            Edit
+            <Pencil className="size-3" aria-hidden="true" />
           </Button>
         )}
-      </div>
+      </dt>
 
-      {isEditing ? (
-        <form onSubmit={handleSubmit} className="mt-2 space-y-4">
-          <FormField
-            label="Display Name"
-            htmlFor="staff-display-name"
-            required
-            error={error ?? undefined}
-            description="This account-level name does not change member profile names."
-          >
-            <Input
-              id="staff-display-name"
-              value={draftDisplayName}
-              onChange={(event) => setDraftDisplayName(event.target.value)}
-              maxLength={200}
-              autoComplete="name"
-              disabled={isPending}
-              autoFocus
-            />
-          </FormField>
-
-          <FormActions className="pt-0">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={cancelEditing}
-              disabled={isPending}
+      <dd>
+        {isEditing ? (
+          <form onSubmit={handleSubmit} className="mt-2 space-y-4">
+            <FormField
+              label="Display Name"
+              htmlFor="staff-display-name"
+              required
+              error={error ?? undefined}
             >
-              Cancel
-            </Button>
+              <Input
+                id="staff-display-name"
+                value={draftDisplayName}
+                onChange={(event) => setDraftDisplayName(event.target.value)}
+                maxLength={200}
+                autoComplete="name"
+                disabled={isPending}
+                autoFocus
+              />
+            </FormField>
 
-            <Button type="submit" loading={isPending} disabled={isPending}>
-              {isPending ? "Saving..." : "Save Display Name"}
-            </Button>
-          </FormActions>
-        </form>
-      ) : (
-        <p className="mt-1 text-sm text-slate-800">
-          {savedDisplayName.trim() || "Unnamed Staff"}
-        </p>
-      )}
+            <FormActions>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={cancelEditing}
+                disabled={isPending}
+              >
+                Cancel
+              </Button>
 
-      {!canEdit && (
-        <p className="mt-2 text-sm text-slate-500">
-          {readOnlyReason ??
-            "Display-name editing is unavailable for this account."}
-        </p>
-      )}
+              <Button type="submit" loading={isPending} disabled={isPending}>
+                {isPending ? "Saving..." : "Save Display Name"}
+              </Button>
+            </FormActions>
+          </form>
+        ) : (
+          <p className={detailValueClass}>
+            {savedDisplayName.trim() || "Unnamed Staff"}
+          </p>
+        )}
 
-      {message && !isEditing && (
-        <p
-          role="status"
-          className="mt-2 text-sm text-emerald-700"
-        >
-          {message}
-        </p>
-      )}
+        {!canEdit && (
+          <p className="mt-2 text-sm text-slate-500">
+            {readOnlyReason ??
+              "Display-name editing is unavailable for this account."}
+          </p>
+        )}
+
+        {message && !isEditing && (
+          <p
+            role="status"
+            className="mt-2 text-sm text-emerald-700"
+          >
+            {message}
+          </p>
+        )}
+      </dd>
     </div>
   );
 }

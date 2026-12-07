@@ -1,9 +1,9 @@
 import Link from "@/components/ui/intent-link";
-import { UserPlus } from "lucide-react";
+import { Church, UserPlus } from "lucide-react";
 import { WorkingContextField } from "@/components/ui/working-context-field";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { standardCardPadding } from "@/components/ui/card";
+import { compactFormActions, compactFormGrid, compactFormSection } from "@/components/ui/compact-form-styles";
 import { FormActions } from "@/components/ui/form-actions";
 import { FormField } from "@/components/ui/form-field";
 import { FormSection } from "@/components/ui/form-section";
@@ -19,13 +19,12 @@ export function MemberChurchForm({ action, branches, departments = [], member, e
   departments?: { id: string; name: string; is_active?: boolean }[]; member?: Values; editing?: boolean;
   cancelHref?: string; onCancel?: () => void; pending?: boolean; embedded?: boolean;
 }) {
-  return <form action={action} className="space-y-6">
+  return <form action={action} className="min-w-0">
     {!embedded && <WorkingContextField fallback={cancelHref} />}
-    <FormSection className={embedded ? "border-0 p-0 shadow-none" : editing ? undefined : `rounded-3xl shadow-sm ${standardCardPadding}`}
+    <FormSection className={embedded ? "border-0 p-0 shadow-none" : compactFormSection}
       title={embedded ? undefined : editing ? "Church Information" : "Member Information"}
-      icon={!embedded && !editing ? <UserPlus /> : undefined}
-      description={editing ? "Update church-controlled information." : undefined}>
-      <fieldset disabled={pending} className="grid gap-5 md:grid-cols-2">
+      icon={embedded ? undefined : editing ? <Church /> : <UserPlus />}>
+      <fieldset disabled={pending} className={embedded ? "grid gap-5 md:grid-cols-2" : compactFormGrid}>
         {!editing && (["first_name", "middle_name", "last_name"] as const).map((key) => <FormField key={key} label={{ first_name: "First Name", middle_name: "Middle Name", last_name: "Last Name" }[key]} htmlFor={key} required={key !== "middle_name"}>
           <Input id={key} name={key} defaultValue={member?.[key] ?? ""} maxLength={120} required={key !== "middle_name"} />
         </FormField>)}
@@ -51,7 +50,7 @@ export function MemberChurchForm({ action, branches, departments = [], member, e
           </Select>
         </FormField>}
       </fieldset>
-      <FormActions>
+      <FormActions className={embedded ? undefined : compactFormActions}>
         {onCancel ? <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>Cancel</Button> :
           <Link restoreContext href={cancelHref} className={buttonVariants({ variant: "outline" })}>Cancel</Link>}
         <Button type="submit" disabled={pending || !branches.length}>{pending ? "Saving..." : editing ? "Save Changes" : "Save Member"}</Button>

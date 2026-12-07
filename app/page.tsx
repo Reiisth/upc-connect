@@ -1,183 +1,155 @@
-import Link from "next/link";
 import Image from "next/image";
+import Link from "next/link";
+import { Suspense } from "react";
+import { CHURCH_FACEBOOK_URL } from "@/lib/facebook-links";
+import { getPublicFacebookLivestreamUrl } from "@/lib/public-site-settings";
+import {
+  ArrowRight, BarChart3, CalendarDays, ClipboardCheck, ClipboardPen,
+  Droplets, ExternalLink, HandCoins, ShieldCheck, UsersRound, Video,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, standardCardPadding } from "@/components/ui/card";
+
+const capabilities = [
+  { title: "Member Records", description: "Keep member profiles, branch assignments, and transfer history together.", icon: UsersRound },
+  { title: "Services & Attendance", description: "Schedule services, check people in with QR codes, and review attendance.", icon: CalendarDays },
+  { title: "Member Care", description: "Review attendance patterns, record follow-ups, and see who needs a check-in.", icon: ClipboardPen },
+  { title: "Baptisms", description: "Record and review Water and Holy Ghost baptisms.", icon: Droplets },
+  { title: "Contributions", description: "Record giving and review contributions linked to services or entered separately.", icon: HandCoins },
+  { title: "Dashboard & Reporting", description: "Review trends across branches and export records for church administration.", icon: BarChart3 },
+];
+
+const access = [
+  { title: "Members & Families", description: "View the member profiles linked to your account and update personal information where permitted." },
+  { title: "Church Teams", description: "Open the services, attendance, care, or records tools assigned to your role." },
+  { title: "Church Leaders", description: "Review branch activity, manage access, and report on the areas you oversee." },
+];
+
+const container = "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8";
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-background text-foreground">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Link href="/" className="flex items-center gap-3">
-            <Image
-              src="/upc-logo.webp"
-              alt="UPC Connect"
-              width={44}
-              height={44}
-              priority
-            />
-
-            <span className="font-heading text-lg font-semibold">
-              UPC CONNECT
-            </span>
+    <div className="min-h-screen bg-[#EEF3FB] text-slate-800">
+      <header className="border-b border-[#DCE7F8] bg-white/95">
+        <div className={`${container} flex min-h-16 items-center justify-between gap-3`}>
+          <Link href="/" className="inline-flex min-w-0 items-center gap-1 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            <Image src="/upc-logo.webp" alt="" width={42} height={42} priority className="size-10 shrink-0 object-contain" />
+            <span className="whitespace-nowrap font-heading text-base font-semibold text-[#203264] sm:text-lg">UPC CONNECT</span>
           </Link>
-
-          <nav className="flex items-center gap-4 text-sm">
-            <Link href="#about" className="hover:underline">
-              About
-            </Link>
-
-            <Link href="#services" className="hover:underline">
-              Services
-            </Link>
-
-            <Link
-              href="/login"
-              className="rounded-md bg-primary px-4 py-2 text-primary-foreground"
-            >
-              Member Login
-            </Link>
+          <nav aria-label="Main navigation" className="flex items-center gap-3 sm:gap-6">
+            <Link href="#features" className="hidden text-sm font-medium text-slate-700 hover:text-primary sm:inline-flex">Features</Link>
+            <Link href="#access" className="hidden text-sm font-medium text-slate-700 hover:text-primary md:inline-flex">Account access</Link>
+            <Button asChild size="sm"><Link href="/login">Sign in <ArrowRight aria-hidden="true" /></Link></Button>
           </nav>
         </div>
       </header>
 
-      <section className="relative overflow-hidden bg-brand-gradient">
-        <div className="absolute inset-0 bg-black/10" />
-
-        <div className="relative mx-auto grid min-h-[65vh] max-w-6xl items-center gap-10 px-5 py-12 text-white sm:px-6 sm:py-16 md:grid-cols-2 md:py-20">
-          <div>
-            <div className="mb-6 inline-flex items-center gap-3 rounded-full border border-white/20 bg-white/10 px-4 py-2 backdrop-blur">
-              <Image
-                src="/upc-logo.webp"
-                alt="UPC Connect logo"
-                width={34}
-                height={34}
-              />
-
-              <span className="text-sm font-medium">
-                United Pentecostal Church Batangas
-              </span>
-            </div>
-
-            <h1 className="max-w-2xl text-3xl font-bold leading-tight tracking-tight sm:text-4xl md:text-6xl">
-              Stay connected with your church community.
-            </h1>
-
-            <p className="mt-6 max-w-xl text-lg leading-8 text-white/80">
-              UPC Connect brings member information, church records, and family
-              profiles together in one secure and accessible system.
-            </p>
-
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link
-                href="/login"
-                className="rounded-lg bg-white px-6 py-3 font-semibold text-[#203264] transition hover:bg-white/90"
-              >
-                Access Member Portal
-              </Link>
-
-              <Link
-                href="#about"
-                className="rounded-lg border border-white/40 px-6 py-3 font-semibold text-white transition hover:bg-white/10"
-              >
-                Learn More
-              </Link>
-            </div>
-          </div>
-
-          <div className="flex justify-center md:justify-end">
-            <div className="w-full max-w-md rounded-3xl border border-white/20 bg-white/10 p-8 shadow-2xl backdrop-blur-md">
-              <div className="rounded-2xl bg-white p-6 text-foreground shadow-lg">
-                <div className="flex items-center gap-4">
-                  <Image
-                    src="/upc-logo.webp"
-                    alt="UPC Connect"
-                    width={56}
-                    height={56}
-                  />
-
-                  <div>
-                    <p className="text-sm text-muted-foreground">Welcome to</p>
-                    <h2 className="text-2xl font-semibold text-[#203264]">
-                      UPC Connect
-                    </h2>
-                  </div>
-                </div>
-
-                <div className="mt-6 space-y-3">
-                  <div className="rounded-xl bg-[#EEF3FB] p-4">
-                    <p className="font-semibold text-[#203264]">Member Profiles</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Access the member profiles connected to your account.
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl bg-[#EEF3FB] p-4">
-                    <p className="font-semibold text-[#203264]">Family Access</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Manage multiple family member profiles from one account.
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl bg-[#EEF3FB] p-4">
-                    <p className="font-semibold text-[#203264]">Secure Records</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Keep important church information organized and accessible.
-                    </p>
-                  </div>
-                </div>
+      <main>
+        <section className="border-b border-[#DCE7F8] bg-[radial-gradient(ellipse_at_top_right,#D9E8FC,transparent_62%)]" aria-labelledby="home-title">
+          <div className={`${container} grid items-center gap-8 py-12 sm:py-16 lg:grid-cols-[1.15fr_1fr] lg:gap-14 lg:py-24`}>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[#365FA6]">United Pentecostal Church Batangas City and Bauan</p>
+              <h1 id="home-title" className="mt-3 max-w-xl font-radio-canada text-4xl font-semibold leading-[1.06] tracking-tight text-[#203264] sm:text-5xl lg:text-6xl">
+                Church operations in one place
+              </h1>
+              <p className="mt-5 max-w-lg text-base leading-relaxed text-slate-700 sm:text-lg">
+                UPC Connect helps our branches manage services, attendance, member care, and church records. Members and families can also access the profiles linked to their accounts.
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <Button asChild size="lg"><Link href="/login">Sign in to UPC Connect <ArrowRight aria-hidden="true" /></Link></Button>
+                <Suspense fallback={null}><LivestreamLink /></Suspense>
+                <Button asChild variant="ghost" size="lg"><Link href="#features">Explore features</Link></Button>
               </div>
             </div>
+
+            <Card className="border-[#D8E6FA] bg-gradient-to-br from-[#EDF4FF] via-white to-white shadow-sm">
+              <CardContent className={`${standardCardPadding} space-y-4 sm:p-6`}>
+                <div className="flex items-center gap-3 border-b border-[#E5EEFC] pb-4">
+                  <ClipboardCheck className="size-6 shrink-0 text-[#365FA6]" aria-hidden="true" />
+                  <h2 className="font-radio-canada text-xl font-semibold text-[#203264]">From service to follow-up</h2>
+                </div>
+                <ol className="space-y-2">
+                  {[
+                    { title: "Schedule a service", description: "Set the branch, service type, date, and time.", icon: CalendarDays },
+                    { title: "Record attendance", description: "Check people in by QR code or enter attendance manually.", icon: ClipboardCheck },
+                    { title: "Review and follow up", description: "See attendance trends and record the next step for members who need care.", icon: ClipboardPen },
+                  ].map(({ title, description, icon: Icon }) => (
+                    <li key={title} className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4">
+                      <Icon className="mt-0.5 size-5 shrink-0 text-[#365FA6]" aria-hidden="true" />
+                      <div>
+                        <h3 className="font-radio-canada text-base font-semibold text-[#203264]">{title}</h3>
+                        <p className="mt-0.5 text-sm leading-relaxed text-slate-600">{description}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </CardContent>
+            </Card>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section id="about" className="border-t bg-muted/20">
-        <div className="mx-auto max-w-6xl px-6 py-16">
-          <h2 className="text-3xl font-bold">About UPC Connect</h2>
-
-          <p className="mt-4 max-w-3xl text-muted-foreground">
-            UPC Connect is the integrated church management system of United
-            Pentecostal Church Batangas, designed to make member information
-            and church records easier to manage and access.
-          </p>
-        </div>
-      </section>
-
-      <section id="services">
-        <div className="mx-auto max-w-6xl px-6 py-16">
-          <h2 className="text-3xl font-bold">Built for the church community</h2>
-
-          <div className="mt-8 grid gap-6 md:grid-cols-3">
-            <div className="rounded-xl border p-6">
-              <h3 className="font-semibold">For Members</h3>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Access personal church information through a secure member
-                account.
-              </p>
-            </div>
-
-            <div className="rounded-xl border p-6">
-              <h3 className="font-semibold">For Families</h3>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Manage multiple linked member profiles conveniently from one
-                account.
-              </p>
-            </div>
-
-            <div className="rounded-xl border p-6">
-              <h3 className="font-semibold">For UPC Batangas</h3>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Maintain organized, centralized, and secure church records.
-              </p>
-            </div>
+        <section id="features" className={`${container} scroll-mt-6 py-12 sm:py-16`} aria-labelledby="features-title">
+          <h2 id="features-title" className="font-radio-canada text-3xl font-semibold tracking-tight text-[#203264]">What you can do</h2>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {capabilities.map(({ title, description, icon: Icon }) => (
+              <Card key={title}>
+                <CardContent className={`${standardCardPadding} flex h-full items-start gap-3`}>
+                  <Icon className="mt-0.5 size-5 shrink-0 text-[#365FA6]" aria-hidden="true" />
+                  <div>
+                    <h3 className="font-radio-canada text-base font-semibold text-[#203264]">{title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-600">{description}</p>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      <footer className="border-t">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <p>© UPC Batangas. UPC Connect.</p>
+        <section id="access" className={`${container} scroll-mt-6 pb-12 sm:pb-16`} aria-labelledby="access-title">
+          <Card className="border-[#D8E6FA]">
+            <CardContent className={`${standardCardPadding} sm:p-6 lg:p-8`}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="size-5 shrink-0 text-[#365FA6]" aria-hidden="true" />
+                  <h2 id="access-title" className="font-radio-canada text-2xl font-semibold text-[#203264]">Account access</h2>
+                </div>
+                <Button asChild variant="outline"><Link href="/login">Sign in <ArrowRight aria-hidden="true" /></Link></Button>
+              </div>
+              <div className="mt-5 grid gap-4 border-t border-slate-200 pt-5 md:grid-cols-3">
+                {access.map(({ title, description }) => (
+                  <div key={title}>
+                    <h3 className="font-radio-canada font-semibold text-[#203264]">{title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-600">{description}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-5 text-sm text-slate-600">Need account access? Contact your church administrator.</p>
+            </CardContent>
+          </Card>
+        </section>
+      </main>
+
+      <footer className="border-t border-[#DCE7F8] bg-white/80">
+        <div className={`${container} flex flex-wrap items-center justify-between gap-3 py-5 text-sm text-slate-600`}>
+          <p>United Pentecostal Church Batangas City and Bauan</p>
+          <div className="flex flex-wrap gap-4">
+            <a href={CHURCH_FACEBOOK_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded font-medium text-[#365FA6] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              Church Facebook Page <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
+            <Link href="#home-title" className="rounded text-[#365FA6] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Back to top</Link>
+          </div>
         </div>
       </footer>
-    </main>
+    </div>
   );
+}
+
+
+async function LivestreamLink() {
+  const url = await getPublicFacebookLivestreamUrl();
+  if (!url) return null;
+
+  return <Button asChild variant="outline" size="lg">
+    <a href={url} target="_blank" rel="noopener noreferrer"><Video aria-hidden="true" />Watch Livestream</a>
+  </Button>;
 }

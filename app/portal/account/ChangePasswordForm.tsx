@@ -88,7 +88,7 @@ export default function ChangePasswordForm() {
       ref={formRef}
       noValidate
       onSubmit={handleSubmit}
-      className="max-w-xl space-y-5"
+      className="space-y-4"
     >
       {error && <FeedbackMessage tabIndex={-1} data-password-error>{error}
         {Object.keys(fieldErrors).length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">{Object.entries(fieldErrors).map(([id,message]) => <li key={id}><a className="underline" href={`#${id}`} onClick={event => { event.preventDefault();formRef.current?.querySelector<HTMLElement>(`#${id}`)?.focus(); }}>{message}</a></li>)}</ul>}

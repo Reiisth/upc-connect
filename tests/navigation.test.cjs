@@ -66,6 +66,16 @@ test('desktop navigation groups workspaces and personal destinations', () => {
     'Baptisms', 'Contributions', 'Accounts', 'Administration', 'My Profiles', 'My Account']) assert.ok(html.includes(label), label);
 });
 
+test('Migrations is a separate People & Care destination gated by members.view', () => {
+  for (const variant of ['desktop', 'mobile']) {
+    const html = nav('/portal/migrations', ['members.view'], variant);
+    assert.match(html, /href="\/portal\/migrations" aria-current="page"[^>]*aria-label="Migrations"/);
+    assert.doesNotMatch(nav('/portal/migrations', ['follow_ups.view'], variant), /href="\/portal\/migrations"/);
+  }
+  const { portalRouteHeading } = loadTypeScript('lib/portal-branch.ts');
+  assert.equal(portalRouteHeading('/portal/migrations').title, 'Migrations');
+});
+
 test('Member Care has one navigation entry and respects monitoring-only access', () => {
   const both = nav('/portal/inactivity', ['inactivity.view', 'follow_ups.view']);
   assert.match(both, /href="\/portal\/follow-ups" aria-current="page"[^>]*aria-label="Member Care"/);

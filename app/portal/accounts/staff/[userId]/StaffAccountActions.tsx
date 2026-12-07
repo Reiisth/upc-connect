@@ -77,7 +77,7 @@ export function StaffAccountActions({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-3">
         {canPerformAction ? (
           <Button
             type="button"

@@ -60,7 +60,7 @@ export async function getMigrationEvents(filters: { memberId?: string; page?: nu
   const currentPage = Number.isSafeInteger(filters.page) && filters.page! > 0 ? Math.min(filters.page!,100000) : 1;
   if (filters.kind && !["transfer","departure","return"].includes(filters.kind)) throw new Error("Select a valid movement type.");
   if (filters.branch && !ids.includes(filters.branch)) throw new Error("Selected branch is outside your access.");
-  if (filters.from || filters.to) resolveAnalyticsDateRange({ preset: "custom", from: filters.from ?? "0001-01-01", to: filters.to ?? "9999-12-31" });
+  if (filters.from || filters.to) resolveAnalyticsDateRange({ preset: "custom", from: filters.from || "0001-01-01", to: filters.to || "9999-12-31" });
   if (!ids.length) return { rows: [] as (MigrationEvent & {from_branch_id:string|null;to_branch_id:string|null})[], total: 0, page: 1 };
   // Branch IDs come from trusted database scope, never directly from URL input.
   const selected = filters.branch ? [filters.branch] : ids;

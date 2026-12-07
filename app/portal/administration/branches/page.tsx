@@ -1,6 +1,6 @@
 import { selectPortalBranches } from "@/lib/portal-branch-server";
 import { cacheLife, cacheTag } from "next/cache";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
@@ -31,7 +31,7 @@ import { BranchLifecycleAction } from "./BranchLifecycleAction";
 
 export default function BranchesPage() {
   return (
-    <Suspense fallback={<PageSkeleton kind="table" fields={6} metrics={0} columns={5} label="administration branches" />}>
+    <Suspense fallback={<Loading />}>
       <BranchesContent />
     </Suspense>
   );
@@ -79,16 +79,17 @@ async function BranchesContent() {
         backLabel="Back to Administration"
         inTopBar
         title="Church Branches"
-        description="Create, edit, and manage the church branches available in UPC Connect."
-        action={canManageBranches ? (
+      />
+      {canManageBranches ? (
+          <div className="flex justify-end">
           <Button asChild>
             <Link href="/portal/administration/branches/new">
               <Plus />
               Add Branch
             </Link>
           </Button>
-        ) : undefined}
-      />
+          </div>
+        ) : null}
 
       {!branches || branches.length === 0 ? (
         <EmptyState

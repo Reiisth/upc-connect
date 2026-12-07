@@ -4,8 +4,7 @@ import { HandCoins, MapPin } from "lucide-react";
 import { BranchCard } from "@/components/ui/branch-card";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
-import { FadingScrollArea } from "@/components/ui/fading-scroll-area";
+import Loading from "./loading";
 import { hasPermission } from "@/lib/permissions";
 import { formatServiceDate } from "@/lib/service-formatting";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -14,22 +13,12 @@ import { requireContributionsPermission } from "../../../contributions/access";
 import { createServiceContribution } from "../../../contributions/actions";
 import { ContributionForm } from "../../../contributions/ContributionForm";
 import { loadContributionOptions } from "../../../contributions/data";
-import { Card, CardContent, CardTitle, standardCardPadding } from "@/components/ui/card";
-import { contributorName, formatContributionAmount, formatContributionType, formatMemberName, type ContributorType } from "../../../contributions/types";
-
-type RecentContribution = {
-  id: string;
-  amount: string | number;
-  contribution_type: string;
-  contributor_type: ContributorType;
-  visitor_name: string | null;
-  member: Parameters<typeof formatMemberName>[0] | null;
-};
+import { loadRecentContributions, RecentContributions } from "../../../contributions/RecentContributions";
 
 type Props = { params: Promise<{ serviceId: string }> };
 
 export default function RecordServiceContributionsPage({ params }: Props) {
-  return <Suspense fallback={<PageSkeleton kind="form" fields={6} label="contribution recording" />}>
+  return <Suspense fallback={<Loading />}>
     <RecordContributionContent params={params} />
   </Suspense>;
 }
@@ -48,11 +37,7 @@ async function RecordContributionContent({ params }: Props) {
   const canView = hasPermission(access.permissions, "contributions.view");
   const [options, recent] = await Promise.all([
     loadContributionOptions(access, admin, false),
-    canView ? admin.from("financial_contributions")
-      .select("id,amount,contribution_type,contributor_type,visitor_name,member:members(first_name,middle_name,last_name)")
-      .eq("service_id", service.id).eq("church_branch_id", service.churchBranchId)
-      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50)
-      .overrideTypes<RecentContribution[], { merge: false }>() : null,
+    canView ? loadRecentContributions(admin, [service.churchBranchId], service.id) : null,
   ]);
 
   return <PageContainer>
@@ -74,24 +59,7 @@ async function RecordContributionContent({ params }: Props) {
         serviceContext={{ branchId: service.churchBranchId, returnHref: backHref }}
         submitLabel="Save Contribution" />
       </div>
-      {recent && <Card className="lg:min-h-0"><CardContent className={`flex min-h-0 flex-col lg:h-full lg:overflow-hidden ${standardCardPadding}`}>
-        <CardTitle className="flex shrink-0 items-center gap-2 border-b border-slate-200 pb-2">
-          <HandCoins className="size-4 text-[#365FA6]" aria-hidden="true" /><h2>Recent Contributions</h2>
-        </CardTitle>
-        {recent.error ? <p role="status" className="pt-3 text-sm text-slate-600">Unable to load recent contributions.</p>
-          : recent.data?.length ? <FadingScrollArea label="Recent contributions for this service"><ul className="divide-y divide-slate-100 px-4 sm:px-5">
-              {recent.data.map(record => <li key={record.id} className="flex items-start justify-between gap-3 py-3">
-                <div className="min-w-0">
-                  <p className="break-words text-sm font-medium text-[#203264]">{contributorName({
-                    contributorType: record.contributor_type, visitorName: record.visitor_name,
-                    memberName: record.member ? formatMemberName(record.member) : null,
-                  })}</p>
-                  <p className="text-xs text-slate-600">{formatContributionType(record.contribution_type)}</p>
-                </div>
-                <p className="shrink-0 text-right font-semibold tabular-nums text-[#203264]">{formatContributionAmount(record.amount)}</p>
-              </li>)}
-            </ul></FadingScrollArea> : <p className="pt-3 text-sm text-slate-600">No contributions recorded for this service yet.</p>}
-      </CardContent></Card>}
+      {recent && <RecentContributions recent={recent} emptyMessage="No contributions recorded for this service yet." />}
     </div>
     </div>
   </PageContainer>;

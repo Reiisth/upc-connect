@@ -1,4 +1,6 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { Building2 } from "lucide-react";
+import { compactFormActions, compactFormGrid, compactFormSection } from "@/components/ui/compact-form-styles";
+import Loading from "./loading";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -16,7 +18,7 @@ import { PageHeader } from "@/components/ui/page-header";
 
 export default function NewBranchPage() {
   return (
-    <Suspense fallback={<PageSkeleton kind="form" fields={8} metrics={0} columns={5} label="administration branches new" />}>
+    <Suspense fallback={<Loading />}>
       <NewBranchContent />
     </Suspense>
   );
@@ -26,26 +28,26 @@ async function NewBranchContent() {
   await requireAdministrationPermission("branches.manage");
 
   return (
-    <PageContainer>
+    <PageContainer className="max-w-3xl">
       <PageHeader
         backHref="/portal/administration/branches"
         backLabel="Back to Church Branches"
         inTopBar
         title="Add Branch"
-        description="Add a new church branch to UPC Connect."
       />
 
       <form action={createBranch}>
         <FormSection
           title="Branch Information"
-          description="Enter the branch name, code, and location details."
+          icon={<Building2 />}
+          className={compactFormSection}
         >
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className={compactFormGrid}>
             <FormField
               label="Branch Name"
               htmlFor="name"
               required
-              className="md:col-span-2"
+              className="sm:col-span-2"
             >
               <Input
                 id="name"
@@ -87,7 +89,7 @@ async function NewBranchContent() {
             <FormField
               label="Street Address"
               htmlFor="street_address"
-              className="md:col-span-2"
+              className="sm:col-span-2"
             >
               <Input
                 id="street_address"
@@ -131,7 +133,7 @@ async function NewBranchContent() {
             </FormField>
           </div>
 
-          <FormActions>
+          <FormActions className={compactFormActions}>
             <Button variant="outline" asChild>
               <Link href="/portal/administration/branches">
                 Cancel

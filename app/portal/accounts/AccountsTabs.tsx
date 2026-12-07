@@ -1,49 +1,35 @@
 "use client";
 
-import Link from "next/link";
+import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { ShieldCheck, Users } from "lucide-react";
-import { hasPermission } from "@/lib/permissions";
-import type { PermissionKey } from "@/lib/permissions";
+import { BranchCard } from "@/components/ui/branch-card";
+import { PageContainer } from "@/components/ui/page-container";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { hasAnyPermission, hasPermission, type PermissionKey } from "@/lib/permissions";
 
 const tabs = [
-  {
-    label: "Member Accounts",
-    href: "/portal/accounts/members",
-    icon: Users,
-  },
-  {
-    label: "Staff Accounts",
-    href: "/portal/accounts/staff",
-    icon: ShieldCheck,
-  },
-];
+  { key: "members", label: "Member Accounts", href: "/portal/accounts/members" },
+  { key: "staff", label: "Staff Accounts", href: "/portal/accounts/staff" },
+] as const;
 
-export default function AccountsTabs({ permissions }: { permissions: readonly PermissionKey[] }) {
+export default function AccountsTabs({ permissions, children }: {
+  permissions: readonly PermissionKey[];
+  children: ReactNode;
+}) {
   const pathname = usePathname();
-  const visibleTabs = tabs.filter((tab) => tab.href !== "/portal/accounts/members" || hasPermission(permissions, "accounts.view"));
+  const active = tabs.find(tab => tab.href === pathname);
+  if (!active) return children;
+
+  const visibleTabs = tabs.filter(tab => tab.key === "members"
+    ? hasPermission(permissions, "accounts.view")
+    : hasAnyPermission(permissions, ["accounts.view", "accounts.manage_branch_access"]));
+  if (!visibleTabs.some(tab => tab.key === active.key)) return children;
 
   return (
-    <nav aria-label="Account sections" className="ui-tab-list inline-flex flex-wrap">
-      {visibleTabs.map((tab) => {
-        const Icon = tab.icon;
-
-        const active =
-          pathname === tab.href ||
-          pathname.startsWith(`${tab.href}/`);
-
-        return (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            aria-current={active ? "page" : undefined}
-            className="ui-tab-trigger"
-          >
-            <Icon className="h-4 w-4" />
-            {tab.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <PageContainer className="space-y-4 sm:space-y-4">
+      <BranchCard />
+      <WorkspaceTabs label="Account sections" active={active.key} tabs={visibleTabs} />
+      <div>{children}</div>
+    </PageContainer>
   );
 }

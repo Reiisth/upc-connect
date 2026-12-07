@@ -319,3 +319,28 @@ test('inactive administrator assignments remain protected and a manager with no 
   const empty = harness({ branchIds: [] });
   assert.equal((await empty.load('app/portal/accounts/target-scope.ts').getAccountTargetScopes(empty.access, empty.admin)).size, 0);
 });
+
+
+test('role assignments require account access and expose only in-scope assigned identities', async () => {
+  const file = 'app/portal/administration/roles/assignments.ts';
+  const h = harness({ permissions: ['roles.view', 'accounts.view'] });
+  const api = h.load(file);
+  const staff = await api.loadRoleAssignments(h.access, 'custom');
+  assert.deepEqual(Array.from(staff.accounts, row => row.id).sort(), ['local-staff', 'mixed', 'partial']);
+  const partial = staff.accounts.find(row => row.id === 'partial');
+  assert.deepEqual(Array.from(partial.members), ['partial-a Person']);
+
+  const members = await api.loadRoleAssignments(h.access, 'member');
+  assert.deepEqual(Array.from(members.accounts, row => row.id).sort(), ['branchless', 'local-member', 'mixed', 'partial']);
+
+  const deniedAccount = harness({ permissions: ['roles.view'] });
+  await assert.rejects(deniedAccount.load(file).loadRoleAssignments(deniedAccount.access, 'custom'), denied);
+  assert.equal(deniedAccount.events.some(event => event.table === 'user_roles'), false);
+
+  const branchManager = harness({ permissions: ['roles.view', 'accounts.manage_branch_access'] });
+  const managerAPI = branchManager.load(file);
+  const managerView = await managerAPI.loadRoleAssignments(branchManager.access, 'custom');
+  assert.ok(managerView.accounts.length > 0);
+  assert.ok(managerView.accounts.every(account => account.members.length === 0));
+  await assert.rejects(managerAPI.loadRoleAssignments(branchManager.access, 'member'), denied);
+});

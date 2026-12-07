@@ -110,20 +110,19 @@ async function CachedContent(serviceId: string, queryParams?: Awaited<Props["sea
         </div>
       </div>
       <ServiceStatusIcon status={status} />
-    </div>}>
+    </div>} actionsLabel="Service actions" actions={(canChangeStatus || canDelete) && <>
+        {canEdit && status === "scheduled" && <Button size="sm" variant="outline" asChild>
+          <Link preserveContext href={`/portal/services/${service.id}/edit`}><Pencil aria-hidden="true" />Edit Service</Link>
+        </Button>}
+        {canChangeStatus && <ServiceLifecycleActions id={service.id} status={status} toolbar />}
+        {canDelete && <DeleteServiceAction serviceId={service.id} name={service.name} onDetailPage />}
+    </>}>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
         <div><dt className="text-sm text-slate-500">Date</dt><dd>{new Date(`${service.service_date}T00:00:00+08:00`).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" })}</dd></div>
         <div><dt className="text-sm text-slate-500">Start time (Asia/Manila)</dt><dd>{service.start_time ? new Date(`2000-01-01T${service.start_time}+08:00`).toLocaleTimeString("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }) : "Not set"}</dd></div>
         <div><dt className="text-sm text-slate-500">End time (Asia/Manila)</dt><dd>{end ? end.toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" }) : status === "ongoing" ? "In progress" : "Not recorded"}</dd></div>
         <div><dt className="text-sm text-slate-500">Duration</dt><dd className="tabular-nums text-[#203264]">{duration}</dd></div>
       </dl>
-      {(canChangeStatus || canDelete) && <div role="group" aria-label="Service actions" className="mt-4 flex flex-wrap items-center justify-start gap-2 border-t border-[#E5EEFC] pt-3">
-        {canEdit && status === "scheduled" && <Button size="sm" variant="outline" asChild>
-          <Link preserveContext href={`/portal/services/${service.id}/edit`}><Pencil aria-hidden="true" />Edit Service</Link>
-        </Button>}
-        {canChangeStatus && <ServiceLifecycleActions id={service.id} status={status} toolbar />}
-        {canDelete && <DeleteServiceAction serviceId={service.id} name={service.name} onDetailPage />}
-      </div>}
     </BranchCard>
     {activeTab && <ServiceRecordsTabs tabs={tabs.map(tab => ({ ...tab, href: tabHref(tab.id) }))} activeTab={activeTab}>
       {activeTab === "attendance" && attendees && <div className="space-y-3">

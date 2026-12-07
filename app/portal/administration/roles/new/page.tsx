@@ -1,4 +1,4 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { Suspense } from "react";
 
 
@@ -13,7 +13,7 @@ import { getActivePermissions } from "../data";
 
 export default function NewRolePage() {
   return (
-    <Suspense fallback={<PageSkeleton kind="form" fields={5} metrics={0} columns={5} label="administration roles new" />}>
+    <Suspense fallback={<Loading />}>
       <NewRoleContent />
     </Suspense>
   );
@@ -36,7 +36,6 @@ async function NewRoleContent() {
         backLabel="Back to Roles & Permissions"
         inTopBar
         title="Add Role"
-        description="Create a custom role without changing any existing role assignments."
       />
 
       <RoleCreateForm

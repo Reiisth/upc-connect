@@ -1,2 +1,5 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
-export default function Loading() { return <PageSkeleton kind="form" fields={8} metrics={0} columns={5} label="administration branches edit" />; }
+import { AdministrationFormSkeleton } from "../../../AdministrationSkeleton";
+
+export default function Loading() {
+  return <AdministrationFormSkeleton label="edit branch" fields={[2, 1, 1, 2, 1, 1, 1]} />;
+}

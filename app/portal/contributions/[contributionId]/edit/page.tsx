@@ -1,4 +1,4 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
@@ -27,7 +27,7 @@ export default function EditContributionPage(
   props: EditContributionPageProps,
 ) {
   return (
-    <Suspense fallback={<PageSkeleton kind="form" fields={8} metrics={0} columns={5} label="contributions edit" />}>
+    <Suspense fallback={<Loading />}>
       <EditContributionContent {...props} />
     </Suspense>
   );
@@ -60,13 +60,12 @@ async function EditContributionContent({
   );
 
   return (
-    <PageContainer>
+    <PageContainer className="max-w-3xl">
       <PageHeader
         backHref="/portal/contributions"
         backLabel="Back to Contributions"
         inTopBar
         title="Edit Contribution"
-        description="Correct contribution details while preserving its historical branch and original recorder."
       />
 
       {!contribution.serviceId && contribution.deletedServiceName &&

@@ -1,4 +1,5 @@
 "use client";
+import { CalendarDays } from "lucide-react";
 import { FeedbackMessage } from "@/components/ui/feedback-message";
 
 import { useState, useTransition } from "react";
@@ -7,6 +8,7 @@ import Link from "@/components/ui/intent-link";
 import { WorkingContextField } from "@/components/ui/working-context-field";
 
 import { Button } from "@/components/ui/button";
+import { compactFormActions, compactFormGrid, compactFormSection } from "@/components/ui/compact-form-styles";
 import { FormActions } from "@/components/ui/form-actions";
 import { FormField } from "@/components/ui/form-field";
 import { FormSection } from "@/components/ui/form-section";
@@ -63,19 +65,19 @@ export function ServiceForm({
       start(async () => { try { const result = await action(data); if(result?.error) setError(result.error); }
         catch(error) { unstable_rethrow(error); setError(error instanceof Error ? error.message : "Unable to save Service."); }
       });
-    }} className="space-y-6">
+    }} className="min-w-0">
       <WorkingContextField fallback="/portal/services" />
       <FormSection
         title="Service Information"
-        description="Schedule a service for one of your assigned active church branches."
+        icon={<CalendarDays />}
+        className={compactFormSection}
       >
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className={compactFormGrid}>
           <FormField
             label="Service Name"
             htmlFor="service-name"
             required
-            className="md:col-span-2"
-            description="Use a clear name that staff can recognize in schedules."
+            className="sm:col-span-2"
           >
             <Input
               id="service-name"
@@ -142,7 +144,7 @@ export function ServiceForm({
             label="Church Branch"
             htmlFor="church-branch"
             required
-            className="md:col-span-2"
+            className="sm:col-span-2"
             description="Only active branches assigned to your account are available. Branch changes lock after attendance or linked contributions; date changes lock after attendance."
           >
             <Select
@@ -159,7 +161,6 @@ export function ServiceForm({
               {branches.map((branch) => (
                 <option key={branch.id} value={branch.id}>
                   {branch.name}
-                  {branch.code ? ` (${branch.code})` : ""}
                 </option>
               ))}
             </Select>
@@ -168,13 +169,12 @@ export function ServiceForm({
           <FormField
             label="Notes"
             htmlFor="service-notes"
-            className="md:col-span-2"
-            description="Optional notes for staff planning and coordination."
+            className="sm:col-span-2"
           >
             <Textarea
               id="service-notes"
               name="notes"
-              rows={5}
+              rows={3}
               defaultValue={formValues.notes ?? ""}
               placeholder="Add any helpful service notes..."
             />
@@ -182,7 +182,7 @@ export function ServiceForm({
         </div>
 
         {error && <FeedbackMessage>{error}</FeedbackMessage>}
-        <FormActions>
+        <FormActions className={compactFormActions}>
           <Button variant="outline" asChild>
             <Link restoreContext href="/portal/services">Cancel</Link>
           </Button>

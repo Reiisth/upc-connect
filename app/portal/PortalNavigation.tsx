@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   BarChart3,
   CalendarDays,
   ClipboardPen,
@@ -38,6 +39,7 @@ const groups: Group[] = [
   ] },
   { label: "People & Care", items: [
     { label: "Members", href: "/portal/members", icon: UsersRound, requiredPermission: "members.view" },
+    { label: "Migrations", href: "/portal/migrations", icon: ArrowLeftRight, requiredPermission: "members.view" },
     { label: "Member Care", href: "/portal/follow-ups", icon: ClipboardPen,
       canView: permissions => hasAnyPermission(permissions, ["follow_ups.view", "inactivity.view"]) },
   ] },

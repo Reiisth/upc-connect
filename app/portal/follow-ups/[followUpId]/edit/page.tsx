@@ -1,5 +1,5 @@
 import { memberHistoryNavigation, memberRecordsHref } from "@/lib/member-history-navigation";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { Suspense } from "react";
 
 import { notFound } from "next/navigation";
@@ -15,7 +15,7 @@ import FollowUpForm from "../../FollowUpForm";
 
 type Props = { params: Promise<{ followUpId: string }>; searchParams: Promise<{ saved?: string; returnTo?: string | string[] }> };
 export default function EditFollowUpPage(props: Props) {
-  return <Suspense fallback={<PageSkeleton kind="form" fields={8} metrics={0} columns={5} label="follow ups edit" />}><EditFollowUpContent {...props} /></Suspense>;
+  return <Suspense fallback={<Loading />}><EditFollowUpContent {...props} /></Suspense>;
 }
 async function EditFollowUpContent({ params, searchParams }: Props) {
   const access = await requireFollowUpsPermission("follow_ups.update");
@@ -25,9 +25,8 @@ async function EditFollowUpContent({ params, searchParams }: Props) {
   if (!row) notFound();
   const navigation = memberHistoryNavigation(row.memberId, (await searchParams).returnTo, hasPermission(access.permissions, "follow_ups.view") ? memberRecordsHref(row.memberId, "follow-ups") : "/portal", "Back to Follow-up History");
   const back = navigation.backHref;
-  return <PageContainer>
-    <PageHeader inTopBar title="Edit Follow-up" backHref={back} backLabel={navigation.backLabel}
-      description="Correct this historical action. Its original member, branch and recorder remain unchanged." />
+  return <PageContainer className="max-w-3xl">
+    <PageHeader inTopBar title="Edit Follow-up" backHref={back} backLabel={navigation.backLabel} />
     {(await searchParams).saved === "1" && <p role="status" className="text-sm text-emerald-700">Follow-up updated successfully.</p>}
     {!row.branchIsActive ? <EmptyState title="This branch is inactive" description="History is preserved. Corrections require the record’s stored branch to be active." /> :
       <FollowUpForm action={updateFollowUp.bind(null, row.id)} immutable cancelHref={back} caseId={row.caseId ?? undefined}

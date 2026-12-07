@@ -22,8 +22,7 @@ import ModuleMiniDashboard, { type ModuleSummary } from "@/components/module-sum
 
 import {
   ExternalLink,
-  Droplets,
-  Flame,
+  UserRound,
   Pencil,
   SearchX,
 } from "lucide-react";
@@ -37,6 +36,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { ClearFiltersButton } from "@/components/ui/clear-filters-button";
 import { Select } from "@/components/ui/select";
+import { MemberAvatar } from "@/components/ui/member-avatar";
+import { Tooltip } from "@/components/ui/tooltip";
 import { StatusBadge } from "@/components/ui/status-badge";
 import {
   Table,
@@ -50,6 +51,7 @@ import { TableActionButton } from "@/components/ui/table-action-button";
 import { TableColumnFilter } from "@/components/ui/table-column-filter";
 
 import {
+  BAPTISM_PAGE_SIZE,
   BAPTISM_TYPES,
   formatBaptismType,
   type BaptismBranch,
@@ -59,6 +61,7 @@ import {
 
 type BaptismsTableProps = {
   dashboard?: ModuleSummary;
+  allowedTypes?: readonly BaptismType[];
   records: BaptismRecord[];
   branches: BaptismBranch[];
   canUpdateWater: boolean;
@@ -67,14 +70,15 @@ type BaptismsTableProps = {
 
 const baptismTypeVariants: Record<
   BaptismType,
-  "success" | "info"
+  "warning" | "info"
 > = {
   water: "info",
-  holy_ghost: "success",
+  holy_ghost: "warning",
 };
 
 export default function BaptismsTable({
   dashboard,
+  allowedTypes = BAPTISM_TYPES,
   records,
   branches,
   canUpdateWater,
@@ -86,7 +90,9 @@ export default function BaptismsTable({
   const [sortBy] = useListState("sortBy", "newest");
   const [search, setSearch] = useListState("search", "");
   const { branch: branchFilter, localBranch, setBranch, showBranch } = usePageBranchFilter(branches);
-  const [typeFilter, setTypeFilter] = useListState("typeFilter", "all");
+  const [savedTypeFilter, setTypeFilter] = useListState("typeFilter", "all");
+  const singleType = allowedTypes.length === 1 ? allowedTypes[0] : undefined;
+  const typeFilter = !singleType && allowedTypes.some(type => type === savedTypeFilter) ? savedTypeFilter : "all";
   const [dateFrom, setDateFrom] = useListState("dateFrom", dashboard?.from??"");
   const [dateTo, setDateTo] = useListState("dateTo", dashboard?.to??"");
   const [range,setRange]=useListState("range", {from:dashboard?.from??"",to:dashboard?.to??"",includeUndated:!dashboard});
@@ -135,7 +141,7 @@ export default function BaptismsTable({
       return matchesSearch && matchesBranch && matchesType;
     });
   }, [records, search, branchFilter, typeFilter]);
-  const filteredSummary = useMemo(() => summary && summary.from === range.from && summary.to === range.to ? filteredModuleSummary(summary, contextRecords) : undefined, [summary, contextRecords, range.from, range.to]);
+  const filteredSummary = useMemo(() => summary && summary.from === range.from && summary.to === range.to ? filteredModuleSummary(summary, contextRecords, { metricsOnly: true }) : undefined, [summary, contextRecords, range.from, range.to]);
 
   const filteredRecords = useMemo(() => {
     return [...contextRecords]
@@ -154,7 +160,7 @@ export default function BaptismsTable({
       });
   }, [contextRecords, range, sortBy]);
 
-  const pageSize=10,totalPages=Math.max(1,Math.ceil(filteredRecords.length/pageSize));
+  const pageSize=BAPTISM_PAGE_SIZE,totalPages=Math.max(1,Math.ceil(filteredRecords.length/pageSize));
   const currentPage=Math.min(page,totalPages);
   const pageRecords=filteredRecords;
 
@@ -173,7 +179,7 @@ export default function BaptismsTable({
     setTypeFilter("all");
   }
 
-  const allColumnLabels = ["Member","Baptism Type","Branch","Officiated By","Location","Recorded By","Actions"];
+  const allColumnLabels = ["Baptism Date", "Member", "Baptism Type", "Branch", "Officiated By", "Location"];
   const columnLabels = showBranch ? allColumnLabels : allColumnLabels.filter(label => label !== "Branch");
   const tableSort = useTableSort(columnLabels, () => setPage(1));
   return (
@@ -194,7 +200,7 @@ export default function BaptismsTable({
       {introduction}
 
       {summary && !filteredSummary && !rangeError && <p role="status" className="text-sm text-slate-500">Restoring date-range analytics...</p>}
-      {filteredSummary && <ModuleMiniDashboard data={filteredSummary} branchId="all" branches={branchFilter === "all" ? branches : []} branchName={branchFilter === "all" ? "All accessible branches" : branches.find(b => b.id === branchFilter)?.name ?? "Selected branch"} />}
+      {filteredSummary && <ModuleMiniDashboard data={filteredSummary} branchId="all" branchName="" metricsOnly singleBaptismType={singleType} />}
       <TableToolbar actions={actions}>
         <SearchInput
             value={search}
@@ -207,9 +213,9 @@ export default function BaptismsTable({
 
 
 
-      <TableFilters activeCount={Number(localBranch !== "all") + Number(typeFilter !== "all")}><PageBranchFilter branches={branches} value={localBranch} onChange={value => { setBranch(value); setPage(1); }} /><TableColumnFilter label="Baptism Type" value={typeFilter} onChange={value=>{setTypeFilter(value);setPage(1);}} options={[{ value: "all", label: "All baptism types" }, ...BAPTISM_TYPES.map((type) => ({ value: type, label: formatBaptismType(type) }))]} />
+      <TableFilters activeCount={Number(localBranch !== "all") + Number(typeFilter !== "all")}><PageBranchFilter branches={branches} value={localBranch} onChange={value => { setBranch(value); setPage(1); }} />{!singleType && <TableColumnFilter label="Baptism Type" value={typeFilter} onChange={value=>{setTypeFilter(value);setPage(1);}} options={[{ value: "all", label: "All baptism types" }, ...allowedTypes.map((type) => ({ value: type, label: formatBaptismType(type) }))]} />}
 </TableFilters>
-<TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort baptisms" />
+<TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels} label="Sort baptisms" />
 {hasClearableFilters && <ClearFiltersButton onClick={clearFilters} />}
 </TableToolbar>
 
@@ -228,36 +234,32 @@ export default function BaptismsTable({
           }
         />
       ) : (
-        <Table  pagination={{page:currentPage,pageSize}}  mobileCards className="min-w-[1100px]" sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
+        <Table stickyColumn={1} pagination={{page:currentPage,pageSize}}  mobileCards className="min-w-[1100px]" sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
           <TableHeader>
             <TableRow>
+              <TableHead>Baptism Date</TableHead>
               <TableHead>Member</TableHead>
               <TableHead>Baptism Type</TableHead>
               {showBranch && <TableHead>Branch</TableHead>}
               <TableHead>Officiated By</TableHead>
               <TableHead>Location</TableHead>
-              <TableHead>Recorded By</TableHead>
+              <TableHead aria-label="Recorder" className="w-12 px-2" />
               <TableHead data-actions-column aria-label="Row actions" />
             </TableRow>
           </TableHeader>
 
           <TableBody>
             {filteredRecords.length === 0 ? (
-              <TableRow><TableCell colSpan={columnLabels.length}><p role="status" className="py-3 text-center text-sm text-slate-500">No baptism records match the current filters.</p></TableCell></TableRow>
+              <TableRow><TableCell colSpan={columnLabels.length + 2}><p role="status" className="py-3 text-center text-sm text-slate-500">No baptism records match the current filters.</p></TableCell></TableRow>
             ) : pageRecords.map((record) => (
               <TableRow key={record.id} mobile={{title:record.memberName,avatarName:record.memberName,memberStatus:record.memberStatus,subtitle:`${showBranch ? (record.branch?.name ?? "Unknown branch") + " | " : ""}${formatBaptismDate(record.baptismDate)}`,href:memberRecordsHref(record.memberId, "baptisms"),linkLabel:"View History"}}>
+                <TableCell data-label="Baptism Date" data-sort-value={record.baptismDate ?? ""} className="whitespace-nowrap">
+                  {formatBaptismDate(record.baptismDate)}
+                </TableCell>
                 <TableCell data-label="Member" data-sort-value={memberNameSortKey(record.memberName, record.memberLastName)}>
-                  <div className="flex items-start gap-3">
-                    <div className={`mt-0.5 rounded-xl p-2 ${record.baptismType==="water"?"bg-sky-50 text-sky-600":"bg-amber-50 text-amber-600"}`}>
-                      {record.baptismType==="water"?<Droplets className="h-4 w-4" />:<Flame className="h-4 w-4" />}
-                    </div>
-
-                    <div className="min-w-0">
-                      <Link preserveContext href={memberRecordsHref(record.memberId, "baptisms")} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:text-[#365FA6] hover:underline">{record.memberName}<ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /></Link>
-
-                      <p className="mt-1 text-xs text-slate-500">{formatBaptismDate(record.baptismDate)}</p>
-                    </div>
-                  </div>
+                  <Link preserveContext href={memberRecordsHref(record.memberId, "baptisms")} className="inline-flex items-center gap-1.5 font-medium text-[#203264] hover:text-[#365FA6] hover:underline">
+                    {record.memberName}<ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+                  </Link>
                 </TableCell>
 
                 <TableCell data-label="Baptism type">
@@ -270,17 +272,7 @@ export default function BaptismsTable({
 
                 {showBranch && <TableCell data-label="Branch">
                   {record.branch ? (
-                    <div>
-                      <p className="font-medium text-slate-800">
-                        {record.branch.name}
-                      </p>
-
-                      {record.branch.code && (
-                        <p className="mt-1 text-xs text-slate-500">
-                          {record.branch.code}
-                        </p>
-                      )}
-                    </div>
+                    <span className="font-medium text-slate-800">{record.branch.name}</span>
                   ) : (
                     <StatusBadge variant="muted">
                       Unknown branch
@@ -294,9 +286,18 @@ export default function BaptismsTable({
 
                 <TableCell data-label="Location">{record.location ?? "—"}</TableCell>
 
-                <TableCell data-label="Recorded by">
-                  {record.recordedByName ??
-                    (record.recordedBy ? "Staff account" : "—")}
+                <TableCell data-label="Recorder" className="w-12 px-2">
+                  <Tooltip label={record.recordedByName ? `Recorded by ${record.recordedByName}` : "Baptism recorder"}
+                    content={record.recordedByName ? `Recorded by ${record.recordedByName}`
+                      : record.recordedBy ? "Recorded by a staff account" : "Recorder not recorded"}>
+                    <span aria-hidden="true" className="inline-flex">
+                      {record.recordedByName
+                        ? <MemberAvatar name={record.recordedByName} status={undefined} showStatus={false} className="size-6 text-[10px]" />
+                        : <span className="inline-flex size-6 items-center justify-center rounded-full border border-dashed border-slate-300 bg-slate-50 text-slate-500">
+                            <UserRound className="size-3.5" />
+                          </span>}
+                    </span>
+                  </Tooltip>
                 </TableCell>
 
                 <TableCell data-label="Actions">
@@ -321,7 +322,7 @@ export default function BaptismsTable({
           </TableBody>
         </Table>
       )}
-      {filteredRecords.length>0&&<Pagination label="Baptisms pagination" page={currentPage} pageSize={10} total={filteredRecords.length} noun="baptism records" onPageChange={setPage} />}
+      {filteredRecords.length>0&&<Pagination label="Baptisms pagination" page={currentPage} pageSize={pageSize} total={filteredRecords.length} noun="baptism records" onPageChange={setPage} />}
     </ListLoadingBoundary>
     </div>
   );

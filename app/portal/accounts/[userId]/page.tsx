@@ -1,20 +1,21 @@
 import { safeListReturnHref } from "@/lib/list-context-navigation";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
+import { BranchCard } from "@/components/ui/branch-card";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 import Link from "@/components/ui/intent-link";
 import { Suspense } from "react";
-import { Mail, UsersRound, Unlink } from "lucide-react";
+import { ExternalLink, Mail, UserPlus, UsersRound } from "lucide-react";
 import { redirect } from "next/navigation";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardTitle, standardCardPadding } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { TableActionSubmit } from "@/components/ui/table-action-submit";
 import { EmptyState } from "@/components/ui/empty-state";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasPermission } from "@/lib/permissions";
-import { disconnectMember } from "../../members/actions";
+import { DisconnectMemberButton } from "../../members/DisconnectMemberButton";
 import { requireAccountTarget } from "../target-scope";
 import { requireAccountsPermission } from "../access";
 
@@ -25,7 +26,7 @@ export default function AccountDetailsPage({
   searchParams?: Promise<{ returnTo?: string | string[] }>;
 }) {
   return (
-    <Suspense fallback={<PageSkeleton kind="detail" fields={4} metrics={0} columns={5} label="accounts" />}>
+    <Suspense fallback={<Loading />}>
       <AccountDetailsContent params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -40,7 +41,6 @@ async function AccountDetailsContent({
   const access = await requireAccountsPermission("accounts.view");
   const returnTo = (await searchParams)?.returnTo;
   const memberAccountsHref = safeListReturnHref("/portal/accounts/members", returnTo);
-  const fromMemberAccounts = typeof returnTo === "string" && returnTo.split("?")[0] === "/portal/accounts/members";
   const canLinkMembers = hasPermission(
     access.permissions,
     "members.link_account",
@@ -69,6 +69,7 @@ async function AccountDetailsContent({
         last_name,
         account_status,
         profile_status,
+        member_status,
         church_branch_id
       )
     `)
@@ -83,46 +84,30 @@ async function AccountDetailsContent({
 
   return (
     <PageContainer className="max-w-4xl">
-      <PageHeader
-        backHref={fromMemberAccounts ? memberAccountsHref : "/portal/accounts"}
-        backLabel={fromMemberAccounts ? "Back to Member Accounts" : "Back to Accounts"}
-        inTopBar
-        title="Account Details"
-        description="Review this account and manage its linked member profiles."
-      />
+      <PageHeader backHref={memberAccountsHref} backLabel="Back to Member Accounts" inTopBar title="Account Details" />
+
+      <BranchCard context={
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <Mail className="size-7 shrink-0 text-[#365FA6] sm:size-8 lg:size-9" aria-hidden="true" />
+          <h2 className="min-w-0 break-words font-body text-lg font-semibold leading-tight tracking-tight text-[#203264] sm:text-xl">
+            {authData.user.email ?? "Account email unavailable"}
+          </h2>
+        </div>
+      } actionsLabel="Account actions" actions={canLinkMembers && (
+          <Button asChild size="sm" className="shrink-0">
+            <Link preserveContext href={`/portal/members/invite?email=${encodeURIComponent(authData.user.email ?? "")}&returnTo=${encodeURIComponent(`/portal/accounts/${userId}`)}`}>
+              <UserPlus aria-hidden="true" />Link Members
+            </Link>
+          </Button>
+      )
+      } />
 
       <Card>
-        <CardContent className="flex items-start gap-4 p-4 sm:p-5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EEF3FB] text-[#203264]">
-            <Mail className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Account Email</p>
-            <p className="mt-1 break-all font-medium text-[#203264]">{authData.user.email ?? "—"}</p>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-            <div className="flex items-center gap-2">
-              <UsersRound className="h-5 w-5 text-[#365FA6]" />
-              <div>
-                <h2 className="font-prompt text-lg font-semibold text-[#203264]">Linked Members</h2>
-                <p className="text-xs text-slate-500">
-                  {links?.length ?? 0} member{(links?.length ?? 0) === 1 ? "" : "s"} connected
-                </p>
-              </div>
-            </div>
-            {canLinkMembers && (
-              <Button asChild size="sm">
-                <Link preserveContext href={`/portal/members/invite?email=${encodeURIComponent(authData.user.email ?? "")}&returnTo=${encodeURIComponent(`/portal/accounts/${userId}`)}`}>
-                  <UsersRound className="h-4 w-4" />Link Members
-                </Link>
-              </Button>
-            )}
-          </div>
+        <CardContent className={standardCardPadding}>
+          <CardTitle className="flex items-center gap-2 border-b border-slate-200 pb-2 text-base">
+            <UsersRound className="size-4 text-[#365FA6]" aria-hidden="true" />
+            <h2>Linked Member Profiles</h2>
+          </CardTitle>
 
           {links?.length ? (
             <div className="divide-y divide-slate-100">
@@ -132,32 +117,35 @@ async function AccountDetailsContent({
                 const fullName = [member.first_name, member.middle_name, member.last_name].filter(Boolean).join(" ");
                 const accountLabel = member.account_status === "connected" ? "Connected" : member.account_status === "invited" ? "Invited" : "No Account";
                 return (
-                  <div key={member.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      {hasPermission(access.permissions, "members.view") ? (
-                        <Link preserveContext href={`/portal/members/${member.id}`} className="break-words font-medium text-[#203264] hover:underline">{fullName}</Link>
-                      ) : <p className="break-words font-medium text-[#203264]">{fullName}</p>}
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        <StatusBadge variant={member.account_status === "connected" ? "success" : member.account_status === "invited" ? "warning" : "muted"}>{accountLabel}</StatusBadge>
-                        <StatusBadge variant={member.profile_status === "completed" ? "info" : "danger"}>
-                          {member.profile_status === "completed" ? "Completed" : "Incomplete"}
-                        </StatusBadge>
+                  <div key={member.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <MemberAvatar name={fullName} status={member.member_status}
+                        showStatus={member.member_status === "active" || member.member_status === "inactive"} />
+                      <div className="min-w-0">
+                        {hasPermission(access.permissions, "members.view") ? (
+                          <Link preserveContext href={`/portal/members/${member.id}`} className="inline-flex max-w-full items-center gap-1.5 font-medium text-[#203264] hover:underline">
+                            <span className="min-w-0 break-words">{fullName}</span><ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+                          </Link>
+                        ) : <p className="break-words font-medium text-[#203264]">{fullName}</p>}
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          <StatusBadge variant={member.account_status === "connected" ? "success" : member.account_status === "invited" ? "warning" : "muted"}>{accountLabel}</StatusBadge>
+                          <StatusBadge variant={member.profile_status === "completed" ? "success" : "muted"}>
+                            {member.profile_status === "completed" ? "Completed" : "Incomplete"}
+                          </StatusBadge>
+                        </div>
                       </div>
                     </div>
                     {canLinkMembers && (
-                      <form action={async () => {
-                        "use server";
-                        await disconnectMember(member.id);
-                      }} className="shrink-0">
-                        <TableActionSubmit pendingLabel="Disconnecting..." icon={<Unlink />} variant="danger">Disconnect</TableActionSubmit>
-                      </form>
+                      <div className="shrink-0">
+                        <DisconnectMemberButton memberId={member.id} memberName={fullName} />
+                      </div>
                     )}
                   </div>
                 );
               })}
             </div>
           ) : (
-            <EmptyState className="mt-4" icon={<UsersRound className="h-5 w-5" />} title="No linked members" description="This account has no connected member profiles." />
+            <EmptyState className="mt-4" icon={<UsersRound className="h-5 w-5" />} title="No linked member profiles" />
           )}
         </CardContent>
       </Card>

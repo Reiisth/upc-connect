@@ -75,7 +75,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <RecoveryLayout>
+    <RecoveryLayout subtitle="United Pentecostal Church Batangas City and Bauan">
       <Card className="w-full max-w-md rounded-3xl">
         <CardContent className="p-6 sm:p-8">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EEF3FB] text-[#203264]">

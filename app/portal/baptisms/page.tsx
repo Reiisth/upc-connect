@@ -1,7 +1,10 @@
 import { selectPortalBranches } from "@/lib/portal-branch-server";
 import { cacheLife, cacheTag } from "next/cache";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
-import { loadModuleSummary } from "@/lib/module-summary";
+import Loading from "./loading";
+import { BaptismsSkeleton } from "./BaptismsSkeleton";
+import { getBaptismViewTypes } from "@/lib/baptism-view-scope";
+import { formatBaptismType } from "./types";
+import { baptismSummaryDates } from "./summary-dates";
 import Link from "@/components/ui/intent-link";
 import { Suspense } from "react";
 import { Droplets, Plus } from "lucide-react";
@@ -29,7 +32,7 @@ import {
 
 export default function BaptismsPage() {
   return (
-    <Suspense fallback={<PageSkeleton showHeader={false} kind="dashboard" fields={6} metrics={4} columns={5} label="baptisms" />}>
+    <Suspense fallback={<Loading />}>
       <BaptismsContent />
     </Suspense>
   );
@@ -42,10 +45,8 @@ async function BaptismsContent() {
   const access = await requireBaptismPermission("baptisms.view");
   const admin = createAdminClient();
   const branches = await selectPortalBranches(await getHistoricalRecordBranches(access, admin));
-  const [records, dashboard] = await Promise.all([
-    loadBaptismRecords(admin, branches),
-    loadModuleSummary(admin, "baptisms", branches.map(branch => branch.id)),
-  ]);
+  const allowedTypes = getBaptismViewTypes(access.permissions);
+  const [singleType] = allowedTypes.length === 1 ? allowedTypes : [];
   const canCreate = hasAnyPermission(
     access.permissions,
     BAPTISM_CREATE_PERMISSIONS,
@@ -62,7 +63,7 @@ async function BaptismsContent() {
   return (
     <PageContainer>
       <PageHeader variant="overview"
-        title="Baptism Records"
+        title={singleType ? `${formatBaptismType(singleType)} Baptism Records` : "Baptism Records"}
 
       />
 
@@ -73,21 +74,31 @@ async function BaptismsContent() {
           description="There are no church branches available for your account, so baptism records cannot be displayed."
         />
       ) : (
-        <BaptismsTable actions={canCreate ? (
-            <Button asChild>
-              <Link preserveContext href="/portal/baptisms/new">
-                <Plus />
-                New Baptism Record
-              </Link>
-            </Button>
-          ) : undefined}
-          dashboard={dashboard}
-          records={records}
-          branches={branches}
-          canUpdateWater={canUpdateWater}
-          canUpdateHolyGhost={canUpdateHolyGhost}
-        />
+        <Suspense fallback={<BaptismsSkeleton singleType={Boolean(singleType)} canCreate={canCreate} />}>
+          <BaptismList
+            recordsPromise={loadBaptismRecords(admin, branches, allowedTypes)}
+            dashboard={baptismSummaryDates()}
+            branches={branches}
+            allowedTypes={allowedTypes}
+            canUpdateWater={canUpdateWater}
+            canUpdateHolyGhost={canUpdateHolyGhost}
+            actions={canCreate ? (
+              <Button asChild>
+                <Link preserveContext href="/portal/baptisms/new">
+                  <Plus />
+                  {singleType ? `New ${formatBaptismType(singleType)} Baptism Record` : "New Baptism Record"}
+                </Link>
+              </Button>
+            ) : undefined}
+          />
+        </Suspense>
       )}
     </PageContainer>
   );
+}
+
+async function BaptismList({ recordsPromise, ...props }: Omit<React.ComponentProps<typeof BaptismsTable>, "records"> & {
+  recordsPromise: ReturnType<typeof loadBaptismRecords>;
+}) {
+  return <BaptismsTable {...props} records={await recordsPromise} />;
 }

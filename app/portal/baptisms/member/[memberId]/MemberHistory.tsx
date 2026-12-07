@@ -16,7 +16,8 @@ import { hasPermission } from "@/lib/permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAccessibleActiveBranches } from "../../../services/access";
 import { requireBaptismPermission } from "../../access";
-import { BAPTISM_TYPES, formatBaptismType } from "../../types";
+import { getBaptismViewTypes } from "@/lib/baptism-view-scope";
+import { formatBaptismType } from "../../types";
 import { getBaptismUpdatePermission } from "../../access";
 
 type Props = { params: Promise<{ memberId: string }>; searchParams: Promise<{ returnTo?: string | string[] }> };
@@ -29,6 +30,7 @@ async function Content({ params, searchParams, embedded }: HistoryProps) {
   cacheLife({ stale: 60 });
   cacheTag("portal:baptisms");
   const access = await requireBaptismPermission("baptisms.view");
+  const allowedTypes = getBaptismViewTypes(access.permissions);
   const { memberId } = await params;
   const navigationParams = await searchParams;
   const navigation = memberHistoryNavigation(memberId, navigationParams?.returnTo, "/portal/baptisms", "Back to Baptisms");
@@ -43,7 +45,7 @@ async function Content({ params, searchParams, embedded }: HistoryProps) {
   if (!member) notFound();
   const { data: records, error } = await admin.from("baptism_records")
     .select("id,baptism_type,baptism_date,church_branch_id,officiated_by,location,notes")
-    .eq("member_id", memberId).in("church_branch_id", ids).order("baptism_type");
+    .eq("member_id", memberId).in("church_branch_id", ids).in("baptism_type", allowedTypes).order("baptism_type");
   if (error) throw new Error("Unable to load member baptism records.");
   const history = records ?? [];
   const currentBranch = branches.find(branch => branch.id === member.church_branch_id);
@@ -51,7 +53,7 @@ async function Content({ params, searchParams, embedded }: HistoryProps) {
   const showStatus = Boolean(currentBranch) && hasPermission(access.permissions, "members.view");
   const name = [member.first_name, member.middle_name, member.last_name].filter(Boolean).join(" ");
   return <PageContainer className={embedded ? "py-0 sm:py-0" : undefined}>
-    {!embedded && <PageHeader inTopBar title="Member Baptism Records" description="Water and Holy Ghost baptism records within your branch access." backHref={navigation.backHref} backLabel={navigation.backLabel} />}
+    {!embedded && <PageHeader inTopBar title="Member Baptism Records" backHref={navigation.backHref} backLabel={navigation.backLabel} />}
     <Card>
       <CardContent className={`space-y-2.5 ${standardCardPadding}`}>
         {!embedded && <div>
@@ -62,7 +64,7 @@ async function Content({ params, searchParams, embedded }: HistoryProps) {
           <p className="mt-2 text-sm text-slate-500">{currentBranch?.name ?? "Outside your branch access"}{showStatus && member.is_archived ? " - Archived member" : ""}</p>
         </div>}
         <div className="grid gap-4 sm:grid-cols-2">
-          {BAPTISM_TYPES.map(type => {
+          {allowedTypes.map(type => {
             const record = history.find(row => row.baptism_type === type);
             const Icon = type === "water" ? Droplets : Flame;
             const label = `${formatBaptismType(type)} Baptism`;

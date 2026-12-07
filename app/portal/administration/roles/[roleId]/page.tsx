@@ -1,4 +1,4 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
@@ -20,7 +20,7 @@ type RoleDetailPageProps = {
 
 export default function RoleDetailPage(props: RoleDetailPageProps) {
   return (
-    <Suspense fallback={<PageSkeleton kind="detail" fields={4} metrics={0} columns={5} label="administration roles" />}>
+    <Suspense fallback={<Loading />}>
       <RoleDetailContent {...props} />
     </Suspense>
   );
@@ -47,7 +47,6 @@ async function RoleDetailContent({
     "roles.deactivate",
   );
   const canDelete = hasPermission(access.permissions, "roles.delete");
-  const roleTitle = detail.role.display_name ?? detail.role.key;
 
   return (
     <PageContainer>
@@ -55,8 +54,7 @@ async function RoleDetailContent({
         backHref="/portal/administration/roles"
         backLabel="Back to Roles & Permissions"
         inTopBar
-        title={roleTitle}
-        description="Review role metadata and permission access. Account-role assignments are managed separately."
+        title="Role Details"
       />
 
       <RoleDetailEditor

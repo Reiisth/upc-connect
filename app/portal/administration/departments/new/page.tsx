@@ -1,4 +1,6 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { Network } from "lucide-react";
+import { compactFormActions, compactFormSection } from "@/components/ui/compact-form-styles";
+import Loading from "./loading";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -14,19 +16,19 @@ import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
 
 export default function NewDepartmentPage() {
-  return <Suspense fallback={<PageSkeleton kind="form" fields={5} metrics={0} columns={5} label="administration departments new" />}><NewDepartmentContent /></Suspense>;
+  return <Suspense fallback={<Loading />}><NewDepartmentContent /></Suspense>;
 }
 
 async function NewDepartmentContent() {
   await requireAdministrationPermission("departments.manage");
   return <PageContainer className="max-w-3xl">
-    <PageHeader backHref="/portal/administration/departments" backLabel="Back to Church Departments" inTopBar title="Add Department" description="Add a global church department for Member records." />
+    <PageHeader backHref="/portal/administration/departments" backLabel="Back to Church Departments" inTopBar title="Add Department" />
     <form action={createDepartment}>
-      <FormSection title="Department Information" description="Department names are shared across all church branches.">
+      <FormSection title="Department Information" icon={<Network />} className={compactFormSection}>
         <FormField label="Department Name" htmlFor="name" required>
           <Input id="name" name="name" required maxLength={120} placeholder="e.g. Youth" />
         </FormField>
-        <FormActions>
+        <FormActions className={compactFormActions}>
           <Button variant="outline" asChild><Link href="/portal/administration/departments">Cancel</Link></Button>
           <Button type="submit">Add Department</Button>
         </FormActions>

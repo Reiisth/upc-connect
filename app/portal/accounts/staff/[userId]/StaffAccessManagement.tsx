@@ -1,4 +1,5 @@
 "use client";
+import { detailLabelClass } from "@/components/ui/detail-field-styles";
 import { FeedbackMessage } from "@/components/ui/feedback-message";
 
 
@@ -7,7 +8,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardTitle, standardCardPadding } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FormActions } from "@/components/ui/form-actions";
@@ -154,31 +155,22 @@ export function StaffAccessManagement({
   return (
     <>
       <Card>
-        <CardContent className="p-5 sm:p-6">
-          <div className="mb-5 flex items-start gap-3">
-            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#365FA6]" />
+        <CardContent className={`space-y-4 ${standardCardPadding}`}>
+          <CardTitle className="flex items-center gap-2 border-b border-slate-200 pb-2 text-base">
+            <ShieldCheck className="size-4 text-[#365FA6]" aria-hidden="true" />
+            <h2>Role Access</h2>
+          </CardTitle>
 
+          <div className="space-y-4">
             <div>
-              <h2 className="font-prompt text-lg font-semibold text-[#203264]">
-                Role Access
-              </h2>
-
-              <p className="mt-1 text-sm text-slate-500">
-                Manage the staff roles assigned to this account.
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-5">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                Current non-member roles
+              <p className={detailLabelClass}>
+                Assigned roles
               </p>
 
               {assignedRoles.length > 0 ? (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {assignedRoles.map((role) => (
-                    <StatusBadge key={role.id} variant="info">
+                    <StatusBadge key={role.id} className="border border-slate-300 bg-transparent">
                       {role.displayName}
                     </StatusBadge>
                   ))}
@@ -200,11 +192,11 @@ export function StaffAccessManagement({
                   event.preventDefault();
                   void handleRoleSave();
                 }}
-                className="space-y-5"
+                className="space-y-4"
               >
                 <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                    Staff roles available to manage
+                  <p className={detailLabelClass}>
+                    Manageable roles
                   </p>
 
                   <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -277,20 +269,11 @@ export function StaffAccessManagement({
       </Card>
 
       <Card>
-        <CardContent className="p-5 sm:p-6">
-          <div className="mb-5 flex items-start gap-3">
-            <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-[#365FA6]" />
-
-            <div>
-              <h2 className="font-prompt text-lg font-semibold text-[#203264]">
-                Branch Access
-              </h2>
-
-              <p className="mt-1 text-sm text-slate-500">
-                Manage the church branches this account can access.
-              </p>
-            </div>
-          </div>
+        <CardContent className={`space-y-4 ${standardCardPadding}`}>
+          <CardTitle className="flex items-center gap-2 border-b border-slate-200 pb-2 text-base">
+            <Building2 className="size-4 text-[#365FA6]" aria-hidden="true" />
+            <h2>Branch Access</h2>
+          </CardTitle>
 
           {isSystemAdmin ? (
             <div className="flex items-start gap-3 rounded-2xl bg-[#EEF3FB] p-4">
@@ -325,10 +308,10 @@ export function StaffAccessManagement({
                   event.preventDefault();
                   void handleBranchSave();
                 }}
-                className="space-y-5"
+                className="space-y-4"
               >
               <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                <p className={detailLabelClass}>
                   Current assignments
                 </p>
 
@@ -337,7 +320,7 @@ export function StaffAccessManagement({
                     {assignedBranches.map((branch) => (
                       <StatusBadge
                         key={branch.id}
-                        variant={branch.isActive ? "success" : "muted"}
+                        className="border border-slate-300 bg-transparent"
                       >
                         {branch.name}
                         {branch.isActive ? " · Active" : " · Inactive"}
@@ -352,8 +335,8 @@ export function StaffAccessManagement({
               </div>
 
               <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                  Branches available to manage
+                <p className={detailLabelClass}>
+                  Manageable branches
                 </p>
 
                 <div className="mt-2 space-y-3">
@@ -397,14 +380,7 @@ export function StaffAccessManagement({
                               {branch.name}
                             </span>
 
-                            <span className="mt-1 block text-xs text-slate-500">
-                              {branch.code
-                                ? `Code: ${branch.code}`
-                                : "No branch code"}
-                              {!branch.isManageable
-                                ? " · Outside your branch scope"
-                                : ""}
-                            </span>
+                            {!branch.isManageable && <span className="mt-1 block text-xs text-slate-500">Outside your branch scope</span>}
                           </span>
                         </span>
 
@@ -488,11 +464,11 @@ function ReadOnlyBranchAccess({
   const assignedBranchIdSet = new Set(assignedBranchIds);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <ReadOnlyAccessNotice description={description} />
 
       <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+        <p className={detailLabelClass}>
           Branch access
         </p>
 
@@ -510,11 +486,7 @@ function ReadOnlyBranchAccess({
                     {branch.name}
                   </p>
 
-                  <p className="mt-1 text-xs text-slate-500">
-                    {branch.code
-                      ? `Code: ${branch.code}`
-                      : "No branch code"}
-                  </p>
+
                 </div>
 
                 <div className="flex shrink-0 flex-wrap justify-end gap-2">

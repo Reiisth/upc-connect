@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Pencil, Plus } from "lucide-react";
@@ -14,7 +14,7 @@ import { hasPermission } from "@/lib/permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { StatusAction } from "./StatusAction";
 
-export default function ServiceTypesPage() { return <Suspense fallback={<PageSkeleton kind="table" fields={6} metrics={0} columns={5} label="administration service types" />}><Content /></Suspense>; }
+export default function ServiceTypesPage() { return <Suspense fallback={<Loading />}><Content /></Suspense>; }
 async function Content() {
   "use cache: private";
   cacheLife({ stale: 300 });
@@ -24,7 +24,8 @@ async function Content() {
   const { data, error } = await admin.from("service_types").select("key,name,is_active").order("name").order("key");
   if (error) throw new Error("Unable to load service types.");
   const canManage = hasPermission(access.permissions, "service_types.manage");
-  return <PageContainer><PageHeader backHref="/portal/administration" backLabel="Back to Administration" inTopBar title="Service Types" description="Manage global service labels used by new and historical services." action={canManage ? <Button asChild><Link href="/portal/administration/service-types/new"><Plus />Add Service Type</Link></Button> : undefined} />
+  return <PageContainer><PageHeader backHref="/portal/administration" backLabel="Back to Administration" inTopBar title="Service Types" />
+    {canManage ? <div className="flex justify-end"><Button asChild><Link href="/portal/administration/service-types/new"><Plus />Add Service Type</Link></Button></div> : null}
     <Table mobileCards mobileLabels={["Service Type", "Stable Key", "Status", "Actions"]}><TableHeader><TableRow><TableHead>Service Type</TableHead><TableHead>Stable Key</TableHead><TableHead>Status</TableHead><TableHead data-actions-column aria-label="Row actions" /></TableRow></TableHeader><TableBody>{(data ?? []).map((row) => <TableRow key={row.key} mobile={{ title: row.name }}><TableCell className="font-medium">{row.name}</TableCell><TableCell><code>{row.key}</code></TableCell><TableCell><StatusBadge variant={row.is_active ? "success" : "muted"}>{row.is_active ? "Active" : "Inactive"}</StatusBadge></TableCell><TableCell data-label="Actions"><div className="flex gap-3">{canManage && <><TableActionButton href={`/portal/administration/service-types/${encodeURIComponent(row.key)}/edit`} icon={<Pencil />}>Edit</TableActionButton><StatusAction typeKey={row.key} name={row.name} active={row.is_active}/></>}</div></TableCell></TableRow>)}</TableBody></Table>
   </PageContainer>;
 }

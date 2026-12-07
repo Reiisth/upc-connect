@@ -1,4 +1,6 @@
 "use client";
+import { Droplets, Flame } from "lucide-react";
+import { compactFormActions, compactFormGrid, compactFormSection } from "@/components/ui/compact-form-styles";
 import { FeedbackMessage } from "@/components/ui/feedback-message";
 
 
@@ -113,21 +115,21 @@ function BaptismFormFields({
   }
 
   return (
-    <form action={formAction} className="space-y-6">
+    <form action={formAction} className="min-w-0">
       <WorkingContextField fallback="/portal/baptisms" />
 
 
       <FormSection
-        title="Baptism Information"
-        description={values ? "Correct historical details. The recorded member, branch and baptism type cannot be changed." : "Record one water baptism or Holy Ghost baptism for an active member of an assigned branch."}
+        title={values ? "Baptism Details" : "Baptism Entry"}
+        icon={baptismType === "holy_ghost" ? <Flame /> : <Droplets />}
+        className={compactFormSection}
       >
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className={compactFormGrid}>
           <FormField
             label="Church Branch"
             htmlFor="baptism-branch"
             required
-            className="md:col-span-2"
-            description={values ? "Baptism branch cannot be changed after creation." : "Only active branches available to your account are listed."}
+            className="sm:col-span-2"
           >
             {values && <input type="hidden" name="church_branch_id" value={branchId} />}
             <Select
@@ -147,7 +149,6 @@ function BaptismFormFields({
               {branches.map((branch) => (
                 <option key={branch.id} value={branch.id}>
                   {branch.name}
-                  {branch.code ? ` (${branch.code})` : ""}
                 </option>
               ))}
             </Select>
@@ -157,8 +158,7 @@ function BaptismFormFields({
             label="Member"
             htmlFor="baptism-member"
             required
-            className="md:col-span-2"
-            description={values ? "The historical member link is fixed, including after transfer or archive." : "Only active members are available for new records."}
+            className="sm:col-span-2"
           >
             {values ? <>
               <input type="hidden" name="member_id" value={formValues.memberId} />
@@ -173,13 +173,8 @@ function BaptismFormFields({
             label="Baptism Type"
             htmlFor="baptism-type"
             required
-            description={
-              values
-                ? "Baptism type cannot be changed after the record is created."
-                : "Each member may have one record of each type."
-            }
           >
-            {values ? (
+            {values || allowedBaptismTypes.length === 1 ? (
               <>
                 <input
                   type="hidden"
@@ -188,7 +183,7 @@ function BaptismFormFields({
                 />
                 <div
                   id="baptism-type"
-                  className="flex h-10 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700"
+                  className="flex h-9 items-center rounded-2xl border border-slate-300 bg-slate-50 px-3 text-sm text-slate-700 sm:h-11 md:h-9"
                 >
                   {formatBaptismType(baptismType)}
                 </div>
@@ -218,7 +213,6 @@ function BaptismFormFields({
           <FormField
             label="Baptism Date"
             htmlFor="baptism-date"
-            description="Optional. Leave blank when the historical date is unknown."
           >
             <Input
               id="baptism-date"
@@ -266,13 +260,12 @@ function BaptismFormFields({
           <FormField
             label="Notes"
             htmlFor="baptism-notes"
-            className="md:col-span-2"
-            description="Optional notes for the spiritual ministry record."
+            className="sm:col-span-2"
           >
             <Textarea
               id="baptism-notes"
               name="notes"
-              rows={5}
+              rows={3}
               maxLength={2000}
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
@@ -288,7 +281,7 @@ function BaptismFormFields({
         </FeedbackMessage>
       )}
 
-        <FormActions>
+        <FormActions className={compactFormActions}>
           <Button variant="outline" asChild>
             <Link restoreContext href="/portal/baptisms" onClick={onReset}>Cancel</Link>
           </Button>

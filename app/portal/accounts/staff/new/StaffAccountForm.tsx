@@ -9,6 +9,7 @@ import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { compactFormActions, compactFormGrid, compactFormSection } from "@/components/ui/compact-form-styles";
 import { FormActions } from "@/components/ui/form-actions";
 import { FormField } from "@/components/ui/form-field";
 import { FormSection } from "@/components/ui/form-section";
@@ -127,17 +128,16 @@ export default function StaffAccountForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-4">
       <FormSection
-        title="Account Information"
+        title="Account Information" icon={<UserRound />} className={compactFormSection}
         description="Use the staff user's own email address. They will create their password from the invitation."
       >
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className={compactFormGrid}>
           <FormField
             label="Display Name"
             htmlFor="display-name"
             required
-            description="This identifies the account in staff management."
           >
             <div className="relative">
               <UserRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -180,7 +180,7 @@ export default function StaffAccountForm({
       </FormSection>
 
       {canManageRoles ? <FormSection
-        title="Staff Roles"
+        title="Staff Roles" icon={<ShieldCheck />} className={compactFormSection}
         description="Select one or more non-member staff roles. Existing roles are preserved when an account is promoted."
       >
         <FormField
@@ -241,7 +241,7 @@ export default function StaffAccountForm({
       </FormSection> : <p className="text-sm text-slate-500">Assigning roles requires role-management permission. Existing staff roles are preserved.</p>}
 
       {canManageBranches ? <FormSection
-        title="Branch Access"
+        title="Branch Access" icon={<Building2 />} className={compactFormSection}
         description="Assign active branches for staff who do not have system administrator access."
       >
         {hasSystemAdmin ? (
@@ -325,7 +325,7 @@ export default function StaffAccountForm({
         <FeedbackMessage>{error}</FeedbackMessage>
       )}
 
-      <FormActions>
+      <FormActions className={compactFormActions}>
         <Button variant="outline" asChild>
           <Link href="/portal/accounts/staff">Cancel</Link>
         </Button>

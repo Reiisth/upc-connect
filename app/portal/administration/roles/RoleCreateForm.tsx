@@ -1,4 +1,6 @@
 "use client";
+import { KeyRound, ShieldCheck } from "lucide-react";
+import { compactFormActions, compactFormGrid, compactFormSection } from "@/components/ui/compact-form-styles";
 import { FeedbackMessage } from "@/components/ui/feedback-message";
 
 
@@ -85,12 +87,13 @@ export default function RoleCreateForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-4">
       <FormSection
         title="Role Information"
-        description="Create a custom role with an immutable key and optional staff classification."
+        icon={<ShieldCheck />}
+        className={compactFormSection}
       >
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className={compactFormGrid}>
           <FormField label="Display Name" htmlFor="role-display-name" required>
             <Input
               id="role-display-name"
@@ -123,7 +126,7 @@ export default function RoleCreateForm({
           <FormField
             label="Description"
             htmlFor="role-description"
-            className="md:col-span-2"
+            className="sm:col-span-2"
             description="Optional description for administrators."
           >
             <Textarea
@@ -156,11 +159,8 @@ export default function RoleCreateForm({
 
       <FormSection
         title="Initial Permissions"
-        description={
-          canManagePermissions
-            ? "Select active permissions to assign when the role is created."
-            : "Permission assignment requires roles.manage_permissions. You can create the role first and request permission management separately."
-        }
+        icon={<KeyRound />}
+        className={compactFormSection}
       >
         {canManagePermissions ? (
           <RolePermissionsSelector
@@ -180,7 +180,7 @@ export default function RoleCreateForm({
         <FeedbackMessage>{error}</FeedbackMessage>
       )}
 
-      <FormActions>
+      <FormActions className={compactFormActions}>
         <Button variant="outline" asChild>
           <Link href="/portal/administration/roles">Cancel</Link>
         </Button>

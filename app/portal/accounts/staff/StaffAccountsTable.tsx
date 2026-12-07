@@ -1,10 +1,13 @@
 "use client";
 import { ListLoadingBoundary } from "@/components/ui/list-loading-boundary";
+import Link from "@/components/ui/intent-link";
+import { AccountListBadge } from "../AccountListBadge";
+import { Pagination } from "@/components/ui/pagination";
+import { useListState } from "@/lib/use-list-state";
 import { ListMetricCard } from "@/components/ui/list-metric-card";
 import { useTableSort } from "@/components/ui/use-table-sort";
 import { TableSortMenu } from "@/components/ui/table-sort-menu";
 import type { ReactNode } from "react";
-import { BranchCard } from "@/components/ui/branch-card";
 import { TableFilters } from "@/components/ui/table-filters";
 
 import { PageBranchFilter, usePageBranchFilter } from "@/components/ui/page-branch-filter";
@@ -106,20 +109,22 @@ const statusOptions: StaffAccountStatus[] = [
   "deleted",
 ];
 
+const PAGE_SIZE = 10;
+
 export default function StaffAccountsTable({
   accounts,
   branches,
   canArchive,
   canRestore,
   actions,
-  introduction,
-}: StaffAccountsTableProps & { actions?: ReactNode; introduction?: ReactNode }) {
+}: StaffAccountsTableProps & { actions?: ReactNode }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("all");
+  const [page, setPage] = useListState("page", 1);
+  const [search, setSearch] = useListState("search", "");
+  const [roleFilter, setRoleFilter] = useListState("roleFilter", "all");
   const { branch: branchFilter, localBranch, setBranch } = usePageBranchFilter(branches);
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useListState("statusFilter", "all");
   const [selectedAccount, setSelectedAccount] = useState<{
     account: StaffAccount;
     action: "archive" | "restore";
@@ -184,6 +189,7 @@ export default function StaffAccountsTable({
     statusFilter !== "all";
 
   function clearFilters() {
+    setPage(1);
     setBranch("all");
     setSearch("");
     setRoleFilter("all");
@@ -221,12 +227,11 @@ export default function StaffAccountsTable({
   }
 
   const columnLabels = ["Staff","Email","Roles","Branch Access","Status","Last Sign-in","Created","Actions"];
-  const tableSort = useTableSort(columnLabels);
+  const tableSort = useTableSort(columnLabels, () => setPage(1));
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filteredAccounts.length / PAGE_SIZE)));
   return (
     <div className="space-y-4">
-      <BranchCard />
       <ListLoadingBoundary busy={actionLoading || refreshing} title="Updating staff accounts...">
-      {introduction}
       <div className="grid grid-cols-2 gap-3">
         <ListMetricCard label="Staff Accounts" value={filteredAccounts.length} icon={<UserRoundCog className="h-4 w-4" />} featured />
 
@@ -237,14 +242,14 @@ export default function StaffAccountsTable({
       <TableToolbar actions={actions}>
         <SearchInput
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => { setSearch(event.target.value); setPage(1); }}
             placeholder="Search by staff name or email..."
             aria-label="Search staff accounts"
           />
 
 
-      <TableFilters activeCount={Number(localBranch !== "all") + [roleFilter !== "all", statusFilter !== "all"].filter(Boolean).length}><PageBranchFilter branches={branches} value={localBranch} onChange={value => { setBranch(value);  }} /><TableColumnFilter label="Role" value={roleFilter} onChange={setRoleFilter} options={[{ value: "all", label: "All roles" }, ...roleOptions.map((role) => ({ value: role.key, label: role.displayName }))]} />
-<TableColumnFilter label="Account Status" value={statusFilter} onChange={setStatusFilter} options={[{ value: "all", label: "All statuses" }, ...statusOptions.map((status) => ({ value: status, label: statusLabels[status] }))]} /></TableFilters>
+      <TableFilters activeCount={Number(localBranch !== "all") + [roleFilter !== "all", statusFilter !== "all"].filter(Boolean).length}><PageBranchFilter branches={branches} value={localBranch} onChange={value => { setBranch(value); setPage(1); }} /><TableColumnFilter label="Role" value={roleFilter} onChange={value => { setRoleFilter(value); setPage(1); }} options={[{ value: "all", label: "All roles" }, ...roleOptions.map((role) => ({ value: role.key, label: role.displayName }))]} />
+<TableColumnFilter label="Account Status" value={statusFilter} onChange={value => { setStatusFilter(value); setPage(1); }} options={[{ value: "all", label: "All statuses" }, ...statusOptions.map((status) => ({ value: status, label: statusLabels[status] }))]} /></TableFilters>
 <TableSortMenu sort={tableSort.sort} onChange={tableSort.onChange} columns={columnLabels.filter(label => label !== "Actions")} label="Sort staff accounts" />
 {hasFilters && <ClearFiltersButton onClick={clearFilters} />}
 </TableToolbar>
@@ -264,7 +269,7 @@ export default function StaffAccountsTable({
           }
         />
       ) : (
-        <Table  className="min-w-[1200px]" sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
+        <Table pagination={{ page: currentPage, pageSize: PAGE_SIZE }} className="min-w-[1200px]" sort={tableSort.sort} onSortChange={tableSort.onChange} mobileLabels={columnLabels} mobileSortInToolbar>
           <TableHeader>
             <TableRow>
               <TableHead>Staff</TableHead>
@@ -281,53 +286,30 @@ export default function StaffAccountsTable({
           <TableBody>
             {filteredAccounts.length === 0 ? (
               <TableRow><TableCell colSpan={8}><p role="status" className="py-3 text-center text-sm text-slate-500">No staff accounts match the current filters.</p></TableCell></TableRow>
-            ) : filteredAccounts.map((account) => (
+            ) : filteredAccounts.map((account) => {
+              const roles = account.roles.map(role => role.displayName);
+              const branchNames = account.hasAllBranchAccess
+                ? ["All active branches"]
+                : account.branchAccess.map(branch => branch.isActive ? branch.name : `${branch.name} (Inactive)`);
+              return (
               <TableRow key={account.id} mobile={{title:account.displayName ?? "Unnamed Staff",avatarName:account.displayName ?? undefined,subtitle:account.email,href:`/portal/accounts/staff/${account.id}`,linkLabel:"View Account"}}>
                 <TableCell data-sort-value={account.displayName ?? "Unnamed Staff"}>
-                  <TableActionButton
-                    href={`/portal/accounts/staff/${account.id}`}
-                    icon={<ExternalLink />}
-                  >
-                    {account.displayName ?? "Unnamed Staff"}
-                  </TableActionButton>
+                  <Link preserveContext href={`/portal/accounts/staff/${account.id}`}
+                    className="inline-flex max-w-full items-center gap-1.5 font-medium text-[#203264] hover:underline focus-visible:underline">
+                    <span className="min-w-0 truncate" title={account.displayName ?? "Unnamed Staff"}>{account.displayName ?? "Unnamed Staff"}</span>
+                    <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+                  </Link>
                 </TableCell>
 
                 <TableCell className="whitespace-nowrap">
                   {account.email}
                 </TableCell>
 
-                <TableCell>
-                  <div className="flex flex-wrap gap-2">
-                    {account.roles.map((role) => (
-                      <StatusBadge key={role.key} variant="info">
-                        {role.displayName}
-                      </StatusBadge>
-                    ))}
-                  </div>
+                <TableCell data-label="Roles" data-sort-value={roles.join("; ")}>
+                  <AccountListBadge items={roles} label="Roles" />
                 </TableCell>
-
-                <TableCell>
-                  {account.hasAllBranchAccess ? (
-                    <StatusBadge variant="info">
-                      All active branches
-                    </StatusBadge>
-                  ) : account.branchAccess.length > 0 ? (
-                    <div className="flex flex-wrap gap-2">
-                      {account.branchAccess.map((branch) => (
-                        <StatusBadge
-                          key={branch.id}
-                          variant={branch.isActive ? "info" : "muted"}
-                        >
-                          {branch.name}
-                          {!branch.isActive ? " (Inactive)" : ""}
-                        </StatusBadge>
-                      ))}
-                    </div>
-                  ) : (
-                    <StatusBadge variant="muted">
-                      No branches assigned
-                    </StatusBadge>
-                  )}
+                <TableCell data-label="Branch access" data-sort-value={branchNames.join("; ")}>
+                  <AccountListBadge items={branchNames} label="Branches" empty="No branches assigned" />
                 </TableCell>
 
                 <TableCell>
@@ -374,9 +356,15 @@ export default function StaffAccountsTable({
                   )}
                 </TableCell>
               </TableRow>
-            ))}
+              );
+            })}
           </TableBody>
         </Table>
+      )}
+
+      {filteredAccounts.length > 0 && (
+        <Pagination label="Staff accounts pagination" page={currentPage} pageSize={PAGE_SIZE}
+          total={filteredAccounts.length} noun="staff accounts" onPageChange={setPage} />
       )}
 
       <ConfirmActionModal

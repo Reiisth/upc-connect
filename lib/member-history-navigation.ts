@@ -6,7 +6,7 @@ const historySources = {
   baptisms: ["/portal/baptisms", "Back to Baptisms"],
   contributions: ["/portal/contributions", "Back to Contributions"],
   "follow-ups": ["/portal/follow-ups", "Back to Follow-ups"],
-  migrations: ["/portal/members/migrations", "Back to Migration Records"],
+  migrations: ["/portal/migrations", "Back to Migrations"],
 } as const;
 
 export type MemberHistoryTab = keyof typeof historySources;
@@ -46,6 +46,7 @@ export function memberRecordsHref(
 export function memberHistoryNavigation(memberId: string, returnTo: unknown, fallbackHref: string, fallbackLabel: string) {
   const destinations: Record<string, string> = {
     "/portal/members": "Back to Members",
+    "/portal/migrations": "Back to Migrations",
     "/portal/members/migrations": "Back to Migration Records",
     [`/portal/members/${memberId}`]: "Back to Member",
     [`/portal/follow-ups/member/${memberId}`]: "Back to Follow-up History",

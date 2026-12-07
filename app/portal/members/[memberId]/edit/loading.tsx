@@ -1,2 +1,5 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
-export default function Loading() { return <PageSkeleton kind="form" fields={5} metrics={0} columns={5} label="members edit" />; }
+import { CompactFormSkeleton } from "@/components/ui/compact-form-skeleton";
+
+export default function Loading() {
+  return <CompactFormSkeleton label="edit member" fields={[1, 1, 1, 1, 1, 1]} />;
+}

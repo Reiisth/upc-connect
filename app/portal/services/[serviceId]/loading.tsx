@@ -15,13 +15,12 @@ export default function Loading() {
           </div>
         </div>
         <Skeleton className="h-6 w-20 shrink-0 rounded-full" />
-      </div>}>
+      </div>} actions={<><Skeleton className="h-9 w-36 rounded-2xl" /><Skeleton className="h-9 w-24 rounded-2xl" /></>}>
         <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
           {Array.from({ length: 4 }, (_, index) => <div key={index} className="space-y-1.5">
             <Skeleton className="h-4 w-24 max-w-full" /><Skeleton className="h-5 w-32 max-w-full" />
           </div>)}
         </div>
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-[#E5EEFC] pt-3"><Skeleton className="h-9 w-36 rounded-2xl" /><Skeleton className="h-9 w-24 rounded-2xl" /></div>
       </BranchCard>
       <div className="grid min-w-0 gap-1.5">
         <div className="ui-tab-list flex gap-1">

@@ -23,12 +23,14 @@ const formatDate = (value: string) => new Intl.DateTimeFormat("en-PH", { month: 
 const validDate = (value?: string) => value && validAnalyticsDate(value.slice(0, 10));
 
 /** Branch selection remains in the top bar. Pages own their filter semantics. */
-export function BranchCard({ branches, name, location, context, range, children }: {
+export function BranchCard({ branches, name, location, context, range, actions, actionsLabel, children }: {
   branches?: readonly { id: string; name: string }[];
   name?: string;
   location?: string | null;
   context?: ReactNode;
   range?: BranchCardRange;
+  actions?: ReactNode;
+  actionsLabel?: string;
   children?: ReactNode;
 }) {
   const portal = usePortalBranch();
@@ -54,6 +56,7 @@ export function BranchCard({ branches, name, location, context, range, children 
           </div>
         </details>
       </div>}
+      {actions && <div role={actionsLabel ? "group" : undefined} aria-label={actionsLabel} className="flex flex-wrap items-center justify-end gap-2 border-t border-[#E5EEFC] pt-3 lg:col-span-full">{actions}</div>}
     </CardContent>
   </Card>;
 }

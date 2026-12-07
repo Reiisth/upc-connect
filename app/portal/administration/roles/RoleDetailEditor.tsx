@@ -2,12 +2,14 @@
 import { FeedbackMessage } from "@/components/ui/feedback-message";
 
 
-import Link from "next/link";
+import { KeyRound, ShieldCheck } from "lucide-react";
+import { BranchCard } from "@/components/ui/branch-card";
+import { compactFormActions, compactFormGrid } from "@/components/ui/compact-form-styles";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardTitle, standardCardPadding } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FormActions } from "@/components/ui/form-actions";
 import { FormField } from "@/components/ui/form-field";
@@ -170,18 +172,44 @@ export default function RoleDetailEditor({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      <BranchCard context={
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <ShieldCheck className="size-7 shrink-0 text-[#365FA6] sm:size-8" aria-hidden="true" />
+            <h2 className="break-words font-body text-2xl font-semibold text-[#203264] sm:text-3xl">{role.display_name ?? role.key}</h2>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <StatusBadge variant={role.is_system ? "info" : "default"}>
+              {role.is_system ? "System Role" : "Custom Role"}
+            </StatusBadge>
+            <StatusBadge variant={role.is_staff ? "success" : "muted"}>
+              {role.is_staff ? "Staff Role" : "Non-staff Role"}
+            </StatusBadge>
+            <StatusBadge variant={role.is_active ? "success" : "muted"}>
+              {role.is_active ? "Active" : "Inactive"}
+            </StatusBadge>
+          </div>
+        </div>
+      } actionsLabel="Role actions" actions={hasLifecycleControls &&
+        <RoleLifecycleActions
+          roleId={role.id}
+          roleKey={role.key}
+          roleName={role.display_name ?? role.key}
+          isSystem={role.is_system}
+          isActive={role.is_active}
+          canDeactivate={canDeactivate}
+          canDelete={canDelete}
+          redirectAfterDelete
+        />
+      } />
       <Card>
-        <CardHeader>
-          <CardTitle>Role Information</CardTitle>
-          <CardDescription>
-            Role keys and system classification are protected after creation.
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent>
+        <CardContent className={`space-y-4 ${standardCardPadding}`}>
+          <CardTitle className="flex items-center gap-2 border-b border-slate-200 pb-2">
+            <ShieldCheck className="size-4 text-[#365FA6]" aria-hidden="true" /><h2>Role Information</h2>
+          </CardTitle>
           <form onSubmit={handleMetadataSave} className="space-y-5">
-            <div className="grid gap-5 md:grid-cols-2">
+            <div className={compactFormGrid}>
               <FormField label="Display Name" htmlFor="role-display-name" required>
                 <Input
                   id="role-display-name"
@@ -209,7 +237,7 @@ export default function RoleDetailEditor({
               <FormField
                 label="Description"
                 htmlFor="role-description"
-                className="md:col-span-2"
+                className="sm:col-span-2"
               >
                 <Textarea
                   id="role-description"
@@ -220,42 +248,6 @@ export default function RoleDetailEditor({
                 />
               </FormField>
             </div>
-
-            <div className="flex flex-wrap gap-2">
-              <StatusBadge variant={role.is_system ? "info" : "default"}>
-                {role.is_system ? "System Role" : "Custom Role"}
-              </StatusBadge>
-              <StatusBadge variant={role.is_staff ? "success" : "muted"}>
-                {role.is_staff ? "Staff Role" : "Non-staff Role"}
-              </StatusBadge>
-              <StatusBadge variant={role.is_active ? "success" : "muted"}>
-                {role.is_active ? "Active" : "Inactive"}
-              </StatusBadge>
-            </div>
-
-            {hasLifecycleControls && (
-              <div className="flex flex-col gap-3 rounded-xl border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-sm font-medium text-slate-800">
-                    Role Lifecycle
-                  </p>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Change whether this role grants permissions or remove an unused custom role.
-                  </p>
-                </div>
-
-                <RoleLifecycleActions
-                  roleId={role.id}
-                  roleKey={role.key}
-                  roleName={role.display_name ?? role.key}
-                  isSystem={role.is_system}
-                  isActive={role.is_active}
-                  canDeactivate={canDeactivate}
-                  canDelete={canDelete}
-                  redirectAfterDelete
-                />
-              </div>
-            )}
 
             {role.is_system && (
               <p className="rounded-xl bg-[#EEF3FB] px-4 py-3 text-sm text-[#203264]">
@@ -286,7 +278,7 @@ export default function RoleDetailEditor({
             )}
 
             {canUpdate && (
-              <FormActions>
+              <FormActions className={compactFormActions}>
                 <Button type="submit" loading={isPending} disabled={isPending}>
                   {isPending ? "Saving..." : "Save Role Details"}
                 </Button>
@@ -297,14 +289,10 @@ export default function RoleDetailEditor({
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Assigned Permissions</CardTitle>
-          <CardDescription>
-            Permissions are grouped by domain for presentation only. The database permission records remain authoritative.
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent className="space-y-5">
+        <CardContent className={`space-y-4 ${standardCardPadding}`}>
+          <CardTitle className="flex items-center gap-2 border-b border-slate-200 pb-2">
+            <KeyRound className="size-4 text-[#365FA6]" aria-hidden="true" /><h2>Assigned Permissions</h2>
+          </CardTitle>
           {role.key === "system_admin" && (
             <p className="rounded-xl bg-[#EEF3FB] px-4 py-3 text-sm text-[#203264]">
               Existing system administrator permissions cannot be removed in this phase. Additional active permissions may be assigned.
@@ -318,6 +306,7 @@ export default function RoleDetailEditor({
           )}
 
           <RolePermissionsSelector
+            collapsible
             permissions={permissions}
             selectedPermissionIds={selectedPermissionIds}
             protectedPermissionIds={protectedPermissionIds}
@@ -330,7 +319,7 @@ export default function RoleDetailEditor({
           )}
 
           {canManagePermissions && (
-            <FormActions>
+            <FormActions className={compactFormActions}>
               <Button
                 type="button"
                 onClick={handlePermissionSave}
@@ -350,11 +339,6 @@ export default function RoleDetailEditor({
         </CardContent>
       </Card>
 
-      <div className="flex justify-end">
-        <Button variant="outline" asChild>
-          <Link href="/portal/administration/roles">Back to Roles</Link>
-        </Button>
-      </div>
     </div>
   );
 }

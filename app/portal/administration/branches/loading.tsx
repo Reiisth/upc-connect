@@ -1,2 +1,5 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
-export default function Loading() { return <PageSkeleton kind="table" fields={6} metrics={0} columns={5} label="administration branches" />; }
+import { AdministrationTableSkeleton } from "../AdministrationSkeleton";
+
+export default function Loading() {
+  return <AdministrationTableSkeleton label="branches" columns={5} actionWidth="w-28" />;
+}

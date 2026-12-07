@@ -1,2 +1,5 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
-export default function Loading() { return <PageSkeleton kind="table" label="migration history" />; }
+import { MemberRecordsSkeleton } from "@/app/portal/members/[memberId]/MemberRecordsSkeleton";
+
+export default function Loading() {
+  return <MemberRecordsSkeleton tab="migrations" />;
+}

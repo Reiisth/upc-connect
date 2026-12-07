@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { isProfileDefinition, orderPersonalAnniversary } from "@/lib/member-field-policy";
 import { Suspense } from "react";
 
@@ -12,7 +12,7 @@ import FieldManagementTable from "./FieldManagementTable";
 
 export default function FieldManagementPage() {
   return (
-    <Suspense fallback={<PageSkeleton kind="settings" fields={6} metrics={0} columns={8} label="administration profile fields" />}>
+    <Suspense fallback={<Loading />}>
       <FieldManagementContent />
     </Suspense>
   );
@@ -52,7 +52,7 @@ async function FieldManagementContent() {
     <PageContainer>
       <PageHeader backHref="/portal/administration" backLabel="Back to Administration"
         inTopBar
-        title="Profile Fields" description="Configure the fields used in member profiles." />
+        title="Profile Fields" />
       <FieldManagementTable fields={orderPersonalAnniversary((fields ?? []).filter(isProfileDefinition))} />
     </PageContainer>
   );

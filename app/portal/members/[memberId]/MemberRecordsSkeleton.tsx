@@ -147,13 +147,12 @@ export function MemberRecordsSkeleton({ tab = "profile" }: { tab?: MemberRecords
             </div>
           </div>
         </div>
-        <Skeleton className="h-11 w-32 rounded-2xl md:h-9" />
+        <Skeleton className="h-6 w-20 rounded-full" />
       </div>
-    }>
-      <div className="flex flex-wrap justify-end gap-2 border-t border-[#E5EEFC] pt-3">
-        <Skeleton className="h-11 w-32 rounded-2xl md:h-9" /><Skeleton className="h-11 w-32 rounded-2xl md:h-9" />
-      </div>
-    </BranchCard></div>
+    } actions={<>
+      <Skeleton className="h-11 w-32 rounded-2xl md:h-9" />
+      <Skeleton className="h-11 w-32 rounded-2xl md:h-9" />
+    </>} /></div>
     <MemberRecordsTabLayout tabStrip={
       <div className="max-w-full overflow-hidden" aria-hidden="true">
         <div className="ui-tab-list flex w-max max-w-none">

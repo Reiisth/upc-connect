@@ -1,4 +1,4 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
@@ -31,7 +31,7 @@ export default function EditBaptismPage(
   props: EditBaptismPageProps,
 ) {
   return (
-    <Suspense fallback={<PageSkeleton kind="form" fields={8} metrics={0} columns={5} label="baptisms edit" />}>
+    <Suspense fallback={<Loading />}>
       <EditBaptismContent {...props} />
     </Suspense>
   );
@@ -70,13 +70,12 @@ async function EditBaptismContent({
   const memberName = await loadBaptismHistoricalMemberName(admin, baptism.memberId);
 
   return (
-    <PageContainer>
+    <PageContainer className="max-w-3xl">
       <PageHeader
         backHref="/portal/baptisms"
         backLabel="Back to Baptism Records"
         inTopBar
         title="Edit Baptism Record"
-        description="Update the record while preserving its original recorder and historical member links."
       />
 
       <BaptismForm

@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { Suspense } from "react";
 import { requirePermission } from "@/lib/permissions-server";
 import { createClient } from "@/lib/supabase/server";
@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/ui/page-header";
 
 export default function ProfilePage() {
   return (
-    <Suspense fallback={<PageSkeleton showHeader={false} kind="profiles" fields={6} metrics={0} columns={5} label="profile" />}>
+    <Suspense fallback={<Loading />}>
       <ProfileContent />
     </Suspense>
   );

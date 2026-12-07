@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
@@ -24,7 +24,7 @@ export default function EditMemberProfilePage(
   props: PageProps,
 ) {
   return (
-    <Suspense fallback={<PageSkeleton kind="form" fields={8} sections={2} metrics={0} columns={5} label="profile edit" />}>
+    <Suspense fallback={<Loading />}>
       <EditMemberProfileContent {...props} />
     </Suspense>
   );
@@ -93,7 +93,6 @@ async function EditMemberProfileContent({
         backLabel="Back to Profile"
         inTopBar
         title="Edit Profile"
-        description={`Update the profile information for ${member.first_name} ${member.last_name}.`}
       />
 
       <MemberProfileForm

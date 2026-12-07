@@ -1,4 +1,4 @@
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import Loading from "./loading";
 import { Suspense } from "react";
 import { ShieldPlus } from "lucide-react";
 
@@ -29,7 +29,7 @@ type RoleRow = {
 
 export default function NewStaffAccountPage() {
   return (
-    <Suspense fallback={<PageSkeleton kind="form" fields={5} metrics={0} columns={5} label="accounts staff new" />}>
+    <Suspense fallback={<Loading />}>
       <NewStaffAccountContent />
     </Suspense>
   );
@@ -80,13 +80,12 @@ async function NewStaffAccountContent() {
   }));
 
   return (
-    <PageContainer>
+    <PageContainer className="max-w-3xl">
       <PageHeader
         backHref="/portal/accounts/staff"
         backLabel="Back to Staff Accounts"
         inTopBar
         title="New Staff Account"
-        description="Invite a new staff user or grant staff access to an existing account."
       />
 
       {canManageRoles && roles.length === 0 ? (

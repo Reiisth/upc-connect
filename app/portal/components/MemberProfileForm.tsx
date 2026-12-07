@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { compactFormActions, compactFormGrid, compactFormSection } from "@/components/ui/compact-form-styles";
 import { FormActions } from "@/components/ui/form-actions";
 
 type Branch = {
@@ -271,14 +272,14 @@ export default function MemberProfileForm({
       ref={formRef}
       onSubmit={handleSubmit}
       noValidate
-      className="space-y-8"
+      className="space-y-4"
     >
-      <FormSection
+      <FormSection className={compactFormSection}
         title="Personal Information"
         icon={<UserRound />}
         description="Update your personal and contact information."
       >
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className={compactFormGrid}>
           {isFieldVisible("first_name") && (
             <FormField
               label={getFieldLabel("first_name", "First Name")}
@@ -672,12 +673,12 @@ export default function MemberProfileForm({
         </div>
       </FormSection>
 
-      <FormSection
+      <FormSection className={compactFormSection}
         title="Address"
         icon={<MapPin />}
         description="Update your current residential address."
       >
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className={compactFormGrid}>
           {isFieldVisible("country") && (
             <FormField
               label={getFieldLabel("country", "Country")}
@@ -1047,12 +1048,12 @@ export default function MemberProfileForm({
 
 
       {customFields.length > 0 && (
-        <FormSection
+        <FormSection className={compactFormSection}
           title="Additional Information"
           icon={<ListPlus />}
           description="Additional information configured for member profiles."
         >
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className={compactFormGrid}>
             {customFields.map((field) => {
               const fieldName = `custom_field_${field.id}`;
 
@@ -1239,7 +1240,7 @@ export default function MemberProfileForm({
       )}
 
       {saveError && <FeedbackMessage>{saveError}</FeedbackMessage>}
-      <FormSection title="Church Information" icon={<Church />} description="Your current church information is shown below.">
+      <FormSection title="Church Information" icon={<Church />} className={compactFormSection}>
         <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
           {[
             ["Church Branch", branches.find(branch => branch.id === member.church_branch_id)?.name ?? "Not assigned"],
@@ -1253,7 +1254,7 @@ export default function MemberProfileForm({
         <p className="border-t border-slate-200 pt-4 text-sm text-slate-500">To change your church information, please contact an admin.</p>
       </FormSection>
 
-      <FormActions>
+      <FormActions className={compactFormActions}>
         <SaveProfileButton pending={saving} />
       </FormActions>
     </form>

@@ -13,15 +13,22 @@ test('Baptism loader uses typed monthly aggregates and equal-length preceding co
  assert.equal(calls[1].args.p_from,'2026-02-09');assert.equal(calls[1].args.p_to,'2026-02-19');assert.equal(result.trend[0].water,2);assert.equal(result.trend[0].holyGhost,1);
  const before=calls.length;await assert.rejects(loadModuleSummary(admin,'baptisms',['stored'],{from:'2026-03-02',to:'2026-02-20'}),/valid reporting/);assert.equal(calls.length,before);
 });
-test('Baptism range refresh requires its own view permission and uses stored-record branch access',async()=>{
- let authorized=true,checks=0,args;
+test('Baptism date refresh rechecks view permission and returns only date metadata',async()=>{
+ let authorized=true,checks=0;
  const {refreshBaptismSummary}=loadTypeScript('app/portal/baptisms/dashboard-actions.ts',{
-  './access':{requireBaptismPermission:async key=>{checks++;assert.equal(key,'baptisms.view');if(!authorized)throw Error('denied');return {scope:'baptism'};}},
-  '@/lib/supabase/admin':{createAdminClient:()=>({})},'@/lib/historical-records':{getHistoricalRecordBranches:async access=>{assert.equal(access.scope,'baptism');return[{id:'historical'}];}},
-  '@/lib/module-summary':{loadModuleSummary:async(...values)=>{args=values;return{};}},
+  './access':{requireBaptismPermission:async key=>{checks++;assert.equal(key,'baptisms.view');if(!authorized)throw Error('denied');}},
  });
- await refreshBaptismSummary('2026-01-01','2026-01-31');assert.equal(args[1],'baptisms');assert.deepEqual(Array.from(args[2]),['historical']);
+ const result=await refreshBaptismSummary('2026-01-01','2026-01-31');
+ assert.equal(result.comparison.to,'2025-12-31');assert.equal(result.totals.length,0);
  authorized=false;await assert.rejects(refreshBaptismSummary('2026-01-01','2026-01-31'),/denied/);assert.equal(checks,2);
+});
+test('Baptism view scope follows effective type permissions and combines both assignments',()=>{
+ const {getBaptismViewTypes}=loadTypeScript('lib/baptism-view-scope.ts');
+ const water='baptisms.water.create',holyGhost='baptisms.holy_ghost.update';
+ assert.deepEqual(Array.from(getBaptismViewTypes([water])),['water']);
+ assert.deepEqual(Array.from(getBaptismViewTypes([holyGhost])),['holy_ghost']);
+ assert.deepEqual(Array.from(getBaptismViewTypes([water,holyGhost])),['water','holy_ghost']);
+ assert.deepEqual(Array.from(getBaptismViewTypes(['baptisms.view'])),['water','holy_ghost']);
 });
 test('Baptism trend renders independently scoped Water and Holy Ghost lines, zero-filled months and three count tickers',()=>{
  const charts=[];const Dashboard=loadTypeScript('components/module-summary.tsx',{'@/app/portal/reports/ScopedReportChart':{__esModule:true,default:props=>{charts.push(props);return null;}}}).default;
@@ -32,16 +39,20 @@ test('Baptism trend renders independently scoped Water and Holy Ghost lines, zer
  assert.match(html,/Baptism comparison: up 100%/);assert.match(html,/Baptism comparison: down 50%/);assert.match(html,/undated records/);assert.match(html,/not distinct people/);
  const empty=renderToStaticMarkup(React.createElement(Dashboard,{data:{...data,totals:[],trend:[],comparison:{...data.comparison,totals:[]}},branchId:'all',branchName:'All'}));assert.equal((empty.match(/No previous comparison<\/p>/g)||[]).length,3);
 });
-test('Baptism table has date-under-name, distinct icons, 10-row pages and a labeled date-range card',()=>{
+test('Baptism table has a date-first column and colored type badges, 10-row pages and a labeled date-range card',()=>{
  const Table=loadTypeScript('app/portal/baptisms/BaptismsTable.tsx',{'./dashboard-actions':{}}).default;
- const records=Array.from({length:12},(_,index)=>({id:String(index),memberId:String(index),memberName:`Member ${index}`,churchBranchId:'a',baptismType:index%2?'holy_ghost':'water',baptismDate:'2026-02-21',memberStatus:'inactive',memberIsArchived:false,notes:'Do not show this note',officiatedBy:null,location:null,recordedBy:null,recordedByName:null,branch:{id:'a',name:'Stored Branch'}}));
+ const records=Array.from({length:12},(_,index)=>({id:String(index),memberId:String(index),memberName:`Member ${index}`,churchBranchId:'a',baptismType:index%2?'holy_ghost':'water',baptismDate:'2026-02-21',memberStatus:'inactive',memberIsArchived:false,notes:'Do not show this note',officiatedBy:null,location:null,recordedBy:'staff',recordedByName:'Alex Santos',branch:{id:'a',name:'Stored Branch',code:'HIDDEN-CODE'}}));
  const html=renderToStaticMarkup(React.createElement(Table,{records,branches:[],canUpdateWater:false,canUpdateHolyGhost:false}));
  const document = new (require('jsdom').JSDOM)(html).window.document;
  const desktop = [...document.querySelectorAll('[data-desktop-record]')].map(row=>row.outerHTML).join('');
  const mobile = [...document.querySelectorAll('[data-mobile-record]')];
  assert.equal(mobile.length, document.querySelectorAll('[data-desktop-record]').length);
  assert.match(html,/Page 1 of 2/);assert.match(html,/Showing 1-10 of 12 baptism records/);assert.equal((desktop.match(/href="\/portal\/members\/[^?"]+\?tab=baptisms/g)||[]).length,10);
- assert.match(html,/lucide-droplets/);assert.match(html,/lucide-flame/);assert.doesNotMatch(html,/Historical member link|Do not show this note|>Baptism Date<\/th>/);
+ assert.equal(document.querySelector('thead th').textContent, 'Baptism Date');
+ assert.equal(document.querySelector('[data-desktop-record] td').textContent, 'Feb 21, 2026');
+ assert.match(desktop,/bg-blue-50 text-blue-700/);assert.match(desktop,/bg-amber-50 text-amber-700/);
+ assert.match(desktop,/aria-label="Recorded by Alex Santos"/);
+ assert.doesNotMatch(desktop,/lucide-droplets|lucide-flame|HIDDEN-CODE|Historical member link|Do not show this note/);
  assert.match(html,/Feb 21, 2026/);assert.match(html,/<h2 id="baptism-range-title"/);assert.match(html,/Recent 12 months/);assert.match(html,/All time/);assert.match(html,/Apply range/);
  const unknown=renderToStaticMarkup(React.createElement(Table,{records:[{...records[0],baptismDate:null}],branches:[],canUpdateWater:false,canUpdateHolyGhost:false}));assert.match(unknown,/Date unknown/);
 });

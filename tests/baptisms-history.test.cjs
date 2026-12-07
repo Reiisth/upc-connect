@@ -2,7 +2,7 @@
 const test = require('node:test');
 const React=require('react');
 const assert = require('node:assert/strict');
-const { renderToStaticMarkup } = require('react-dom/server');
+const { renderToReadableStream, renderToStaticMarkup } = require('react-dom/server');
 const { historicalHarness } = require('./helpers/historical-records-harness.cjs');
 
 const route = 'app/portal/baptisms/actions.ts';
@@ -128,7 +128,9 @@ test('new-record options exclude archived/inactive members, while list renders h
   const access = await h.load('app/portal/baptisms/access.ts').requireBaptismPermission('baptisms.view');
   const options = await h.load('app/portal/baptisms/data.ts').loadBaptismOptions(access, h.admin);
   assert.deepEqual(Array.from(options.members, (member) => member.id), ['current', 'replacement']);
-  const html = renderToStaticMarkup(await h.content('app/portal/baptisms/page.tsx'));
+  const stream = await renderToReadableStream(await h.content('app/portal/baptisms/page.tsx'));
+  await stream.allReady;
+  const html = await new Response(stream).text();
   assert.ok(html.includes('Historical Member') && html.includes('Date range'));
   const branches=await h.load('lib/historical-records.ts').getHistoricalRecordBranches(access,h.admin);
   const records=await h.load('app/portal/baptisms/data.ts').loadBaptismRecords(h.admin,branches);
