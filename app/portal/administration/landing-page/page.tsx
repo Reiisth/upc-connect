@@ -9,7 +9,7 @@ import { LandingPageMessagesForm } from "./LandingPageMessagesForm";
 import { LivestreamForm } from "./LivestreamForm";
 
 export default function LandingPageSettings() {
-  return <Suspense fallback={<CompactFormSkeleton label="landing page settings" fields={[2, 3]} />}><Content /></Suspense>;
+  return <Suspense fallback={<CompactFormSkeleton label="landing page settings" fields={[2, 4]} />}><Content /></Suspense>;
 }
 
 async function Content() {

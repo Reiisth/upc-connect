@@ -27,10 +27,11 @@ export async function getPublicFacebookLivestreamUrl() {
 
 export async function readLandingPageMessages() {
   const { data, error } = await createAdminClient().from("public_site_settings")
-    .select("announcement, daily_message, daily_reference").eq("singleton", true).maybeSingle();
+    .select("announcement, announcement_subject, daily_message, daily_reference").eq("singleton", true).maybeSingle();
   if (error) throw new Error("Unable to load the landing page content.");
   return {
     announcement: data?.announcement ?? "",
+    announcementSubject: data?.announcement_subject ?? "",
     dailyMessage: data?.daily_message ?? "",
     dailyReference: data?.daily_reference ?? "",
   };

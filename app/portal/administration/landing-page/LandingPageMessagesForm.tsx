@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useActionState, useState } from "react";
 import { Megaphone } from "lucide-react";
@@ -12,11 +12,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { saveLandingPageMessages } from "./actions";
 
-export function LandingPageMessagesForm({ announcement, dailyMessage, dailyReference }: {
+export function LandingPageMessagesForm({ announcement, announcementSubject, dailyMessage, dailyReference }: {
   announcement: string;
+  announcementSubject: string;
   dailyMessage: string;
   dailyReference: string;
 }) {
+  const [subject, setSubject] = useState(announcementSubject);
   const [notice, setNotice] = useState(announcement);
   const [message, setMessage] = useState(dailyMessage);
   const [reference, setReference] = useState(dailyReference);
@@ -25,7 +27,11 @@ export function LandingPageMessagesForm({ announcement, dailyMessage, dailyRefer
   return (
     <form action={action}>
       <FormSection title="Announcements and Daily Message" icon={<Megaphone />} className={compactFormSection}>
-        <FormField label="Announcement" htmlFor="announcement" description="Leave blank to hide the announcements section.">
+        <FormField label="Announcement subject (optional)" htmlFor="announcement-subject">
+          <Input id="announcement-subject" name="announcementSubject" maxLength={160} disabled={pending}
+            value={subject} onChange={event => setSubject(event.target.value)} />
+        </FormField>
+        <FormField label="Announcement content" htmlFor="announcement" description="Clear both announcement fields to hide the section.">
           <Textarea id="announcement" name="announcement" rows={4} maxLength={2000} disabled={pending}
             value={notice} onChange={event => setNotice(event.target.value)} />
         </FormField>

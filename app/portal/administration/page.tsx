@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Activity, ArrowUpRight, Building2, CalendarDays, Download, FileUp, Network, ShieldCheck, SlidersHorizontal, Video } from "lucide-react";
+import { Activity, ArrowUpRight, Building2, CalendarDays, Download, FileUp, Network, ShieldCheck, SlidersHorizontal, PanelsTopLeft } from "lucide-react";
 import { hasPermission, type PermissionKey } from "@/lib/permissions";
 import { getPortalBranchContext } from "@/lib/portal-branch-server";
 import { getAdministrationHubPermissions } from "./access";
@@ -90,10 +90,10 @@ async function PublicWebsiteSection() {
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <ClickableCard href="/portal/administration/landing-page"
         className={`group flex items-start gap-3 rounded-3xl shadow-sm ${standardCardPadding}`}>
-        <Video className="mt-0.5 size-5 shrink-0 text-[#365FA6]" aria-hidden="true" />
+        <PanelsTopLeft className="mt-0.5 size-5 shrink-0 text-[#365FA6]" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <h3 className="font-radio-canada text-base font-semibold text-[#203264]">Landing Page</h3>
-          <p className="mt-1 text-sm text-slate-600">Update the public Facebook livestream link.</p>
+          <p className="mt-1 text-sm text-slate-600">Manage public announcements, the daily theme or Bible verse, and the Facebook livestream link.</p>
         </div>
         <ArrowUpRight className="mt-0.5 size-4 shrink-0 text-slate-400 group-hover:text-[#365FA6]" aria-hidden="true" />
       </ClickableCard>

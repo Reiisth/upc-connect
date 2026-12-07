@@ -278,6 +278,7 @@ export default function LoginPage() {
 
           <p className="mt-6 border-t border-slate-200 pt-4 text-sm text-slate-600">
             Need an account? Contact your church administrator.
+            <Link href="/privacy" className="mt-2 block w-fit font-medium text-[#365FA6] underline underline-offset-4">Privacy Policy</Link>
           </p>
         </CardContent>
       </Card>
