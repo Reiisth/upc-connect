@@ -3,14 +3,34 @@ import localFont from "next/font/local";
 
 import "./globals.css";
 
-const defaultUrl = process.env.VERCEL_URL
-  ? `https://${process.env.VERCEL_URL}`
-  : "http://localhost:3000";
+const siteUrl = "https://www.upc-connect.org";
+const title = "UPC Connect";
+const description = "Church announcements, daily messages, and online access for United Pentecostal Church Batangas City and Bauan.";
+const shareImage = {
+  url: "/upc-connect-share.jpg",
+  width: 1200,
+  height: 630,
+  alt: "UPC Connect — United Pentecostal Church Batangas City and Bauan",
+};
 
 export const metadata: Metadata = {
-  metadataBase: new URL(defaultUrl),
-  title: "UPC Connect",
-  description: "Integrated church management system for UPC Batangas",
+  metadataBase: new URL(siteUrl),
+  title,
+  description,
+  openGraph: {
+    type: "website",
+    url: siteUrl,
+    siteName: title,
+    title,
+    description,
+    images: [shareImage],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: [shareImage],
+  },
 };
 
 export const viewport: Viewport = {
