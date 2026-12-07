@@ -24,3 +24,26 @@ export async function getPublicFacebookLivestreamUrl() {
     return null;
   }
 }
+
+export async function readLandingPageMessages() {
+  const { data, error } = await createAdminClient().from("public_site_settings")
+    .select("announcement, daily_message, daily_reference").eq("singleton", true).maybeSingle();
+  if (error) throw new Error("Unable to load the landing page content.");
+  return {
+    announcement: data?.announcement ?? "",
+    dailyMessage: data?.daily_message ?? "",
+    dailyReference: data?.daily_reference ?? "",
+  };
+}
+
+export async function getPublicLandingPageMessages() {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(PUBLIC_SITE_SETTINGS_TAG);
+
+  try {
+    return await readLandingPageMessages();
+  } catch {
+    return null;
+  }
+}

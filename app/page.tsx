@@ -2,10 +2,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CHURCH_FACEBOOK_URL } from "@/lib/facebook-links";
-import { getPublicFacebookLivestreamUrl } from "@/lib/public-site-settings";
+import { getPublicFacebookLivestreamUrl, getPublicLandingPageMessages } from "@/lib/public-site-settings";
 import {
-  ArrowRight, BarChart3, CalendarDays, ClipboardCheck, ClipboardPen,
-  Droplets, ExternalLink, HandCoins, ShieldCheck, UsersRound, Video,
+  ArrowRight, BarChart3, BookOpen, CalendarDays, ClipboardCheck, ClipboardPen,
+  Droplets, ExternalLink, HandCoins, Megaphone, ShieldCheck, UsersRound, Video,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, standardCardPadding } from "@/components/ui/card";
@@ -88,6 +88,8 @@ export default function Home() {
           </div>
         </section>
 
+        <Suspense fallback={null}><LandingPageMessages /></Suspense>
+
         <section id="features" className={`${container} scroll-mt-6 py-12 sm:py-16`} aria-labelledby="features-title">
           <h2 id="features-title" className="font-radio-canada text-3xl font-semibold tracking-tight text-[#203264]">What you can do</h2>
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -152,4 +154,48 @@ async function LivestreamLink() {
   return <Button asChild variant="outline" size="lg">
     <a href={url} target="_blank" rel="noopener noreferrer"><Video aria-hidden="true" />Watch Livestream</a>
   </Button>;
+}
+
+
+async function LandingPageMessages() {
+  const messages = await getPublicLandingPageMessages();
+  if (!messages || (!messages.announcement && !messages.dailyMessage)) return null;
+
+  const { announcement, dailyMessage, dailyReference } = messages;
+  return (
+    <div className={`${container} grid gap-4 pt-8 ${announcement && dailyMessage ? "md:grid-cols-2" : ""}`}>
+      {announcement && (
+        <section aria-labelledby="announcements-title" className="min-w-0">
+          <Card className="border-[#D8E6FA]">
+            <CardContent className={standardCardPadding}>
+              <h2 id="announcements-title" className="flex items-center gap-2 font-radio-canada text-xl font-semibold text-[#203264]">
+                <Megaphone className="size-5 shrink-0 text-[#365FA6]" aria-hidden="true" />Announcements
+              </h2>
+              <p className="mt-3 whitespace-pre-wrap break-words leading-relaxed text-slate-700">{announcement}</p>
+            </CardContent>
+          </Card>
+        </section>
+      )}
+      {dailyMessage && (
+        <section aria-labelledby="daily-message-title" className="min-w-0">
+          <Card className="border-[#D8E6FA] bg-gradient-to-br from-[#EDF4FF] to-white">
+            <CardContent className={standardCardPadding}>
+              <h2 id="daily-message-title" className="flex items-center gap-2 font-radio-canada text-xl font-semibold text-[#203264]">
+                <BookOpen className="size-5 shrink-0 text-[#365FA6]" aria-hidden="true" />
+                {dailyReference ? "Daily Bible Verse" : "Daily Theme"}
+              </h2>
+              {dailyReference ? (
+                <figure className="mt-3">
+                  <blockquote className="whitespace-pre-wrap break-words leading-relaxed text-slate-700">{dailyMessage}</blockquote>
+                  <figcaption className="mt-2 break-words text-sm font-semibold text-[#365FA6]">{dailyReference}</figcaption>
+                </figure>
+              ) : (
+                <p className="mt-3 whitespace-pre-wrap break-words leading-relaxed text-slate-700">{dailyMessage}</p>
+              )}
+            </CardContent>
+          </Card>
+        </section>
+      )}
+    </div>
+  );
 }
