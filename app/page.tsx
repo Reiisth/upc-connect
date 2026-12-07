@@ -149,7 +149,7 @@ function ChurchHero({ announcement, announcementSubject, dailyMessage, dailyRefe
 
   const heroText = "whitespace-pre-wrap break-words font-radio-canada text-4xl font-semibold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-6xl";
   return (
-    <div className={`${container} grid items-start gap-6 pt-4 sm:pt-6 ${announcement ? "md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-10" : ""}`}>
+    <div className={`${container} grid gap-6 pt-4 sm:pt-6`}>
       <div className="min-w-0">
         <h1 id="home-title" className="scroll-mt-20 font-radio-canada text-lg font-semibold leading-snug text-blue-100 sm:text-xl">
           United Pentecostal Church Batangas City and Bauan
@@ -174,18 +174,14 @@ function ChurchHero({ announcement, announcementSubject, dailyMessage, dailyRefe
         )}
       </div>
       {announcement && (
-        <section aria-labelledby="announcements-title" className="min-w-0">
-          <Card className="border-[#D8E6FA]">
-            <CardContent className={standardCardPadding}>
-              <h2 id="announcements-title" className="flex items-center gap-2 font-radio-canada text-xl font-semibold text-[#203264]">
-                <Megaphone className="size-5 shrink-0 text-[#365FA6]" aria-hidden="true" />Announcements
-              </h2>
-              {announcementSubject && (
-                <h3 className="mt-3 break-words font-radio-canada text-lg font-semibold text-[#203264]">{announcementSubject}</h3>
-              )}
-              <p className={`${announcementSubject ? "mt-1" : "mt-3"} whitespace-pre-wrap break-words leading-relaxed text-slate-700`}>{announcement}</p>
-            </CardContent>
-          </Card>
+        <section aria-labelledby="announcements-title" className="w-full min-w-0 max-w-4xl border-t border-white/25 pt-4">
+          <h2 id="announcements-title" className="flex items-center gap-2 font-radio-canada text-base font-semibold text-blue-100">
+            <Megaphone className="size-4 shrink-0" aria-hidden="true" />Announcements
+          </h2>
+          {announcementSubject && (
+            <h3 className="mt-2 break-words font-radio-canada text-lg font-semibold text-white">{announcementSubject}</h3>
+          )}
+          <p className={`${announcementSubject ? "mt-1" : "mt-2"} whitespace-pre-wrap break-words leading-relaxed text-blue-50`}>{announcement}</p>
         </section>
       )}
     </div>
