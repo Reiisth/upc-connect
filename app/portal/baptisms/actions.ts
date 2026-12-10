@@ -311,7 +311,8 @@ export async function createBaptism(
     revalidatePath(`${baptismsPath}/${baptismId}/edit`);
   }
 
-  redirect(safeListReturnHref(baptismsPath, formData.get("returnTo")));
+  revalidatePath(`${baptismsPath}/new`);
+  return { error: null, saved: true };
 }
 
 export async function updateBaptism(

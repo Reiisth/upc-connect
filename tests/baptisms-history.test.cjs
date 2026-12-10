@@ -13,7 +13,8 @@ const states = { transferred: { church_branch_id: 'b' }, archived: { is_archived
 for (const baptism_type of ['water', 'holy_ghost']) {
   test(`new ${baptism_type} baptism accepts a currently active same-branch member with the matching custom-role permission`, async () => {
     const h = historicalHarness({ permissions: [`baptisms.${baptism_type}.create`] });
-    await assert.rejects(h.load(route).createBaptism(null, h.baptismForm({ member_id: 'current', baptism_type })), redirected);
+    const result = await h.load(route).createBaptism(null, h.baptismForm({ member_id: 'current', baptism_type }));
+    assert.equal(result.saved, true);
     assert.equal(h.db.baptism_records.at(-1).recorded_by, 'actor');
   });
   test(`historical ${baptism_type} correction uses its own type update permission after a transfer`, async () => {
@@ -89,7 +90,9 @@ test('baptism member, branch and type cannot be reassigned, including by a fully
 
 test('unknown baptism dates stay NULL and corrections may add or clear dates without inventing one', async () => {
   const h = historicalHarness(); const api = h.load(route);
-  await assert.rejects(api.createBaptism(null, h.baptismForm({ member_id: 'current', baptism_date: '' })), redirected);
+  const result = await api.createBaptism(null, h.baptismForm({ member_id: 'current', baptism_date: '' }));
+  assert.equal(result.saved, true);
+  assert.ok(h.events.some(event => event.revalidate === '/portal/baptisms/new'));
   assert.equal(h.db.baptism_records.at(-1).baptism_date, null);
   await assert.rejects(api.updateBaptism('holy-ghost', null, h.baptismForm({ baptism_type: 'holy_ghost', baptism_date: '2000-02-29' })), redirected);
   assert.equal(h.db.baptism_records[1].baptism_date, '2000-02-29');
@@ -126,8 +129,11 @@ test('edit page fixes historical member/type/branch and resolves only the record
 test('new-record options exclude archived/inactive members, while list renders historical records for view-only custom roles', async () => {
   const h = historicalHarness({ permissions: ['baptisms.view'] }); Object.assign(h.db.members[0], { church_branch_id: 'b', is_archived: true });
   const access = await h.load('app/portal/baptisms/access.ts').requireBaptismPermission('baptisms.view');
-  const options = await h.load('app/portal/baptisms/data.ts').loadBaptismOptions(access, h.admin);
+  for (const member of h.db.members) member.baptism_records = [];
+  h.db.members.find(member => member.id === 'current').baptism_records = [{ baptism_type: 'water' }];
+  const options = await h.load('app/portal/baptisms/data.ts').loadBaptismOptions(access, h.admin, ['water', 'holy_ghost']);
   assert.deepEqual(Array.from(options.members, (member) => member.id), ['current', 'replacement']);
+  assert.deepEqual(Array.from(options.members[0].eligibleBaptismTypes), ['holy_ghost']);
   const stream = await renderToReadableStream(await h.content('app/portal/baptisms/page.tsx'));
   await stream.allReady;
   const html = await new Response(stream).text();

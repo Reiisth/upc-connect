@@ -96,7 +96,8 @@ function BaptismFormFields({
   const branchMembers = members.filter(
     (member) =>
       member.churchBranchId === branchId &&
-      isActiveMember(member),
+      isActiveMember(member) &&
+      member.eligibleBaptismTypes.includes(baptismType),
   );
 
   function handleBranchChange(nextBranchId: string) {
@@ -112,6 +113,20 @@ function BaptismFormFields({
     ) {
       setMemberId("");
     }
+  }
+
+  if (actionState.saved) {
+    return (
+      <FormSection title="Baptism Entry" icon={baptismType === "holy_ghost" ? <Flame /> : <Droplets />} className={compactFormSection}>
+        <FeedbackMessage variant="success">{formatBaptismType(baptismType)} baptism recorded successfully.</FeedbackMessage>
+        <FormActions className={compactFormActions}>
+          <Button variant="outline" asChild>
+            <Link restoreContext href="/portal/baptisms" onClick={onReset}>Back to Baptism Records</Link>
+          </Button>
+          <Button type="button" onClick={onReset}>Record Another Baptism</Button>
+        </FormActions>
+      </FormSection>
+    );
   }
 
   return (
@@ -155,21 +170,6 @@ function BaptismFormFields({
           </FormField>
 
           <FormField
-            label="Member"
-            htmlFor="baptism-member"
-            required
-            className="sm:col-span-2"
-          >
-            {values ? <>
-              <input type="hidden" name="member_id" value={formValues.memberId} />
-              <Input id="baptism-member" value={existingMemberName ?? "Unknown member"} readOnly disabled />
-            </> : (
-              <MemberAutocomplete key={branchId} id="baptism-member" members={branchMembers}
-                value={memberId} onChange={setMemberId} branchId={branchId} showContext={false}/>
-            )}
-          </FormField>
-
-          <FormField
             label="Baptism Type"
             htmlFor="baptism-type"
             required
@@ -193,11 +193,13 @@ function BaptismFormFields({
                 id="baptism-type"
                 name="baptism_type"
                 value={baptismType}
-                onChange={(event) =>
-                  setBaptismType(
-                    event.target.value as BaptismFormValues["baptismType"],
-                  )
-                }
+                onChange={(event) => {
+                  const nextType = event.target.value as BaptismType;
+                  setBaptismType(nextType);
+                  if (!members.some(member => member.id === memberId && member.eligibleBaptismTypes.includes(nextType))) {
+                    setMemberId("");
+                  }
+                }}
                 required
                 disabled={allowedBaptismTypes.length === 0}
               >
@@ -207,6 +209,22 @@ function BaptismFormFields({
                   </option>
                 ))}
               </Select>
+            )}
+          </FormField>
+
+          <FormField
+            label="Member"
+            htmlFor="baptism-member"
+            required
+            className="sm:col-span-2"
+          >
+            {values ? <>
+              <input type="hidden" name="member_id" value={formValues.memberId} />
+              <Input id="baptism-member" value={existingMemberName ?? "Unknown member"} readOnly disabled />
+            </> : (
+              <MemberAutocomplete key={`${branchId}:${baptismType}`} id="baptism-member" members={branchMembers}
+                value={memberId} onChange={setMemberId} branchId={branchId} showContext={false}
+                resultsMessage="No eligible members match your search." />
             )}
           </FormField>
 

@@ -57,6 +57,7 @@ export type BaptismEditRecord = {
 export async function loadBaptismOptions(
   access: BaptismAccess,
   admin: ReturnType<typeof createAdminClient>,
+  allowedTypes: readonly BaptismType[],
 ) {
   const branches = await getAccessibleActiveBranches(
     access,
@@ -74,12 +75,12 @@ export async function loadBaptismOptions(
   const members = await readAllPages((from, to) => admin
     .from("members")
     .select(
-      "id, first_name, middle_name, last_name, member_status, is_archived, church_branch_id",
+      "id, first_name, middle_name, last_name, member_status, is_archived, church_branch_id, baptism_records!baptism_records_member_id_fkey(baptism_type)",
     )
     .in("church_branch_id", branchIds)
     .eq("is_archived", false).eq("member_status", "active")
     .order("last_name")
-    .order("first_name").order("id").range(from, to)) as MemberRow[];
+    .order("first_name").order("id").range(from, to)) as (MemberRow & { baptism_records: { baptism_type: string }[] })[];
 
   return {
     branches: branches.map((branch) => ({
@@ -94,6 +95,9 @@ export async function loadBaptismOptions(
       churchBranchId: member.church_branch_id ?? "",
       memberStatus: member.member_status,
       isArchived: member.is_archived,
+      eligibleBaptismTypes: allowedTypes.filter(type =>
+        !member.baptism_records.some(record => record.baptism_type === type),
+      ),
     })),
   };
 }

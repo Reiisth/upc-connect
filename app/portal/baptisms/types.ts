@@ -20,6 +20,7 @@ export type BaptismMemberOption = {
   churchBranchId: string;
   memberStatus: string | null;
   isArchived: boolean;
+  eligibleBaptismTypes: readonly BaptismType[];
 };
 
 export type BaptismRecord = {
@@ -57,6 +58,7 @@ export type BaptismFormValues = {
 
 export type BaptismActionState = {
   error: string | null;
+  saved?: boolean;
 };
 
 export type BaptismAction = (

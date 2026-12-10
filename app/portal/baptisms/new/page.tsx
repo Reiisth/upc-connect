@@ -29,10 +29,10 @@ async function NewBaptismContent() {
   const access = await requireBaptismCreateAccess();
 
   const admin = createAdminClient();
-  const options = await loadBaptismOptions(access, admin);
   const allowedBaptismTypes = getAllowedBaptismCreateTypes(
     access.permissions,
   );
+  const options = await loadBaptismOptions(access, admin, allowedBaptismTypes);
 
   return (
     <PageContainer className="max-w-3xl">
