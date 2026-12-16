@@ -2,10 +2,11 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveAnalyticsDateRange, validAnalyticsDate } from "@/lib/analytics/date-range";
 import { manilaDate } from "@/lib/inactivity/calculate";
+import { cutoffDate } from "@/lib/records-cutoff";
 import type { ModuleSummary, ModuleKind } from "@/components/module-summary";
 
 export function moduleSummaryDates(module: ModuleKind, range?: { from: string; to: string }) {
-  let to = manilaDate(new Date());
+  let to = cutoffDate(manilaDate(new Date()));
   const end = new Date(`${to.slice(0,7)}-01T00:00:00Z`);
   end.setUTCMonth(end.getUTCMonth() - (module === "baptisms" ? 11 : 5));
   let from = end.toISOString().slice(0,10);

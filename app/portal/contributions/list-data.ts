@@ -5,6 +5,7 @@ import { CONTRIBUTION_PAGE_SIZE, normalizeContributionListQuery, type Contributi
 import { loadContributionRecords } from "./data";
 import type { ContributionWorkingSet } from "./local-list";
 import type { ContributionBranch } from "./types";
+import { recordsCutoff } from "@/lib/records-cutoff";
 
 /** The branch list must be resolved from the current actor's historical receiving scope. */
 export async function loadContributionListPage(admin: ReturnType<typeof createAdminClient>, access: ContributionAccess,
@@ -17,6 +18,15 @@ export async function loadContributionListPage(admin: ReturnType<typeof createAd
     p_page: query.page, p_page_size: CONTRIBUTION_PAGE_SIZE,
   });
   if (error || !data || !Array.isArray(data.records) || !data.summary) throw new Error("Unable to load contributions. Try again.");
+  if (recordsCutoff()) {
+    // The list RPC's reset-filter bounds use its full, unbounded table.
+    // Read actual extrema through the same cutoff as the visible records.
+    const bounds = await Promise.all([true, false].map(ascending => admin.from("financial_contributions")
+      .select("contribution_date").in("church_branch_id", branches.map(branch => branch.id))
+      .order("contribution_date", { ascending }).limit(1).maybeSingle()));
+    if (bounds.some(result => result.error)) throw new Error("Unable to load contribution date bounds.");
+    data.dateBounds = { from: bounds[0].data?.contribution_date ?? null, to: bounds[1].data?.contribution_date ?? null };
+  }
   return { ...data, query, branchId } as ContributionListPage;
 }
 

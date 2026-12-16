@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/permissions-server";
 import { hasPermission } from "@/lib/permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { manilaDate } from "./calculate";
+import { cutoffDate, recordsCutoff } from "@/lib/records-cutoff";
 import type { InactivityBranch, InactivityMemberRow } from "./presentation";
 
 type QueryPage<T> = PromiseLike<{
@@ -36,13 +37,19 @@ export async function getBranchMemberInactivity(branchId: string): Promise<Inact
   const { data, error } = await admin.rpc("get_branch_member_inactivity", {
     p_actor_id: access.user.id,
     p_branch_id: branchId,
-    p_today: manilaDate(new Date()),
+    p_today: cutoffDate(manilaDate(new Date())),
   });
   if (error || !Array.isArray(data)) {
     console.error("Inactivity summary request failed.", { code: error?.code, branchId });
     throw new Error("Unable to load branch inactivity.");
   }
-  const rows = data as InactivityMemberRow[];
+  let rows = data as InactivityMemberRow[];
+  if (recordsCutoff()) {
+    const eligible = await allRows((from, to) => admin.from("members").select("id")
+      .eq("church_branch_id", branchId).order("id").range(from, to));
+    const ids = new Set(eligible.map(member => member.id));
+    rows = rows.filter(row => ids.has(row.memberId));
+  }
   if (!rows.length || !hasPermission(access.permissions, "follow_ups.view")) return rows;
   const cases = await allRows((from, to) => admin.from("member_follow_up_cases")
     .select("id,member_id").eq("church_branch_id", branchId).is("closed_at", null).order("member_id").range(from, to));

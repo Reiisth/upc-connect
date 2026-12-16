@@ -33,7 +33,7 @@ export function parseReportFilters(params: ReportSearchParams, today: string): {
     if (preset === "custom" && (!read("from") || !read("to"))) throw new Error("Enter both custom reporting dates.");
     const range: AnalyticsRangeInput = preset === "custom" ? { preset, from: values.from, to: values.to } : { preset };
     const resolved = resolveAnalyticsDateRange(range, today);
-    if (preset !== "custom") { values.from = resolved.from; values.to = resolved.to; }
+    values.from = resolved.from; values.to = resolved.to;
     return { values, request: { range, grouping, ...(branch ? { branchId: branch } : {}) }, error: null };
   } catch (error) {
     return { values, request: null, error: error instanceof Error ? error.message : "Choose valid reporting filters." };

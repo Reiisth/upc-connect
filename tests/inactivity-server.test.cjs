@@ -7,6 +7,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const calculation = require('../lib/inactivity/calculate.ts');
 const permissions = require('../lib/permissions.ts');
+const cutoff = require('./helpers/load-typescript.cjs').loadTypeScript('lib/records-cutoff.ts');
 
 // Execute the real loader with its imports stubbed, without Next.js or live data.
 const serverCode = ts.transpileModule(
@@ -50,6 +51,7 @@ function inactivityServer(members, { threshold = 3, attendance = [], branchIds =
 
   const imports = {
     'server-only': {},
+    '@/lib/records-cutoff': cutoff,
     '@/lib/branch-access': { getUserBranchScope: async () => ({ branchIds, isSystemAdmin: false }) },
     '@/lib/permissions-server': {
       requirePermission: async (permission) => {

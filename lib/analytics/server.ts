@@ -6,6 +6,8 @@ import { getUserBranchScope } from "@/lib/branch-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { analyticsToday, resolveAnalyticsDateRange, validateAnalyticsGrouping } from "./date-range";
 import { assembleAnalytics, emptyAnalyticsAggregates } from "./assemble";
+import { recordsCutoff, cutoffExclusiveInstant } from "@/lib/records-cutoff";
+import { cutoffMembership, cutoffMonitoring, type CutoffMember } from "./cutoff";
 import type { AnalyticsAggregates, AnalyticsBranch, AnalyticsOverview, AnalyticsRequest, MemberStatusHistory, MostAttendedService, DepartmentMemberCount, InactivityTotals } from "./types";
 
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
@@ -58,6 +60,15 @@ const loadInactivityTotals = cache(async function loadInactivityTotals(actorId: 
     p_actor_id: actorId, p_branch_ids: ids, p_today: today,
   });
   if (error || !Array.isArray(data)) throw new Error("Attendance monitoring summary is unavailable.");
+  if (recordsCutoff()) {
+    // This metadata-only exception is scoped by the already-authorized IDs.
+    // It is needed because the SQL monitoring population includes later registrations.
+    const unfiltered = createAdminClient({ respectRecordsCutoff: false });
+    const excluded = await allRows((from, to) => unfiltered.from("members")
+      .select("church_branch_id,is_archived").in("church_branch_id", ids)
+      .gte("created_at", cutoffExclusiveInstant()!).order("id").range(from, to));
+    return cutoffMonitoring(data as InactivityTotals[], excluded, new Map(branches.filter(branch => branch.isActive).map(branch => [branch.id, branch.inactivityThresholdWeeks])));
+  }
   return data as InactivityTotals[];
 });
 
@@ -115,6 +126,12 @@ async function loadAnalyticsOverview(request: AnalyticsRequest, monitoring: Moni
     if (typeof inactiveTotal.count !== "number" || !Number.isSafeInteger(inactiveTotal.count) || inactiveTotal.count < 0) throw new Error("Inactive membership total is unavailable.");
     if (typeof memberTotal.count !== "number" || !Number.isSafeInteger(memberTotal.count) || memberTotal.count < 0) throw new Error("Membership total is unavailable.");
     if (!data || data.version !== 1) throw new Error("Analytics aggregation migration is unavailable or incompatible.");
+    if (recordsCutoff()) {
+      const members = await allRows((from, to) => admin.from("members")
+        .select("id,church_branch_id,created_at,is_archived,member_status,first_attendance_date")
+        .in("church_branch_id", branches.map(branch => branch.id)).order("id").range(from, to));
+      Object.assign(data, cutoffMembership(members as CutoffMember[], branches.map(branch => branch.id), range, grouping));
+    }
     return assembleAnalytics({ aggregates: data as AnalyticsAggregates, branches, inactivityTotals, range, grouping, asOfDate, membersAtEndDate: memberTotal.count, inactiveMembers: inactiveTotal.count });
   } catch (error) {
     console.error("Analytics load failed", error);

@@ -8,6 +8,7 @@ import { getPortalBranchContext } from "@/lib/portal-branch-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordSystemActivity } from "@/lib/activity/server";
 import { validAnalyticsDate } from "@/lib/analytics/date-range";
+import { cutoffDate, recordsCutoff } from "@/lib/records-cutoff";
 import { EXPORT_CATALOG,MAX_EXPORT_ROWS,isExportKind,type ExportKind } from "./catalog";
 
 type ExportRow=Record<string,string|number|boolean|null>;
@@ -26,7 +27,8 @@ export function safeCsvCell(value:unknown){const text=value==null?"":String(valu
 export async function makeDataExport(input:{kind:unknown;format:unknown;from:unknown;to:unknown;branch?:unknown}) {
  if(!isExportKind(input.kind)||!['csv','xlsx'].includes(String(input.format))||typeof input.from!=="string"||typeof input.to!=="string"||
   input.from&&!validAnalyticsDate(input.from)||input.to&&!validAnalyticsDate(input.to)||input.from&&input.to&&input.from>input.to)throw new Error("Choose a record type, format and valid date range.");
- const kind=input.kind,format=String(input.format),from=input.from,to=input.to;
+ const kind=input.kind,format=String(input.format),from=input.from,to=input.to ? cutoffDate(input.to) : recordsCutoff() ?? "";
+ if(from && to && from>to)throw new Error(`Choose an export start date on or before ${to}.`);
  const access=await requirePermission("administration.export_data");
  if(!hasPermission(access.permissions,EXPORT_CATALOG[kind].permission))throw new Error("Your account cannot export this record type.");
  const context=await getPortalBranchContext();
@@ -74,6 +76,7 @@ export async function makeDataExport(input:{kind:unknown;format:unknown;from:unk
   for(const entry of data??[]){
    const record=entry as unknown as Record<string,unknown>,row:ExportRow={};
    for(const [key,value] of Object.entries(record)){
+    if(key==='cutoff_service')continue;
     if(key==='service'){const service=(Array.isArray(value)?value[0]:value) as Record<string,string>|null;if(service){row.church_branch_id=service.church_branch_id;row.service_name=service.name;row.service_date=service.service_date;}}
     else row[key]=value as ExportRow[string];
    }

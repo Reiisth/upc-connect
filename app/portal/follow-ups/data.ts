@@ -1,5 +1,6 @@
 import { getPortalBranchId } from "@/lib/portal-branch-server";
 import "server-only";
+import { recordsCutoff } from "@/lib/records-cutoff";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { FollowUpAccess } from "./access";
 import { manilaDateFromTimestamp } from "@/lib/inactivity/calculate";
@@ -98,7 +99,7 @@ export async function loadFollowUpQueue(access: FollowUpAccess, admin: Admin, br
   const ids = branches.filter(branch => !selected || branch.id === selected).map(branch => branch.id);
   if (!ids.length) return [];
   const activeIds = branches.filter(branch => branch.isActive && ids.includes(branch.id)).map(branch => branch.id);
-  if (activeIds.length) {
+  if (activeIds.length && !recordsCutoff()) {
     const { error } = await admin.rpc("sync_member_follow_up_cases", {
       p_actor_id: access.user.id, p_branch_ids: activeIds, p_permission: "follow_ups.view",
     });

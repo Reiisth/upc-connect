@@ -1,8 +1,9 @@
 import "server-only";
 
 import { createClient } from "@supabase/supabase-js";
+import { withRecordsCutoff } from "./cutoff-fetch";
 
-export function createAdminClient() {
+export function createAdminClient(options: { respectRecordsCutoff?: boolean } = {}) {
   const localInternalUrl = process.env.NODE_ENV === "development"
     ? process.env.UPC_LOCAL_INTERNAL_SUPABASE_URL
     : undefined;
@@ -25,8 +26,7 @@ export function createAdminClient() {
     throw new Error("Missing SUPABASE_SECRET_KEY");
   }
 
-  return createClient(supabaseUrl, supabaseSecretKey, {
-    global: { fetch: async (input, init) => {
+  const actorFetch: typeof fetch = async (input, init) => {
       const method=(init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
       if (["POST","PATCH","PUT","DELETE"].includes(method)) {
         // Attribute privileged app writes to the authenticated request actor.
@@ -39,7 +39,9 @@ export function createAdminClient() {
         return fetch(input,{...init,headers});
       }
       return fetch(input,init);
-    } },
+    };
+  return createClient(supabaseUrl, supabaseSecretKey, {
+    global: { fetch: options.respectRecordsCutoff === false ? actorFetch : withRecordsCutoff(actorFetch) },
     auth: {
       autoRefreshToken: false,
       persistSession: false,

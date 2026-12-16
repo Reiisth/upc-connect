@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readAllPages } from "@/lib/supabase/read-all-pages";
 import { manilaDate } from "@/lib/inactivity/calculate";
+import { cutoffDate, recordsCutoff } from "@/lib/records-cutoff";
 import { validAnalyticsDate } from "@/lib/analytics/date-range";
 import { attendanceComparison, type AttendanceCounts, type AttendanceDashboardData } from "./attendance-dashboard-model";
 
@@ -12,10 +13,11 @@ const statuses = ["present","excused","absent"] as const;
 /** Branches must come from attendance.view + existing active host-branch scope. */
 export async function loadAttendanceDashboard(admin:ReturnType<typeof createAdminClient>,branches:Branch[],branchId:string|null=null,date:string|null=null,now=new Date(),filters:{search?:string;type?:string}={}):Promise<AttendanceDashboardData> {
  if (date && !validAnalyticsDate(date)) throw new Error("Select a valid dashboard calendar date.");
+ if (date && recordsCutoff() && date > recordsCutoff()!) throw new Error(`Choose a calendar date on or before ${recordsCutoff()}.`);
  if (branchId && !branches.some(branch=>branch.id===branchId)) throw new Error("Dashboard branch is outside your access.");
  const scoped=branchId ? branches.filter(branch=>branch.id===branchId):branches;
  const ids=scoped.map(branch=>branch.id);
- const today=manilaDate(now),start=new Date(`${today.slice(0,7)}-01T00:00:00Z`);start.setUTCMonth(start.getUTCMonth()-5);
+ const today=cutoffDate(manilaDate(now)),start=new Date(`${today.slice(0,7)}-01T00:00:00Z`);start.setUTCMonth(start.getUTCMonth()-5);
  const from=date||start.toISOString().slice(0,10),to=date||today;
  const result:AttendanceDashboardData={branchId,date,from,to,latest:null,average:null,qualifyingServices:0,totalMembers:0,trend:[],byBranch:[]};
  const search=(filters.search??"").trim().slice(0,100),type=filters.type??"all";
