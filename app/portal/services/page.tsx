@@ -78,16 +78,6 @@ async function ServicesContent() {
       console.error("Unable to load service creators.", error);
       return {};
     });
-  const liveCounts = new Map<string, number>();
-  const liveIds = canViewAttendance ? rows.filter(row => row.status !== "completed" &&
-    effectiveStoredServiceStatus(row) !== "scheduled").map(row => row.id) : [];
-  for (let offset = 0; offset < liveIds.length; offset += 100) {
-    const { data, error } = await admin.from("services").select("id,present:attendance_records(count)")
-      .in("church_branch_id", branchIds).in("id", liveIds.slice(offset, offset + 100))
-      .eq("present.attendance_status", "present");
-    if (error) throw new Error("Unable to load live attendance counts.");
-    for (const row of data ?? []) liveCounts.set(row.id, row.present[0]?.count ?? 0);
-  }
 
   const branchMap = new Map(
     branches.map((branch) => [
@@ -112,7 +102,7 @@ async function ServicesContent() {
     churchBranchId: service.church_branch_id,
     notes: service.notes,
     branch: branchMap.get(service.church_branch_id) ?? null,
-    presentCount: canViewAttendance ? service.present_count ?? liveCounts.get(service.id) : undefined,
+    presentCount: canViewAttendance && service.status === "completed" ? service.present_count ?? undefined : undefined,
   }));
   const { data: serviceTypeRows, error: serviceTypeError } = await labelsPromise;
   if (serviceTypeError) throw new Error("Unable to load service type labels.");

@@ -4,14 +4,15 @@ const React = require('react'), { renderToStaticMarkup } = require('react-dom/se
 const { loadTypeScript } = require('./helpers/load-typescript.cjs');
 const memberId = '00000000-0000-0000-0000-000000000001';
 
-function harness({ permitted = true, home = 'outside', history = true } = {}) {
+function harness({ permitted = true, home = 'outside', history = true, mixedStatuses = false } = {}) {
   const records = Array.from({ length: 13 }, (_, i) => ({ id: String(i), member_id: memberId, attendance_status: i % 2 ? 'excused' : 'present', method: 'manual', check_in_time: null,
     service: { id: String(i), name: `Service ${i}`, church_branch_id: i === 12 ? 'outside' : 'allowed', status: 'completed', service_date: '2026-11-01' } }));
   const reads = [];
+  if (mixedStatuses) for (const [index, status] of [[0, 'cancelled'], [2, 'ongoing'], [4, 'scheduled']]) records[index].service.status = status;
   class Query {
     constructor(table) { this.table = table; this.filters = []; this.from = 0; this.to = Infinity; }
     select() { return this; } order() { return this; }
-    eq(key, value) { this.filters.push(row => row[key] === value); return this; }
+    eq(key, value) { this.filters.push(row => key.split('.').reduce((item, part) => item?.[part], row) === value); return this; }
     in(key, ids) { this.filters.push(row => ids.includes(key === 'service.church_branch_id' ? row.service.church_branch_id : row[key])); return this; }
     limit() { return this; }
     range(from, to) { this.from = from; this.to = to; return this; }
@@ -46,6 +47,17 @@ test('member history paginates ten scoped records and allows historical identity
   assert.equal((second.match(/href="\/portal\/attendance\//g) ?? []).length, 2);
   assert.ok(!second.includes('Service 12'));
   assert.ok(second.includes('Page 2 of 2'));
+});
+
+test('member summary excludes non-completed attendance while retaining its readable history', async () => {
+  const html = await harness({ mixedStatuses: true }).html('1');
+  const doc = new (require('jsdom').JSDOM)(html).window.document;
+  const totals = Array.from(doc.querySelectorAll('dl dd'), node => node.textContent);
+  assert.deepEqual(totals, ['3', '0', '6']);
+  assert.match(html, /of 12 records/);
+  assert.match(html, /Service 0/);
+  assert.match(html, /Cancelled service/);
+  assert.match(html, /completed services only/);
 });
 
 test('member history rejects missing permission and foreign identity without accessible records', async () => {

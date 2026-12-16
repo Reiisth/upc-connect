@@ -7,6 +7,18 @@ const cards = tree => {
   return grid ? React.Children.toArray(grid.props.children) : [];
 };
 
+test('completed table rows hide delete; ongoing and cancelled cards retain deletion', () => {
+  const h=clientHooks('app/portal/services/ServicesTable.tsx',{'./ServiceLifecycleActions':{__esModule:true,default:()=>null}});
+  const props={services:['ongoing','completed','cancelled'].map(status=>({id:status,name:status,churchBranchId:'a',serviceType:'worship',serviceDate:'2026-01-01',startTime:'09:00:00',status,branch:{name:'North'}})),serviceTypes:[],serviceTypeNames:{},branches:[],canEdit:true,canDelete:true,canManageAttendance:true};
+  let tree=h.render(props);
+  assert.equal(findElement(tree,e=>e.type.name==='DeleteServiceAction').props.serviceId,'ongoing');
+  findElement(tree,e=>e.props.role==='tab'&&e.props.id.endsWith('-completed')).props.onClick();
+  tree=h.render(props);
+  assert.equal(findElement(tree,e=>e.type.name==='DeleteServiceAction'&&e.props.serviceId==='completed'),undefined);
+  const cancelled=findElement(tree,e=>e.type==='details');
+  assert.ok(findElement(cancelled,e=>e.type.name==='DeleteServiceAction'&&e.props.serviceId==='cancelled'));
+});
+
 test('creator lookup loads scoped creation events with names in one small-page query', async () => {
   const { loadServiceCreators } = loadTypeScript('app/portal/services/creators.ts', { 'server-only': {} });
   const filters = [];

@@ -240,22 +240,24 @@ export async function finishService(serviceId: string, target: "completed" | "ca
 }
 
 
-export async function previewServiceCompletion(serviceId:string):Promise<{present:number;excused:number;absent:number;missing:number}> {
+export async function previewServiceCompletion(serviceId:string):Promise<{name:string;serviceDate:string;branchName:string;present:number;excused:number;absent:number;missing:number}> {
  const access=await requireServicesPermission("services.update");
  const admin=createAdminClient();
- const {data:service,error}=await admin.from("services").select("id,church_branch_id,service_date,start_time,status").eq("id",serviceId).maybeSingle();
+ const {data:service,error}=await admin.from("services").select("id,name,church_branch_id,service_date,start_time,status").eq("id",serviceId).maybeSingle();
  if(error||!service)throw new Error("Service not found.");
  await assertActiveServiceBranch(admin,access,service.church_branch_id);
  assertServiceTransition(effectiveStoredServiceStatus(service),"completed");
+ const {data:branch,error:branchError}=await admin.from("church_branches").select("name").eq("id",service.church_branch_id).maybeSingle();
+ if(branchError||!branch)throw new Error("Unable to load the service branch.");
  const {data,error:previewError}=await admin.rpc("finalize_service_attendance",{p_service_id:serviceId,p_actor_id:access.user.id,p_preview:true});
  if(previewError)throw new Error("Unable to review attendance. Refresh and try again.");
- return {present:Number(data.present),excused:Number(data.excused),absent:Number(data.absent),missing:Number(data.missing)};
+ return {name:service.name,serviceDate:service.service_date,branchName:branch.name,present:Number(data.present),excused:Number(data.excused),absent:Number(data.absent),missing:Number(data.missing)};
 }
 
 export async function deleteService(serviceId: string) {
   const access = await requireServicesPermission("services.delete");
   const admin = createAdminClient();
-  const { data: service, error } = await admin.from("services").select("id,church_branch_id")
+  const { data: service, error } = await admin.from("services").select("id,church_branch_id,status")
     .eq("id", serviceId).maybeSingle();
   if (error || !service) return { error: "Service not found." };
 
@@ -266,8 +268,9 @@ export async function deleteService(serviceId: string) {
     return { error: "You don’t have access to delete this service." };
   }
 
+  if (service.status === "completed") return { error: "Completed services cannot be permanently deleted." };
   const { data: deleted, error: deleteError } = await admin.from("services").delete()
-    .eq("id", service.id).eq("church_branch_id", service.church_branch_id).select("id").maybeSingle();
+    .eq("id", service.id).eq("church_branch_id", service.church_branch_id).eq("status", service.status).select("id").maybeSingle();
   if (deleteError || !deleted) return { error: "Couldn’t delete this service. Refresh and try again." };
 
   for (const path of [servicesPath, "/portal/contributions", `${servicesPath}/${serviceId}`, `${servicesPath}/${serviceId}/edit`,

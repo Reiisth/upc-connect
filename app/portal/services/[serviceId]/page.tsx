@@ -87,7 +87,7 @@ async function CachedContent(serviceId: string, queryParams?: Awaited<Props["sea
   const minutes = serviceDurationMinutes(service.service_date, service.start_time, service.ended_at);
   const duration = minutes === null ? (status === "ongoing" ? "In progress" : "Not recorded") : formatServiceDuration(minutes);
   const canEdit = hasPermission(access.permissions, "services.update");
-  const canDelete = hasPermission(access.permissions, "services.delete");
+  const canDelete = status !== "completed" && hasPermission(access.permissions, "services.delete");
   const canChangeStatus = canEdit && (status === "scheduled" || status === "ongoing");
   const [attendees] = await Promise.all([
     activeTab === "attendance" ? loadServiceAttendees(admin, service.id, search, Number(queryParams?.page)) : null,
@@ -128,13 +128,14 @@ async function CachedContent(serviceId: string, queryParams?: Awaited<Props["sea
       {activeTab === "attendance" && attendees && <div className="space-y-3">
         {status === "cancelled" && Object.values(attendanceCounts).some(count => count > 0) &&
           <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            This cancelled service has recorded attendance. Its history is preserved and read-only.
+            This cancelled service has recorded attendance. Its history is preserved and read-only, and does not count toward attendance calculations.
           </p>}
         <ServiceRecordsSummary metrics={[
-          { label: "Attended (Present)", value: attendanceCounts.present.toLocaleString("en-PH") },
+          { label: status === "completed" ? "Attended (Present)" : "Recorded Present check-ins", value: attendanceCounts.present.toLocaleString("en-PH") },
           { label: "Absent", value: attendanceCounts.absent.toLocaleString("en-PH") },
           { label: "Excused", value: attendanceCounts.excused.toLocaleString("en-PH") },
         ]} />
+        {status !== "completed" && <p className="text-sm text-slate-500">These are recorded entries only. Attendance calculations include completed services only.</p>}
         <ServiceAttendees attendees={attendees} search={search} detailPath={detailPath} serviceId={service.id}
           returnTo={returnTo} canRecord={status === "ongoing" && hasPermission(access.permissions, "attendance.record")}
           clearHref={tabHref("attendance")} hrefForPage={page => tabHref("attendance", page, search)} />

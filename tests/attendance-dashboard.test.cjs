@@ -39,15 +39,17 @@ function harness(db=fixture()){
 }
 test('latest Service is attendance-bearing and changes with authorized host branch/date',async()=>{
  const h=harness();const all=await h.load();assert.equal(all.latest.id,'midnight');
- const north=await h.load('a');assert.equal(north.latest.id,'a2');assert.equal(north.latest.present,2);assert.equal(north.latest.excused,0);
+ const north=await h.load('a');assert.equal(north.latest.id,'a1');assert.equal(north.latest.present,1);assert.equal(north.latest.excused,1);
  const south=await h.load('b','2026-11-01');assert.equal(south.latest.id,'b1');assert.equal(south.latest.present+south.latest.excused+south.latest.absent,5);
- const dated=await h.load(null,'2026-11-01');assert.equal(dated.latest.id,'a2');assert.equal((await h.load(null,'2026-10-04')).latest.id,'old');
+ const dated=await h.load(null,'2026-11-01');assert.equal(dated.latest.id,'b1');assert.equal((await h.load(null,'2026-10-04')).latest.id,'old');
  assert.notEqual(all.latest.id,'future-today');assert.notEqual(north.latest.id,'empty');
 });
-test('average uses Present only; completed and effective ongoing Services include empty Services but exclude scheduled/cancelled',async()=>{
- const all=await harness().load();assert.equal(all.qualifyingServices,6);assert.equal(all.average,1.33);
- const date=await harness().load(null,'2026-11-01');assert.equal(date.qualifyingServices,4);assert.equal(date.average,1.5);
- const north=await harness().load('a','2026-11-01');assert.equal(north.qualifyingServices,3);assert.equal(north.average,1);
+test('average uses completed Services only in both Present numerator and Service denominator',async()=>{
+ const all=await harness().load();assert.equal(all.qualifyingServices,4);assert.equal(all.average,1.5);
+ const date=await harness().load(null,'2026-11-01');assert.equal(date.qualifyingServices,2);assert.equal(date.average,2);
+ const north=await harness().load('a','2026-11-01');assert.equal(north.qualifyingServices,1);assert.equal(north.average,1);
+ const h=harness();h.db.services.find(s=>s.id==='empty').status='completed';
+ const withEmpty=await h.load('a','2026-11-01');assert.equal(withEmpty.qualifyingServices,2);assert.equal(withEmpty.average,0.5);
 });
 test('unfiltered member population uses home branch; date filters count distinct members with records',async()=>{
  const h=harness();assert.equal((await h.load()).totalMembers,3);assert.equal((await h.load('a')).totalMembers,2);assert.equal((await h.load('b')).totalMembers,1);
@@ -55,8 +57,9 @@ test('unfiltered member population uses home branch; date filters count distinct
 });
 test('same-day composition groups multiple Services by host branch and uses only stored Absent',async()=>{
  const h=harness();const data=await h.load(null,'2026-11-01');assert.equal(data.byBranch.length,2);
- for(const row of data.byBranch)assert.deepEqual({present:row.present,excused:row.excused,absent:row.absent},{present:3,excused:1,absent:1});
- const north=await h.load('a','2026-11-01');assert.equal(north.byBranch.length,1);assert.equal(north.byBranch[0].present,3,'South member attendance belongs to North host');
+ assert.deepEqual({...data.byBranch[0]},{id:'a',name:'North',present:1,excused:1,absent:1});
+ assert.deepEqual({...data.byBranch[1]},{id:'b',name:'South',present:3,excused:1,absent:1});
+ const north=await h.load('a','2026-11-01');assert.equal(north.byBranch.length,1);assert.equal(north.byBranch[0].present,1,'South member attendance belongs to North host');
  assert.equal(north.byBranch[0].absent,1,'does not subtract population 2 from records 5');
 });
 test('date context uses Manila Service DATE, not attendance check-in UTC day; empty date has no invented latest Service',async()=>{
@@ -65,7 +68,7 @@ test('date context uses Manila Service DATE, not attendance check-in UTC day; em
  const empty=await h.load(null,'2000-01-01');assert.equal(empty.latest,null);assert.equal(empty.average,null);assert.equal(empty.qualifyingServices,0);assert.equal(empty.totalMembers,0);
 });
 test('overview trend is ordered and count queries download neither raw attendance rows nor Member details',async()=>{
- const h=harness(),data=await h.load();assert.deepEqual(Array.from(data.trend,row=>row.period),['2026-06-01','2026-07-01','2026-08-01','2026-09-01','2026-10-01','2026-11-01']);assert.deepEqual(Array.from(data.trend,row=>row.present),[0,0,0,0,1,7]);
+ const h=harness(),data=await h.load();assert.deepEqual(Array.from(data.trend,row=>row.period),['2026-06-01','2026-07-01','2026-08-01','2026-09-01','2026-10-01','2026-11-01']);assert.deepEqual(Array.from(data.trend,row=>row.present),[0,0,0,0,1,5]);
  assert.ok(h.calls.filter(call=>call.table==='attendance_records').every(call=>call.head&&call.columns==='id'));
  assert.ok(h.calls.filter(call=>call.table==='members').every(call=>call.head&&call.columns==='id'));assert.equal(JSON.stringify(data).includes('PRIVATE'),false);
 });
@@ -88,7 +91,7 @@ test('chart switching is derived only from filter context and donut/stacked shar
 
 test('latest lookup pages past same-day future attendance candidates instead of treating them as Ongoing',async()=>{
  const h=harness();for(let n=0;n<25;n++){const id='future-'+n;h.db.services.push({id,name:id,church_branch_id:'a',service_date:'2026-11-06',start_time:'23:59',status:'scheduled'});h.db.attendance_records.push({id,service_id:id,member_id:'1',attendance_status:'present'});}
- const result=await h.load();assert.equal(result.latest.id,'midnight');assert.ok(h.calls.filter(call=>call.table==='services'&&call.columns.includes('!inner')).length>=2);
+ const result=await h.load();assert.equal(result.latest.id,'midnight');assert.equal(h.calls.filter(call=>call.table==='services'&&call.columns.includes('!inner')).length,1);
 });
 test('large service scopes paginate metadata and batch SQL counts without downloading attendance histories',async()=>{
  const h=harness();for(let n=0;n<505;n++){const id='bulk-'+String(n).padStart(4,'0');h.db.services.push({id,name:id,church_branch_id:'a',service_date:'2026-10-30',start_time:'09:00',status:'completed'});h.db.attendance_records.push({id,service_id:id,member_id:'1',attendance_status:'present'});}
@@ -139,13 +142,13 @@ test('present member list includes manual and QR check-ins, excluding other stat
 });
 
 test('latest comparison uses immediately previous attendance-bearing Service in authorized host scope',async()=>{
- const h=harness();const north=await h.load('a');assert.equal(north.latestComparison.previous,1);assert.equal(north.latestComparison.percent,100);
- const all=await h.load();assert.equal(all.latestComparison.previous,2);assert.equal(all.latestComparison.percent,-50);
+ const h=harness();const north=await h.load('a');assert.equal(north.latestComparison.previous,1);assert.equal(north.latestComparison.percent,0);
+ const all=await h.load();assert.equal(all.latestComparison.previous,3);assert.equal(all.latestComparison.percent,-66.7);
  const south=await h.load('b','2026-11-01');assert.equal(south.latestComparison.previous,null);assert.equal(south.latestComparison.percent,null);
  const dated=await h.load('a','2026-10-04');assert.equal(dated.latestComparison.label,'No previous comparison');
  const empty=await h.load(null,'2000-01-01');assert.equal(empty.latestComparison.percent,null);
  // Empty completed, future Scheduled, Cancelled and unauthorized Services never become comparisons.
- assert.equal(north.latest.id,'a2');assert.equal(north.latestComparison.previous,1);
+ assert.equal(north.latest.id,'a1');assert.equal(north.latestComparison.previous,1);
 });
 test('average comparison uses adjacent equal-length ranges, Present numerator and meaningful Service denominator',async()=>{
  const h=harness();const add=(id,branch,day,status)=>h.db.services.push({id,name:id,church_branch_id:branch,service_date:day,start_time:'09:00',status});
@@ -199,16 +202,16 @@ test('Latest card and comparison count Present only, including a real Service wi
  const Dashboard=loadTypeScript('app/portal/attendance/AttendanceMiniDashboard.tsx',{'./dashboard-actions':{},'@/app/portal/reports/ReportChart':{__esModule:true,default:()=>null}}).default;
  const initial={...data,branchId:null,date:null};const html=renderToStaticMarkup(React.createElement(Dashboard,{initial,branches:h.db.branches,branchFilter:'all',onBranchChange(){}}));
  assert.match(new (require('jsdom').JSDOM)(html).window.document.querySelector('section').textContent,/Latest Service Attendance3/);assert.equal(data.latest.present+data.latest.excused+data.latest.absent,5);
- for(const row of h.db.attendance_records)if(row.service_id==='a2')row.attendance_status='absent';
- const zero=await h.load('a');assert.equal(zero.latest.id,'a2');assert.equal(zero.latest.present,0);assert.equal(zero.latestComparison.previous,1);assert.equal(zero.latestComparison.percent,-100);
+ for(const row of h.db.attendance_records)if(row.service_id==='a1')row.attendance_status='absent';
+ const zero=await h.load('a');assert.equal(zero.latest.id,'a1');assert.equal(zero.latest.present,0);assert.equal(zero.latestComparison.previous,1);assert.equal(zero.latestComparison.percent,-100);
 });
 
 test('dashboard service search/type constrain latest, trend, average, comparisons and distinct member card', async()=>{
  const h=harness();
- for(const service of h.db.services)service.service_type=service.id==='a2'?'worship':'prayer';
- const data=await h.api.loadAttendanceDashboard(h.admin,h.db.branches,null,'2026-11-01',now,{search:'a2',type:'worship'});
- assert.equal(data.qualifyingServices,1);assert.equal(data.latest.id,'a2');assert.equal(data.average,2);
- assert.equal(data.totalMembers,2);assert.equal(data.byBranch.reduce((sum,row)=>sum+row.present,0),2);
+ for(const service of h.db.services)service.service_type=service.id==='a1'?'worship':'prayer';
+ const data=await h.api.loadAttendanceDashboard(h.admin,h.db.branches,null,'2026-11-01',now,{search:'a1',type:'worship'});
+ assert.equal(data.qualifyingServices,1);assert.equal(data.latest.id,'a1');assert.equal(data.average,1);
+ assert.equal(data.totalMembers,3);assert.equal(data.byBranch.reduce((sum,row)=>sum+row.present,0),1);
  const empty=await h.api.loadAttendanceDashboard(h.admin,h.db.branches,null,null,now,{search:'no matching service'});
  assert.equal(empty.latest,null);assert.equal(empty.qualifyingServices,0);assert.equal(empty.totalMembers,0);
  assert.ok(empty.trend.every(row=>row.present===0));

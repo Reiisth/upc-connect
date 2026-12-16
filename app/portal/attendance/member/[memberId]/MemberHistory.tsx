@@ -62,7 +62,7 @@ async function Content({ params, searchParams, embedded }: HistoryProps) {
   if (error) throw new Error("Unable to load attendance history.");
   const counts = { present: 0, absent: 0, excused: 0 };
   await Promise.all((["present", "absent", "excused"] as const).map(async status => {
-    const { count, error } = await historyQuery().eq("attendance_status", status).limit(1);
+    const { count, error } = await historyQuery().eq("service.status", "completed").eq("attendance_status", status).limit(1);
     if (error) throw new Error("Unable to load attendance summary.");
     counts[status] = count ?? 0;
   }));
@@ -79,6 +79,7 @@ async function Content({ params, searchParams, embedded }: HistoryProps) {
         </div>
         <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-500"><MapPin className="h-4 w-4" aria-hidden="true" />{currentBranch?.name ?? "Outside your branch access"}{showMemberStatus && member.is_archived ? " ? Archived member" : ""}</p>
       </div>}
+      <p className="text-sm text-slate-500">Summary counts include completed services only. Other recorded attendance remains in the history below.</p>
       <dl className="grid grid-cols-3 gap-3 sm:gap-4">
         {([['present', 'Present'], ['absent', 'Absent'], ['excused', 'Excused']] as const).map(([key, label]) => <div key={key}>
           <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt>

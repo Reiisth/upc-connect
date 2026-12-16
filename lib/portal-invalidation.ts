@@ -4,7 +4,7 @@ const dependencies: Record<string, string[]> = {
   members: ["members","profile","attendance","inactivity","reports","follow-ups","contributions","baptisms"],
   profile: ["profile","members","attendance","inactivity","reports","follow-ups","contributions","baptisms"],
   attendance: ["attendance","services","inactivity","reports"],
-  services: ["services","attendance","inactivity","reports"],
+  services: ["services","attendance","inactivity","reports","follow-ups"],
   contributions: ["contributions","reports"], baptisms: ["baptisms","reports"],
   "follow-ups": ["follow-ups","inactivity","reports"], inactivity: ["inactivity","reports"],
   accounts: ["account","profile","members"], account: ["account"], reports: ["reports"],

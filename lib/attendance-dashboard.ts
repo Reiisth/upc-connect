@@ -3,7 +3,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { readAllPages } from "@/lib/supabase/read-all-pages";
 import { manilaDate } from "@/lib/inactivity/calculate";
 import { validAnalyticsDate } from "@/lib/analytics/date-range";
-import { effectiveStoredServiceStatus } from "@/app/portal/services/lifecycle";
 import { attendanceComparison, type AttendanceCounts, type AttendanceDashboardData } from "./attendance-dashboard-model";
 
 type Branch = {id:string;name:string};
@@ -22,7 +21,7 @@ export async function loadAttendanceDashboard(admin:ReturnType<typeof createAdmi
  const search=(filters.search??"").trim().slice(0,100),type=filters.type??"all";
  result.serviceSearch=search;result.serviceType=type;
  function filteredQuery<Columns extends string>(columns:Columns){
-   let query=admin.from("services").select(columns).in("church_branch_id",ids).in("status",["scheduled","ongoing","completed"]);
+   let query=admin.from("services").select(columns).in("church_branch_id",ids).eq("status","completed");
    if(search)query=query.ilike("name",`%${search.replace(/[\\%_]/g,"\\$&")}%`);
    if(type!=="all")query=query.eq("service_type",type);
    return query;
@@ -45,7 +44,7 @@ export async function loadAttendanceDashboard(admin:ReturnType<typeof createAdmi
    ]);
    if(memberCount.error || typeof memberCount.count!=="number")throw new Error("Member count unavailable");
    result.totalMembers=memberCount.count;
-   const services=(rows as Service[]).filter(service=>effectiveStoredServiceStatus(service,now)!=="scheduled");
+   const services=(rows as Service[]).filter(service=>service.status==="completed");
    result.qualifyingServices=services.length;
    if(search||type!=="all"||date){
      const memberIds=new Set<string>();
@@ -69,13 +68,13 @@ export async function loadAttendanceDashboard(admin:ReturnType<typeof createAdmi
    const previousTo=new Date(Date.parse(`${from}T00:00:00Z`)-86400000).toISOString().slice(0,10);
    const previousFrom=new Date(Date.parse(`${from}T00:00:00Z`)-days*86400000).toISOString().slice(0,10);
    const previousRows=await readAllPages((first,last)=>filteredQuery("id,name,church_branch_id,service_date,start_time,status").gte("service_date",previousFrom).lte("service_date",previousTo).order("id").range(first,last));
-   const previousServices=(previousRows as Service[]).filter(service=>effectiveStoredServiceStatus(service,now)!=="scheduled");
+   const previousServices=(previousRows as Service[]).filter(service=>service.status==="completed");
    const previousPresent=await count(previousServices.map(service=>service.id),"present");
    result.averageComparison=attendanceComparison(services.length?present/services.length:null,previousServices.length?previousPresent/previousServices.length:null,
      date?"vs previous day":`vs previous ${days} days`);
    // Parent !inner selects only attendance-bearing Services. Each parent embeds
    // at most ONE opaque row ID to establish existence, never a roster/history.
-   // Page candidates so future starts today cannot hide an older valid Service.
+   // Only completed Services qualify, including for the previous comparison.
    const latestServices:Service[]=[];
    for(let offset=0;;offset+=20){
      let query=filteredQuery("id,name,church_branch_id,service_date,start_time,status,attendance_records!inner(id)");
@@ -84,7 +83,7 @@ export async function loadAttendanceDashboard(admin:ReturnType<typeof createAdmi
        .limit(1,{referencedTable:"attendance_records"}).range(offset,offset+19);
      if(response.error)throw new Error("Latest Service unavailable");
      const candidates=(response.data??[]) as unknown as Service[];
-     latestServices.push(...candidates.filter(service=>effectiveStoredServiceStatus(service,now)!=="scheduled").slice(0,2-latestServices.length));
+     latestServices.push(...candidates.filter(service=>service.status==="completed").slice(0,2-latestServices.length));
      if(latestServices.length===2)break;
      if(candidates.length<20)break;
    }

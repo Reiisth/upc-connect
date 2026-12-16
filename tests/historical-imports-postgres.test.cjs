@@ -64,11 +64,14 @@ test('historical imports validate all five kinds, preserve lifecycle/RBAC, retry
   const contributions=[{row:2,external_id:'receipt-1',data:{contributor_type:'anonymous',member_ref:null,visitor_name:null,service_ref:null,contribution_type:'tithe',amount:'1.10',contribution_date:'2000-01-02',payment_method:'cash',notes:null}},
    {row:3,external_id:'receipt-2',data:{contributor_type:'member',member_ref:'member-1',visitor_name:null,service_ref:'service-1',contribution_type:'love_offering',amount:'2.20',contribution_date:'2000-01-02',payment_method:'cash',notes:null}}];
   const giving=stage('contributions',contributions);assert.equal(runImport(giving).ready,2);
-  sql(`UPDATE services SET status='cancelled' WHERE id='${serviceId}';`);
+  assert.match(sql(`UPDATE services SET status='cancelled' WHERE id='${serviceId}';`,database,true),/cannot be reverted or cancelled/);
+  // Completion is now irreversible. Simulate a stale historical link by changing
+  // its date after preview instead; commit must still revalidate and roll back.
+  sql(`UPDATE services SET service_date=CURRENT_DATE+1 WHERE id='${serviceId}';`);
   assert.match(sql(`SET ROLE service_role;SELECT process_historical_import('${giving}','${actor}',false);`,database,true),/No records were imported/);
   assert.equal(sql('SELECT count(*) FROM financial_contributions;'),'0');assert.equal(sql("SELECT count(*) FROM historical_import_keys WHERE kind='contributions';"),'0');
   assert.equal(sql(`SELECT status FROM historical_import_batches WHERE id='${giving}';`),'ready');
-  sql(`UPDATE services SET status='completed' WHERE id='${serviceId}';`);assert.equal(runImport(giving,false).imported,2);assert.equal(sql('SELECT sum(amount)::text FROM financial_contributions;'),'3.30');
+  sql(`UPDATE services SET service_date='2000-01-02' WHERE id='${serviceId}';`);assert.equal(runImport(giving,false).imported,2);assert.equal(sql('SELECT sum(amount)::text FROM financial_contributions;'),'3.30');
   const baptism=(external,ref,type)=>({row:type==='water'?2:3,external_id:external,data:{member_ref:ref,baptism_type:type,baptism_date:null,officiated_by:null,location:null,notes:null}});
   const baptisms=stage('baptisms',[baptism('water-1','member-1','water'),baptism('ghost-1','member-2','holy_ghost')]);assert.equal(runImport(baptisms).ready,2);
   sql("DELETE FROM role_permissions WHERE permission_id=(SELECT id FROM permissions WHERE key='administration.import_data');");

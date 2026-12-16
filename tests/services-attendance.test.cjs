@@ -549,7 +549,7 @@ test('QR success returns only scanner identity and attendance data; invalid payl
 test('completion preview counts and final action preserve existing/visiting records and fill current host missing roster',async()=>{
  const h=harness();const current=h.record(id(11),'excused'),visitor=h.record(id(12),'present');
  const actions=h.load('app/portal/services/actions.ts');const summary=await actions.previewServiceCompletion(serviceId);
- assert.deepEqual({...summary},{present:1,excused:1,absent:0,missing:1});
+ assert.deepEqual({...summary},{name:'Worship',serviceDate:'2026-10-25',branchName:'Service branch',present:1,excused:1,absent:0,missing:1});
  const result=await actions.finishService(serviceId,'completed');assert.equal(result.generatedAbsent,1);
  assert.equal(h.db.services[0].status,'completed');assert.equal(current.attendance_status,'excused');assert.equal(visitor.attendance_status,'present');assert.equal(h.db.attendance_records.find(a=>a.member_id===id(14)).attendance_status,'absent');assert.equal(h.db.attendance_records.some(a=>a.member_id===id(13)),false);
  await assert.rejects(actions.finishService(serviceId,'completed'),/cannot return/);
@@ -577,6 +577,39 @@ test('deleting a service requires delete permission and branch access and retain
  assert.ok(allowed.events.some(event => event.revalidate === '/portal/contributions'));
 });
 
+test('completed service deletion is rejected before writing and detail hides the delete action', async () => {
+ const h=harness({status:'completed',permissions:['services.view','services.delete']});
+ h.record(id(11));
+ const result=await h.load('app/portal/services/actions.ts').deleteService(serviceId);
+ assert.match(result.error,/Completed services cannot be permanently deleted/);
+ assert.equal(h.events.some(event=>event.operation==='delete'),false);
+ assert.equal(h.db.attendance_records.length,1);
+ const wrapper=h.load('app/portal/services/[serviceId]/page.tsx').default({params:Promise.resolve({serviceId})});
+ const html=renderToStaticMarkup(await wrapper.props.children.type(wrapper.props.children.props));
+ assert.doesNotMatch(html,/Delete service/);
+});
+
+test('cancellation keeps member check-ins and refreshes follow-up and attendance calculations', async () => {
+ const h=harness();const before={...h.record(id(11))};
+ await h.load('app/portal/services/actions.ts').finishService(serviceId,'cancelled');
+ assert.equal(h.db.services[0].status,'cancelled');
+ assert.deepEqual(h.db.attendance_records,[before]);
+ const {portalInvalidationTags}=h.load('lib/portal-invalidation.ts');
+ for(const tag of ['portal:attendance','portal:inactivity','portal:reports','portal:follow-ups'])assert.ok(portalInvalidationTags('/portal/services').includes(tag));
+});
+
+test('service list only exposes completed Present totals, with no raw-count fallback', async () => {
+ const h=harness({permissions:['services.view','attendance.view']});
+ h.db.services[0].present_count=99;h.record(id(11));
+ for(const [n,status] of [[301,'completed'],[302,'cancelled']])h.db.services.push({...h.db.services[0],id:id(n),status,present_count:status==='completed'?4:99});
+ const wrapper=h.load('app/portal/services/page.tsx').default();
+ const page=await wrapper.props.children.type(wrapper.props.children.props);
+ const {findElement}=require('./helpers/client-hooks.cjs');
+ const table=findElement(page,e=>e.type.name==='ServicesTable');
+ assert.equal(table.props.services.find(s=>s.status==='completed').presentCount,4);
+ assert.ok(table.props.services.filter(s=>s.status!=='completed').every(s=>s.presentCount===undefined));
+});
+
 test('service Contributions tab requires contribution access and shows only linked records from the service branch', async () => {
  const { findElement } = require('./helpers/client-hooks.cjs');
  async function open(h) {
@@ -589,7 +622,7 @@ test('service Contributions tab requires contribution access and shows only link
  const deniedPage = await open(denied);
  assert.equal(findElement(deniedPage, element => element.type.name === 'ServiceRecordsTabs').props.activeTab, 'attendance');
  const singleTab = renderToStaticMarkup(deniedPage);
- assert.match(singleTab, /Attended \(Present\)/);
+ assert.match(singleTab, /Recorded Present check-ins/);
  assert.doesNotMatch(singleTab, /aria-label="Service records"/);
  assert.equal(denied.events.some(event => event.table === 'financial_contributions'), false);
 
@@ -660,7 +693,7 @@ test('service detail requires service view and branch scope, and preserves permi
  manager.record(id(11),'present');manager.record(id(12),'excused');manager.record(id(13),'absent');
  manager.db.services[0].ended_at='2026-10-25T03:30:00Z';
  const manage=await htmlFor(manager);
- assert.ok(manage.includes('Attended (Present)') && manage.includes('>1</dd>') && manage.includes('2h 30m'));
+ assert.ok(manage.includes('Recorded Present check-ins') && manage.includes('>1</dd>') && manage.includes('2h 30m'));
  assert.ok(!html.includes('Attended (Present)'));
  assert.ok(manage.includes('Cancel Service') && manage.includes('Manage Attendance'));
  assert.match(manage, new RegExp(`href="/portal/services/${serviceId}/attendance"`));

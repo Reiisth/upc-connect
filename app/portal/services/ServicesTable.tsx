@@ -190,7 +190,7 @@ export default function ServicesTable({
               {showBranch && <TableCell>{service.branch?.name ?? "Unknown branch"}</TableCell>}
               {(canManageAttendance || canDelete) && <TableCell data-label="Actions">
                 {canManageAttendance && <TableActionButton href={`/portal/services/${service.id}?tab=attendance`} preserveContext icon={<ClipboardCheck />}>View attendance</TableActionButton>}
-                {canDelete && <DeleteServiceAction serviceId={service.id} name={service.name} />}
+                {canDelete && service.status !== "completed" && <DeleteServiceAction serviceId={service.id} name={service.name} />}
               </TableCell>}
               <TableCell className="w-px text-center">
                 <Suspense fallback={<Skeleton className="mx-auto size-6 rounded-full" />}>
@@ -210,9 +210,9 @@ export default function ServicesTable({
                       <ServiceCreator service={service} creators={creators} label="Scheduled by" />
                     </Suspense>
                   </div>}
-                  {(canChangeStatus || canDelete) && <RowActionsMenu>
+                  {(canChangeStatus || (canDelete && service.status !== "completed")) && <RowActionsMenu>
                     {canChangeStatus && <ServiceLifecycleActions id={service.id} status={status} />}
-                    {canDelete && <DeleteServiceAction serviceId={service.id} name={service.name} />}
+                    {canDelete && service.status !== "completed" && <DeleteServiceAction serviceId={service.id} name={service.name} />}
                   </RowActionsMenu>}
                 </div>
                 <div>

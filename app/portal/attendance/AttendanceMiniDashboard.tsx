@@ -41,7 +41,7 @@ export default function AttendanceMiniDashboard({introduction,initial,branches,b
  const present=latest?.present??null;
  const branchName=!branchId&&branches.length===1?branches[0].name:branchId?branches.find(branch=>branch.id===branchId)?.name??"Selected branch":"All authorized branches";
  const metrics=[
-   {comparison:data.latestComparison,label:"Latest Service Attendance",value:formatReportNumber(present,0),note:latest?`${latest.name} · ${latest.serviceDate}`:"No Service with attendance records."},
+   {comparison:data.latestComparison,label:"Latest Service Attendance",value:formatReportNumber(present,0),note:latest?`${latest.name} · ${latest.serviceDate}`:"No completed service with attendance records."},
    {comparison:data.averageComparison,label:"Average Attendance",value:formatReportNumber(data.average),note:null},
    {label:serviceSearch||serviceType!=="all"||selectedDate?"Members with Records":"Total Members",value:formatReportNumber(data.totalMembers,0),note:null},
  ];
@@ -60,12 +60,12 @@ export default function AttendanceMiniDashboard({introduction,initial,branches,b
 
   {error?<FeedbackMessage className="flex items-center gap-3">{error}<Button variant="outline" onClick={()=>setRetry(value=>value+1)}>Retry</Button></FeedbackMessage>:!current?<ListLoadingBoundary busy title="Updating attendance..."><div aria-label="Updating Attendance dashboard"><Skeleton className="h-24 w-full"/><Skeleton className="mt-3 h-[260px] w-full"/></div></ListLoadingBoundary>:<>
    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{metrics.map(metric=><ListMetricCard key={metric.label} label={metric.label} value={metric.value} featured={metric.label==="Latest Service Attendance"} className={metric.label==="Latest Service Attendance"?"col-span-2 sm:col-span-1":""}>{metric.comparison!==undefined&&<ComparisonTicker comparison={metric.comparison}/>}{metric.note&&<p className="mt-2 text-xs text-slate-500">{metric.note}</p>}</ListMetricCard>)}</div>
-   {mode==="line"?<ScopedReportChart key={JSON.stringify([branchId, serviceSearch, serviceType])} appearance="attendance" compact kind="line" title="Attendance Trend" description="Recent six calendar months through today · Present records at Ongoing / Completed host Services."
+   {mode==="line"?<ScopedReportChart key={JSON.stringify([branchId, serviceSearch, serviceType])} appearance="attendance" compact kind="line" title="Attendance Trend" description="Recent six calendar months through today · Present records at Completed host Services only."
     {...trendChart(data.trend)} branches={branchId ? [] : branches.map(({id, name}) => ({ id, name, labels: [], series: [] }))}
     loadBranchAction={async id => trendChart((await refreshAttendanceDashboard(id, null, { search: serviceSearch, type: serviceType })).trend)}
     emptyMessage="No Present attendance records in this period."/>:
-    mode==="stacked"?<ReportChart appearance="attendance" compact stacked kind="bar" title="Attendance by Branch" description={`Recorded attendance across all qualifying host Services on ${selectedDate}.`} labels={data.byBranch.map(row=>row.name)} series={(["present","excused","absent"] as const).map(status=>({color:ATTENDANCE_COLORS[status],label:status[0].toUpperCase()+status.slice(1),values:data.byBranch.map(row=>row[status])}))} emptyMessage="No attendance records for this date."/>:
-    <ReportChart appearance="attendance" compact categoryColors={[ATTENDANCE_COLORS.present,ATTENDANCE_COLORS.excused,ATTENDANCE_COLORS.absent]} kind="doughnut" centerValue={dayTotal} title="Attendance Breakdown" description={`All qualifying Services in ${branchName} on ${selectedDate}. Recorded statuses only.`} labels={["Present","Excused","Absent"]} series={[{label:"Records",values:[counts?.present??0,counts?.excused??0,counts?.absent??0]}]} emptyMessage="No attendance records for this date."/>}
+    mode==="stacked"?<ReportChart appearance="attendance" compact stacked kind="bar" title="Attendance by Branch" description={`Recorded attendance across completed host Services on ${selectedDate}.`} labels={data.byBranch.map(row=>row.name)} series={(["present","excused","absent"] as const).map(status=>({color:ATTENDANCE_COLORS[status],label:status[0].toUpperCase()+status.slice(1),values:data.byBranch.map(row=>row[status])}))} emptyMessage="No attendance records for this date."/>:
+    <ReportChart appearance="attendance" compact categoryColors={[ATTENDANCE_COLORS.present,ATTENDANCE_COLORS.excused,ATTENDANCE_COLORS.absent]} kind="doughnut" centerValue={dayTotal} title="Attendance Breakdown" description={`Completed Services in ${branchName} on ${selectedDate}. Recorded statuses only.`} labels={["Present","Excused","Absent"]} series={[{label:"Records",values:[counts?.present??0,counts?.excused??0,counts?.absent??0]}]} emptyMessage="No attendance records for this date."/>}
   </>}
  </section>;
 }
