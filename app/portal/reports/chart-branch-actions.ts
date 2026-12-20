@@ -1,19 +1,24 @@
 "use server";
 
-import { getDepartmentMemberCounts, getMemberStatusHistory } from "@/lib/analytics/server";
+import { getDepartmentMemberCounts, getMemberStatusHistory, getContributionContributorTotals } from "@/lib/analytics/server";
 import { analyticsToday } from "@/lib/analytics/date-range";
 import type { AnalyticsDateRange, AnalyticsGrouping } from "@/lib/analytics/types";
 import type { BranchChartData } from "./ScopedReportChart";
 import { formatReportDate, formatReportPercent } from "./presentation";
 
 export async function loadChartBranch(
-  chart: "departments" | "status-trend" | "status-distribution",
+  chart: "departments" | "status-trend" | "status-distribution" | "contributor-types",
   range: AnalyticsDateRange,
   grouping: AnalyticsGrouping,
   branchId: string,
 ): Promise<BranchChartData> {
   if (!branchId) throw new Error("Choose a branch.");
   const request = { branchId, range: { preset: "custom" as const, ...range }, grouping };
+  if (chart === "contributor-types") {
+    const totals = await getContributionContributorTotals(request);
+    return { labels: ["Member", "Visitor", "Anonymous"],
+      series: [{ label: "Contributions", values: [totals.member, totals.visitor, totals.anonymous] }] };
+  }
   if (chart === "departments") {
     const counts = await getDepartmentMemberCounts(request);
     return { labels: counts.map(row => row.name), series: [{ label: "Members", values: counts.map(row => row.count) }] };

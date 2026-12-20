@@ -110,14 +110,23 @@ export default function ReportsDashboard({ overview: data, previous = null, serv
       ...(amounts ? typeSeries(metrics.trend.map(({ periodStart }) => amounts.get(periodStart) ?? new Map())) : []),
     ] };
   };
-  const paymentChart = (metrics: typeof contributions) => {
+  const paymentMethods = contributions.byPaymentMethod.map(point => point.paymentMethod);
+  const typeChart = (metrics: typeof contributions) => {
     const amounts = metrics.byPaymentAndType && amountsByType(metrics.byPaymentAndType, "paymentMethod");
     return {
-      labels: metrics.byPaymentMethod.map(point => formatPaymentMethod(point.paymentMethod)),
-      series: amounts && contributionTypes.length
-        ? typeSeries(metrics.byPaymentMethod.map(({ paymentMethod }) => amounts.get(paymentMethod) ?? new Map()))
-        : [{ label: "Contributions", values: metrics.byPaymentMethod.map(point => point.totalAmount) }],
+      labels: metrics.byContributionType.map(point => formatContributionType(point.contributionType)),
+      series: amounts && paymentMethods.length
+        ? paymentMethods.map((method, index) => ({
+          label: formatPaymentMethod(method), color: CHART_COLORS[index % CHART_COLORS.length],
+          values: metrics.byContributionType.map(({ contributionType }) => amounts.get(method)?.get(contributionType) ?? "0.00"),
+        }))
+        : [{ label: "Contributions", values: metrics.byContributionType.map(point => point.totalAmount) }],
     };
+  };
+  const contributorChart = {
+    labels: ["Member", "Visitor", "Anonymous"],
+    series: [{ label: "Contributions", values: contributorTotals
+      ? [contributorTotals.member, contributorTotals.visitor, contributorTotals.anonymous] : [null, null, null] }],
   };
   return <div className="min-w-0 space-y-7 tabular-nums">
     <div className={dashboardOverviewGrid} aria-label="Dashboard overview">
@@ -258,11 +267,13 @@ export default function ReportsDashboard({ overview: data, previous = null, serv
         <ScopedReportChart title="Contribution Trend" appearance="sparkline" compactHeader money kind="line" plotHeight={160}
           {...trendChart(contributions)} branches={branchCharts(row => trendChart(row.contributions))}
           emptyMessage="No contributions were recorded in this period." />
-        <ScopedReportChart title="Contributions by Type" branches={branchCharts(row => ({labels: row.contributions.byContributionType.map(point => formatContributionType(point.contributionType)), series: [{label: "Contributions", values: row.contributions.byContributionType.map(point => point.totalAmount)}]}))} appearance="sparkline" compactHeader labels={contributions.byContributionType.map((point) => formatContributionType(point.contributionType))} money horizontal
-          series={[{ label: "Contributions", values: contributions.byContributionType.map((point) => point.totalAmount) }]} emptyMessage="There are no contribution types to compare in this period." />
-        <ScopedReportChart title="Contributions by Payment Method" appearance="sparkline" compactHeader money horizontal stacked
-          {...paymentChart(contributions)} branches={branchCharts(row => paymentChart(row.contributions))}
-          emptyMessage="There are no payment methods to compare in this period." />
+        <ScopedReportChart title="Contributions by Type" appearance="sparkline" compactHeader money horizontal stacked
+          {...typeChart(contributions)} branches={branchCharts(row => typeChart(row.contributions))}
+          emptyMessage="There are no contribution types to compare in this period." />
+        <ScopedReportChart title="Contributions by Contributor Type" appearance="sparkline" compactHeader money kind="bar" horizontal
+          {...contributorChart} categoryColors={CHART_COLORS.slice(0, 3)} branches={lazyBranches}
+          loadBranchAction={loadChartBranch.bind(null, "contributor-types", data.range, data.grouping)}
+          emptyMessage={contributorTotals ? "No contributions were recorded in this period." : "Contributor totals could not be loaded."} />
         {multiple && <ReportChart title="Contributions by Branch" appearance="sparkline" compactHeader labels={branches.map(row => row.branch.name)} money horizontal stacked
           series={contributionTypes.length ? typeSeries(branches.map(row => new Map(row.contributions.byContributionType.map(point => [point.contributionType, point.totalAmount]))))
             : [{ label: "Contributions", values: branches.map(row => row.contributions.totalAmount) }]} emptyMessage="No contributions were recorded in these branches during this period." />}

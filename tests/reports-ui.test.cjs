@@ -529,3 +529,54 @@ test('Contributions replaces its count card with exact member, visitor and anony
   assert.match(unavailable,/Contributions by Contributor/);
   assert.match(unavailable,/Unavailable/);
 });
+
+test('contribution types stack payment methods and replace the payment chart with contributor bars', () => {
+  const charts=[];
+  const Dashboard=loadTypeScript('app/portal/reports/ReportsDashboard.tsx',{
+    './ReportDashboardGroups':{__esModule:true,default:({groups})=>groups.find(group=>group.id==='contributions').content},
+    './ScopedReportChart':{__esModule:true,default:props=>{charts.push(props);return null;}},
+  }).default;
+  const overview=overviewFixture();
+  const metrics={byContributionType:[
+    {contributionType:'tithe',count:2,totalAmount:'100.10',averageAmount:'50.05'},
+    {contributionType:'love_offering',count:1,totalAmount:'20.20',averageAmount:'20.20'},
+  ],byPaymentMethod:[
+    {paymentMethod:'cash',count:2,totalAmount:'100.10',averageAmount:'50.05'},
+    {paymentMethod:'gcash',count:1,totalAmount:'20.20',averageAmount:'20.20'},
+  ],byPaymentAndType:[
+    {paymentMethod:'cash',contributionType:'tithe',totalAmount:'100.10'},
+    {paymentMethod:'gcash',contributionType:'love_offering',totalAmount:'20.20'},
+  ]};
+  Object.assign(overview.contributions,metrics);
+  Object.assign(overview.branches[0].contributions,metrics);
+  renderToStaticMarkup(React.createElement(Dashboard,{overview,contributorTotals:{member:'100.10',visitor:'20.20',anonymous:'0.00'}}));
+  assert.equal(charts.some(chart=>chart.title==='Contributions by Payment Method'),false);
+  const types=charts.find(chart=>chart.title==='Contributions by Type');
+  assert.equal(types.stacked,true);assert.equal(types.horizontal,true);assert.equal(types.money,true);
+  assert.deepEqual(Array.from(types.labels),['Tithe','Love Offering']);
+  assert.deepEqual(Array.from(types.series,series=>series.label),['Cash','Gcash']);
+  assert.deepEqual(Array.from(types.series[0].values),['100.10','0.00']);
+  assert.deepEqual(Array.from(types.series[1].values),['0.00','20.20']);
+  assert.deepEqual(Array.from(types.branches[0].series[1].values),['0.00','20.20']);
+  const contributors=charts.find(chart=>chart.title==='Contributions by Contributor Type');
+  assert.equal(contributors.kind,'bar');assert.equal(contributors.money,true);
+  assert.deepEqual(Array.from(contributors.labels),['Member','Visitor','Anonymous']);
+  assert.deepEqual(Array.from(contributors.series[0].values),['100.10','20.20','0.00']);
+  assert.equal(contributors.branches.length,2);assert.equal(typeof contributors.loadBranchAction,'function');
+  charts.length=0;
+  renderToStaticMarkup(React.createElement(Dashboard,{overview}));
+  assert.deepEqual(Array.from(charts.find(chart=>chart.title==='Contributions by Contributor Type').series[0].values),[null,null,null]);
+});
+
+test('contributor chart branch refresh forwards applied dates and scope to the authorized aggregate loader', async () => {
+  let request;
+  const api=loadTypeScript('app/portal/reports/chart-branch-actions.ts',{
+    '@/lib/analytics/server':{getContributionContributorTotals:async input=>{request=input;return {member:'100.10',visitor:'0.00',anonymous:'20.20'};}},
+  });
+  const range={from:'2026-10-01',to:'2026-10-29',timeZone:'Asia/Manila'};
+  const chart=await api.loadChartBranch('contributor-types',range,'week',id(2));
+  assert.equal(request.branchId,id(2));assert.equal(request.range.from,range.from);assert.equal(request.range.to,range.to);
+  assert.equal(request.range.preset,'custom');assert.equal(request.grouping,'week');
+  assert.deepEqual(Array.from(chart.series[0].values),['100.10','0.00','20.20']);
+  await assert.rejects(api.loadChartBranch('contributor-types',range,'week',''),/Choose a branch/);
+});
