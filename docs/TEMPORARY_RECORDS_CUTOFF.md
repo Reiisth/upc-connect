@@ -2,7 +2,7 @@
 
 Set `NEXT_PUBLIC_UPC_RECORDS_THROUGH=2026-10-31` in the app environment and restart development or rebuild/redeploy production. The public value is compiled into client code, so a production environment change alone does not update an existing build.
 
-The temporary setting is enabled in the local `.env.local` and the committed build configuration `.env.production`. A hosting-provider variable with the same name takes precedence over the file.
+The temporary setting is currently disabled in the local `.env.local` and the committed build configuration `.env.production`. Normal live views include records after October 31, 2026 and later migration events. A hosting-provider variable with the same name takes precedence over the file.
 
 To restore normal views, clear that variable in `.env.local`, `.env.production` and any hosting-provider override, then restart/rebuild again. No database restoration is required: this feature does not delete, update or move database records, disable triggers, or change current branch assignments.
 
