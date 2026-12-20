@@ -514,3 +514,18 @@ test('Contribution Trend renders the total and each contribution type as visible
     assert.match(trendLegend, new RegExp(`aria-pressed="true" aria-label="Hide ${label}"`));
   }
 });
+
+
+test('Contributions replaces its count card with exact member, visitor and anonymous peso totals', () => {
+  const Dashboard=loadTypeScript('app/portal/reports/ReportsDashboard.tsx',{
+    './ReportDashboardGroups':{__esModule:true,default:({groups})=>groups.find(group=>group.id==='contributions').content},
+  }).default;
+  const render=contributorTotals=>renderToStaticMarkup(React.createElement(Dashboard,{overview:overviewFixture(),contributorTotals}));
+  const html=render({member:'99999999999900.01',visitor:'0.10',anonymous:'0.00'});
+  assert.doesNotMatch(html,/Contribution Count/);
+  for(const label of ['Total Contributions','Contributions by Contributor','Average Contribution','Member','Visitor','Anonymous'])assert.ok(html.includes(label),label);
+  for(const amount of ['99999999999900.01','0.10','0.00'])assert.ok(html.includes(formatReportMoney(amount)),amount);
+  const unavailable=render(null);
+  assert.match(unavailable,/Contributions by Contributor/);
+  assert.match(unavailable,/Unavailable/);
+});

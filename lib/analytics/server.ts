@@ -8,6 +8,7 @@ import { analyticsToday, resolveAnalyticsDateRange, validateAnalyticsGrouping } 
 import { assembleAnalytics, emptyAnalyticsAggregates } from "./assemble";
 import { recordsCutoff, cutoffExclusiveInstant } from "@/lib/records-cutoff";
 import { cutoffMembership, cutoffMonitoring, type CutoffMember } from "./cutoff";
+import type { ContributorTotals } from "./types";
 import type { AnalyticsAggregates, AnalyticsBranch, AnalyticsOverview, AnalyticsRequest, MemberStatusHistory, MostAttendedService, DepartmentMemberCount, InactivityTotals } from "./types";
 
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
@@ -44,6 +45,31 @@ const getAnalyticsContext = cache(async () => {
 
 export async function getAnalyticsBranchOptions(): Promise<readonly AnalyticsBranch[]> {
   return (await getAnalyticsContext()).branches;
+}
+
+/** Exact receiving-branch totals, independent of contributors' current membership. */
+export async function getContributionContributorTotals(request: AnalyticsRequest = {}): Promise<ContributorTotals> {
+  const context = await getAnalyticsContext();
+  const selected = await getPortalBranchId();
+  if (selected && request.branchId && selected !== request.branchId) throw new Error("The current branch has changed. Refresh and try again.");
+  const branchId = selected ?? request.branchId;
+  if (branchId && !context.branchIds.includes(branchId)) throw new Error("The selected reporting branch is outside your access.");
+  const ids = context.branches.filter(branch => !branchId || branch.id === branchId).map(branch => branch.id);
+  const totals: ContributorTotals = { member: "0.00", visitor: "0.00", anonymous: "0.00" };
+  const range = resolveAnalyticsDateRange(request.range, analyticsToday(new Date()));
+  if (!ids.length) return totals;
+  const { data, error } = await context.admin.rpc("get_module_summary", {
+    p_module: "contributions", p_branch_ids: ids, p_from: range.from, p_to: range.to,
+  });
+  if (error || !Array.isArray(data?.breakdown)) throw new Error("Contribution breakdown could not be loaded.");
+  for (const row of data.breakdown) {
+    if (row.branchId !== null) continue;
+    if (!["member", "visitor", "anonymous"].includes(row.label) || typeof row.value !== "string" || !/^\d+\.\d{2}$/.test(row.value)) {
+      throw new Error("Contribution breakdown is unavailable.");
+    }
+    totals[row.label as keyof ContributorTotals] = row.value;
+  }
+  return totals;
 }
 
 /** No module-specific permission gates: Reports permission and scope are validated by the public entry points. */

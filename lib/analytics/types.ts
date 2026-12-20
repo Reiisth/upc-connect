@@ -53,6 +53,7 @@ export type FollowUpMetrics = {
 };
 /** Exact decimal strings: never coerce money to binary floats. */
 export type ContributionAmounts = { count: number; totalAmount: string; averageAmount: string | null };
+export type ContributorTotals = Record<"member" | "visitor" | "anonymous", string>;
 export type ContributionMetrics = ContributionAmounts & {
   byContributionType: (ContributionAmounts & { contributionType: string })[];
   byPaymentMethod: (ContributionAmounts & { paymentMethod: string })[];

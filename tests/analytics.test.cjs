@@ -83,8 +83,8 @@ test('assembly preserves aggregate decimal strings, global distinct counts and s
   assert.ok(!Object.hasOwn(result.attendance, 'branchId'));
 });
 
-function serverHarness({ permissions = ['reports.view'], branchIds = ['a', 'b'], rpcError = false, inactiveBranch = false, memberCount = 3, registrationDate = '2026-01-01T00:00:00Z', countError = false, selectedBranch = null } = {}) {
-  const calls = [], reads = [], countReads = [], monitoringCalls = [];
+function serverHarness({ permissions = ['reports.view'], branchIds = ['a', 'b'], rpcError = false, inactiveBranch = false, memberCount = 3, registrationDate = '2026-01-01T00:00:00Z', countError = false, selectedBranch = null, contributorBreakdown = [] } = {}) {
+  const calls = [], reads = [], countReads = [], monitoringCalls = [], contributorCalls = [];
   const tables = {
     church_branches: [
       { id: 'a', name: 'Main', code: null, is_active: !inactiveBranch, inactivity_threshold_weeks: 3 },
@@ -122,6 +122,7 @@ function serverHarness({ permissions = ['reports.view'], branchIds = ['a', 'b'],
   const admin = {
     from: (table) => { assert.ok(Object.hasOwn(tables, table), `Analytics must not fetch ${table} raw`); return new Query(table); },
     rpc: async (name, args) => {
+      if (name === 'get_module_summary') { contributorCalls.push(args); return {data:{breakdown:contributorBreakdown},error:rpcError ? {message:'PRIVATE_BREAKDOWN_ERROR'} : null}; }
       if (name === 'get_report_monitoring_totals') {
         monitoringCalls.push(args);
         const active = tables.church_branches.filter(b => b.is_active && args.p_branch_ids.includes(b.id));
@@ -144,7 +145,7 @@ function serverHarness({ permissions = ['reports.view'], branchIds = ['a', 'b'],
     '@/lib/supabase/admin': { createAdminClient: () => admin },
     './date-range': { resolveAnalyticsDateRange, validateAnalyticsGrouping, validAnalyticsDate: loadTypeScript('lib/analytics/date-range.ts').validAnalyticsDate, analyticsToday: () => today },
   });
-  return { ...api, tables, calls, reads, countReads, monitoringCalls, admin };
+  return { ...api, tables, calls, reads, countReads, monitoringCalls, contributorCalls, admin };
 }
 
 test('sole server entry requires reports.view, honors selected scope, and does not need operational module permissions', async () => {
@@ -298,4 +299,28 @@ test('most-attended service searches beyond the first service page',async()=>{
  const h=serverHarness({selectedBranch:'a'});
  h.tables.services.splice(0,h.tables.services.length,...Array.from({length:507},(_,i)=>({id:String(i).padStart(4,'0'),name:'Service '+i,church_branch_id:'a',service_date:'2026-10-20',start_time:'10:00',status:'completed',present_count:i===506?3:1})));
  const winner=await h.getMostAttendedService();assert.equal(winner.id,'0506');assert.equal(winner.attendees,3);assert.equal(h.reads.filter(table=>table==='services').length,1);
+});
+
+
+test('contributor totals reuse exact aggregates in the authorized date and receiving-branch scope', async () => {
+  const h = serverHarness({selectedBranch:'a',contributorBreakdown:[
+    {branchId:null,label:'member',value:'99999999999900.01'},
+    {branchId:null,label:'visitor',value:'0.10'},
+    {branchId:'a',label:'member',value:'99999999999900.01'},
+  ]});
+  const totals = await h.getContributionContributorTotals({range:{preset:'custom',from:'2026-10-01',to:'2026-10-29'}});
+  assert.deepEqual(JSON.parse(JSON.stringify(totals)),{member:'99999999999900.01',visitor:'0.10',anonymous:'0.00'});
+  assert.deepEqual(JSON.parse(JSON.stringify(h.contributorCalls[0])),{p_module:'contributions',p_branch_ids:['a'],p_from:'2026-10-01',p_to:'2026-10-29'});
+  assert.ok(!h.reads.includes('financial_contributions'),'No raw contributions or identities are downloaded');
+  await assert.rejects(h.getContributionContributorTotals({branchId:'b'}),/branch has changed/);
+  await assert.rejects(serverHarness().getContributionContributorTotals({branchId:'foreign'}),/outside your access/);
+  await assert.rejects(serverHarness({permissions:[]}).getContributionContributorTotals(),/Access denied/);
+});
+
+test('empty contributor totals are zero while a failed aggregation remains unavailable', async () => {
+  const h = serverHarness({branchIds:[]});
+  assert.deepEqual(JSON.parse(JSON.stringify(await h.getContributionContributorTotals())),{member:'0.00',visitor:'0.00',anonymous:'0.00'});
+  assert.equal(h.contributorCalls.length,0);
+  await assert.rejects(serverHarness({rpcError:true}).getContributionContributorTotals(),/could not be loaded/);
+  await assert.rejects(serverHarness({contributorBreakdown:[{branchId:null,label:'member',value:'invalid'}]}).getContributionContributorTotals(),/unavailable/);
 });

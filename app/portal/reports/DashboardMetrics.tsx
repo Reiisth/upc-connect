@@ -10,6 +10,7 @@ type Metric = {
   money?: boolean;
   detail?: { value: string; label: string };
   animate?: boolean;
+  breakdown?: { label: string; value: string }[];
 };
 
 export default function DashboardMetrics({ items, comparisons = {} }: {
@@ -23,7 +24,13 @@ export default function DashboardMetrics({ items, comparisons = {} }: {
       {items.map(item => (
         <Card key={item.label} className={dashboardMetricCard}>
           <dt className="col-span-full break-words text-sm font-medium text-slate-600">{item.label}</dt>
-            {item.money && item.value !== "Unavailable"
+            {item.breakdown ? <dd className="col-span-full min-w-0 pt-1"><dl className="space-y-2">
+              {item.breakdown.map(row => <div key={row.label} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+                <dt className="text-sm text-slate-600">{row.label}</dt>
+                {row.value === "Unavailable" ? <dd className="text-right text-sm text-slate-500">Unavailable</dd>
+                  : <ReportMoneyMetric as="dd" value={row.value} className="text-right text-base font-semibold tabular-nums text-[#203264] sm:text-lg" />}
+              </div>)}
+            </dl></dd> : item.money && item.value !== "Unavailable"
               ? <ReportMoneyMetric as="dd" className={figure} value={item.value} />
               : item.animate === false
                 ? <dd title={item.value} className={`line-clamp-2 break-words ${figure}`}>{item.value}</dd>
