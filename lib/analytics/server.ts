@@ -8,7 +8,8 @@ import { analyticsToday, resolveAnalyticsDateRange, validateAnalyticsGrouping } 
 import { assembleAnalytics, emptyAnalyticsAggregates } from "./assemble";
 import { recordsCutoff, cutoffExclusiveInstant } from "@/lib/records-cutoff";
 import { cutoffMembership, cutoffMonitoring, type CutoffMember } from "./cutoff";
-import type { ContributorTotals } from "./types";
+import { manilaDateFromTimestamp } from "@/lib/inactivity/calculate";
+import type { ContributorTotals, ContributorAverages } from "./types";
 import type { AnalyticsAggregates, AnalyticsBranch, AnalyticsOverview, AnalyticsRequest, MemberStatusHistory, MostAttendedService, DepartmentMemberCount, InactivityTotals } from "./types";
 
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
@@ -47,18 +48,52 @@ export async function getAnalyticsBranchOptions(): Promise<readonly AnalyticsBra
   return (await getAnalyticsContext()).branches;
 }
 
-/** Exact receiving-branch totals, independent of contributors' current membership. */
-export async function getContributionContributorTotals(request: AnalyticsRequest = {}): Promise<ContributorTotals> {
+async function reportingScope(request: AnalyticsRequest) {
   const context = await getAnalyticsContext();
   const selected = await getPortalBranchId();
   if (selected && request.branchId && selected !== request.branchId) throw new Error("The current branch has changed. Refresh and try again.");
   const branchId = selected ?? request.branchId;
   if (branchId && !context.branchIds.includes(branchId)) throw new Error("The selected reporting branch is outside your access.");
   const ids = context.branches.filter(branch => !branchId || branch.id === branchId).map(branch => branch.id);
-  const totals: ContributorTotals = { member: "0.00", visitor: "0.00", anonymous: "0.00" };
   const range = resolveAnalyticsDateRange(request.range, analyticsToday(new Date()));
+  return { ...context, ids, range };
+}
+
+/** Earliest operational record in the authorized branches; birth dates are not reporting history. */
+export async function getAnalyticsStartDate(branchId?: string): Promise<string> {
+  const { admin, ids } = await reportingScope({ branchId });
+  const today = analyticsToday(new Date());
+  if (!ids.length) return today;
+  const sources = [
+    { table: "members", field: "created_at", branch: "church_branch_id", timestamp: true },
+    { table: "services", field: "service_date", branch: "church_branch_id" },
+    { table: "baptism_records", field: "baptism_date", branch: "church_branch_id" },
+    { table: "financial_contributions", field: "contribution_date", branch: "church_branch_id" },
+    { table: "member_follow_ups", field: "follow_up_date", branch: "church_branch_id" },
+    { table: "member_migrations", field: "recorded_at", branch: "movement", timestamp: true },
+    { table: "member_status_counts", field: "recorded_at", branch: "branch_id", timestamp: true },
+  ];
+  const dates = await Promise.all(sources.map(async source => {
+    let query = admin.from(source.table).select(source.field).not(source.field, "is", null);
+    query = source.branch === "movement" ? query.or(`from_branch_id.in.(${ids.join(",")}),to_branch_id.in.(${ids.join(",")})`) : query.in(source.branch, ids);
+    const { data, error } = await query.order(source.field).limit(1).maybeSingle();
+    if (error) throw new Error("Reporting history could not be loaded.");
+    if (!data) return today;
+    const value = (data as unknown as Record<string, unknown>)[source.field];
+    if (typeof value !== "string") throw new Error("Reporting history date is unavailable.");
+    const local = source.timestamp ? manilaDateFromTimestamp(value) : value;
+    if (!local || !/^\d{4}-\d{2}-\d{2}$/.test(local)) throw new Error("Reporting history date is unavailable.");
+    return local <= today ? local : today;
+  }));
+  return dates.sort()[0] ?? today;
+}
+
+/** Exact receiving-branch totals, independent of contributors' current membership. */
+export async function getContributionContributorTotals(request: AnalyticsRequest = {}): Promise<ContributorTotals> {
+  const { admin, ids, range } = await reportingScope(request);
+  const totals: ContributorTotals = { member: "0.00", visitor: "0.00", anonymous: "0.00" };
   if (!ids.length) return totals;
-  const { data, error } = await context.admin.rpc("get_module_summary", {
+  const { data, error } = await admin.rpc("get_module_summary", {
     p_module: "contributions", p_branch_ids: ids, p_from: range.from, p_to: range.to,
   });
   if (error || !Array.isArray(data?.breakdown)) throw new Error("Contribution breakdown could not be loaded.");
@@ -70,6 +105,31 @@ export async function getContributionContributorTotals(request: AnalyticsRequest
     totals[row.label as keyof ContributorTotals] = row.value;
   }
   return totals;
+}
+
+/** Count each category's records, then divide integer centavos with half-up rounding. */
+export async function getContributionContributorSummary(request: AnalyticsRequest = {}): Promise<{ totals: ContributorTotals; averages: ContributorAverages }> {
+  const { admin, ids, range } = await reportingScope(request);
+  const keys = ["member", "visitor", "anonymous"] as const;
+  const averages: ContributorAverages = { member: null, visitor: null, anonymous: null };
+  if (!ids.length) return { totals: { member: "0.00", visitor: "0.00", anonymous: "0.00" }, averages };
+  const [totals, counts] = await Promise.all([
+    getContributionContributorTotals(request),
+    Promise.all(keys.map(type => admin.from("financial_contributions").select("id", { count: "exact", head: true })
+      .in("church_branch_id", ids).eq("contributor_type", type).gte("contribution_date", range.from).lte("contribution_date", range.to))),
+  ]);
+  for (let index = 0; index < keys.length; index++) {
+    const result = counts[index], key = keys[index];
+    if (result.error || typeof result.count !== "number" || !Number.isSafeInteger(result.count) || result.count < 0) throw new Error("Contributor averages could not be loaded.");
+    const cents = BigInt(totals[key].replace(".", ""));
+    if (!result.count) {
+      if (cents !== BigInt(0)) throw new Error("Contribution totals changed. Refresh and try again.");
+      continue;
+    }
+    const divisor = BigInt(result.count), average = (cents + divisor / BigInt(2)) / divisor;
+    averages[key] = `${average / BigInt(100)}.${String(average % BigInt(100)).padStart(2, "0")}`;
+  }
+  return { totals, averages };
 }
 
 /** No module-specific permission gates: Reports permission and scope are validated by the public entry points. */

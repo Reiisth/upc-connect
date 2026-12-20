@@ -204,13 +204,14 @@ test('service type report labels resolve current names while report data retains
 
 function pageHarness({ permissions = ['reports.view'], scopeIds = [id(1), id(2)], isSystemAdmin = false, rpcFailure = false, branchFailure = false, migrationFailure = false, selectedBranch = null } = {}) {
   const calls = { rpc: [], permission: [], branchScope: [], migrations: [], statuses: [] };
-  const db = { church_branches: branches.map((branch) => ({ id: branch.id, name: branch.name, code: null, is_active: branch.isActive, inactivity_threshold_weeks: branch.inactivityThresholdWeeks })), members: [], departments: [], service_types: [{ key: 'prayer_meeting', name: 'Wednesday Prayer', is_active: true }] };
+  const db = { church_branches: branches.map((branch) => ({ id: branch.id, name: branch.name, code: null, is_active: branch.isActive, inactivity_threshold_weeks: branch.inactivityThresholdWeeks })), members: [], departments: [], financial_contributions: [], service_types: [{ key: 'prayer_meeting', name: 'Wednesday Prayer', is_active: true }] };
   class Query {
     constructor(table) { this.table = table; this.rows = [...db[table]]; }
     select(_columns, options = {}) { this.options = options; return this; }
     in(key, values) { this.rows = this.rows.filter((row) => values.includes(row[key])); return this; }
     eq(key, value) { this.rows = this.rows.filter((row) => row[key] === value); return this; }
     is(key, value) { return this.eq(key, value); }
+    gte(key, value) { this.rows = this.rows.filter(row=>row[key]!=null&&row[key]>=value);return this; }
     lte(key, value) { this.rows = this.rows.filter(row => row[key] != null && Date.parse(row[key]) <= Date.parse(value)); return this; }
     order() { return this; }
     range(from, to) { this.rows = this.rows.slice(from, to + 1); return this; }
@@ -218,7 +219,7 @@ function pageHarness({ permissions = ['reports.view'], scopeIds = [id(1), id(2)]
   }
   const admin = {
     from: (table) => { assert.ok(Object.hasOwn(db, table), `No per-chart source fetch: ${table}`); return new Query(table); },
-    rpc: async (name, args) => { calls.rpc.push({ name, args }); return { data: name === 'get_report_monitoring_totals' ? [] : emptyAnalyticsAggregates(), error: rpcFailure ? { message: 'PRIVATE_RPC_ERROR' } : null }; },
+    rpc: async (name, args) => { calls.rpc.push({ name, args }); return { data: name === 'get_report_monitoring_totals' ? [] : name === 'get_module_summary' ? {breakdown:[]} : emptyAnalyticsAggregates(), error: rpcFailure ? { message: 'PRIVATE_RPC_ERROR' } : null }; },
   };
   const api = loadTypeScript('lib/analytics/server.ts', {
     'server-only': {},
@@ -236,7 +237,7 @@ function pageHarness({ permissions = ['reports.view'], scopeIds = [id(1), id(2)]
     '@/lib/dashboard-services':{getDashboardServiceOverview:async()=>({branchName:'All branches',branchNames:[],multipleBranches:false,state:'empty',services:[],scheduledTotal:0})},
     '@/lib/portal-branch-server': {getPortalBranchId:async()=>selectedBranch},
     './actions': { generateReportInsights: () => assert.fail('Normal Reports rendering must not request AI insights') },
-    '@/lib/analytics/server': {...api,getMostAttendedService:async()=>null,getMemberStatusHistory:async request=>{calls.statuses.push(request);return null;}},
+    '@/lib/analytics/server': {...api,getAnalyticsStartDate:async()=> '2022-12-01',getMostAttendedService:async()=>null,getMemberStatusHistory:async request=>{calls.statuses.push(request);return null;}},
     '@/lib/member-migrations/server': { getMigrationAnalytics: async request => {
       calls.migrations.push(request);
       if (migrationFailure) throw new Error('PRIVATE_MIGRATION_ERROR');
@@ -516,17 +517,22 @@ test('Contribution Trend renders the total and each contribution type as visible
 });
 
 
-test('Contributions replaces its count card with exact member, visitor and anonymous peso totals', () => {
+test('contribution cards place category totals and averages beneath their main figures', () => {
   const Dashboard=loadTypeScript('app/portal/reports/ReportsDashboard.tsx',{
     './ReportDashboardGroups':{__esModule:true,default:({groups})=>groups.find(group=>group.id==='contributions').content},
   }).default;
-  const render=contributorTotals=>renderToStaticMarkup(React.createElement(Dashboard,{overview:overviewFixture(),contributorTotals}));
+  const render=contributorTotals=>renderToStaticMarkup(React.createElement(Dashboard,{overview:overviewFixture(),contributorTotals,contributorAverages:{member:'123.45',visitor:'0.05',anonymous:null}}));
   const html=render({member:'99999999999900.01',visitor:'0.10',anonymous:'0.00'});
   assert.doesNotMatch(html,/Contribution Count/);
-  for(const label of ['Total Contributions','Contributions by Contributor','Average Contribution','Member','Visitor','Anonymous'])assert.ok(html.includes(label),label);
+  for(const label of ['Total Contributions','Average Contribution','Member','Visitor','Anonymous'])assert.ok(html.includes(label),label);
   for(const amount of ['99999999999900.01','0.10','0.00'])assert.ok(html.includes(formatReportMoney(amount)),amount);
   const unavailable=render(null);
-  assert.match(unavailable,/Contributions by Contributor/);
+  assert.doesNotMatch(html,/>Contributions by Contributor<\/dt>/);
+  assert.deepEqual([...html.matchAll(/<dt class="col-span-full[^"]*">([^<]+)<\/dt>/g)].map(match=>match[1]),['Total Contributions','Average Contribution']);
+  assert.equal((html.match(/<dt[^>]*>Member<\/dt>/g)||[]).length,2);
+  assert.ok(html.includes(formatReportMoney('123.45')));assert.ok(html.includes(formatReportMoney('0.05')));
+  assert.match(html,/grid-cols-3 divide-x/);
+  assert.match(unavailable,/Average Contribution/);
   assert.match(unavailable,/Unavailable/);
 });
 
@@ -579,4 +585,17 @@ test('contributor chart branch refresh forwards applied dates and scope to the a
   assert.equal(request.range.preset,'custom');assert.equal(request.grouping,'week');
   assert.deepEqual(Array.from(chart.series[0].values),['100.10','0.00','20.20']);
   await assert.rejects(api.loadChartBranch('contributor-types',range,'week',''),/Choose a branch/);
+});
+
+
+test('All Time resolves to actual history, preserves its URL preset and omits a previous lifetime comparison', async () => {
+  const parsed=parseReportFilters({range:'all_time',grouping:'month'},today,'2022-12-01');
+  assert.equal(parsed.error,null);assert.equal(parsed.values.preset,'all_time');assert.equal(parsed.values.from,'2022-12-01');
+  assert.equal(parsed.request.range.preset,'custom');assert.equal(parsed.request.range.to,today);
+  assert.match(reportFilterUrl(parsed.values),/range=all_time/);
+  assert.ok(parseReportFilters({range:'all_time'},today).error);
+  const h=pageHarness();const html=await h.html({range:'all_time',grouping:'month',tab:'contributions'});
+  assert.match(html,/All Time/);assert.match(html,/2022-12-01/);
+  assert.equal(h.calls.rpc.filter(call=>call.name==='get_reports_analytics').length,1);
+  assert.equal(h.calls.statuses.length,1);
 });

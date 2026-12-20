@@ -102,11 +102,18 @@ function serverHarness({ permissions = ['reports.view'], branchIds = ['a', 'b'],
     attendance_records: [],
   };
   if (memberCount > 3) for (let i = 0; i < memberCount - 3; i++) tables.members.push({ ...tables.members[0], id: `extra${String(i).padStart(4, '0')}` });
+  tables.financial_contributions = [];
+  tables.baptism_records = [];
+  tables.member_follow_ups = [];
+  tables.member_migrations = [];
+  tables.member_status_counts = [];
   class Query {
     constructor(table) { this.table = table; this.rows = [...tables[table]]; }
     value(row, key) { return key.split('.').reduce((value, part) => value?.[part], row); }
     select(columns, options = {}) { this.columns = columns; this.options = options; return this; }
     eq(key, value) { if(key==='attendance_records.attendance_status'){this.attendanceFilter=value;return this;}this.rows = this.rows.filter((row) => this.value(row, key) === value); return this; }
+    not(key, _op, value) { this.rows = this.rows.filter(row => this.value(row,key) !== value && this.value(row,key) !== undefined); return this; }
+    or(expression) { const ids=expression.match(/in\.\(([^)]+)\)/)[1].split(',');this.rows=this.rows.filter(row=>ids.includes(row.from_branch_id)||ids.includes(row.to_branch_id));return this; }
     in(key, values) { this.rows = this.rows.filter((row) => values.includes(this.value(row, key))); return this; }
     gte(key, value) { this.rows = this.rows.filter((row) => this.value(row, key) >= value); return this; }
     lte(key, value) { this.cutoff = value; this.rows = this.rows.filter((row) => this.value(row, key) != null && (key === 'created_at' ? Date.parse(this.value(row, key)) <= Date.parse(value) : this.value(row, key) <= value)); return this; }
@@ -323,4 +330,27 @@ test('empty contributor totals are zero while a failed aggregation remains unava
   assert.equal(h.contributorCalls.length,0);
   await assert.rejects(serverHarness({rpcError:true}).getContributionContributorTotals(),/could not be loaded/);
   await assert.rejects(serverHarness({contributorBreakdown:[{branchId:null,label:'member',value:'invalid'}]}).getContributionContributorTotals(),/unavailable/);
+});
+
+
+test('contributor averages use each category count, exact centavos and the same branch/date scope', async () => {
+  const h=serverHarness({selectedBranch:'a',contributorBreakdown:[{branchId:null,label:'member',value:'99999999999900.01'},{branchId:null,label:'visitor',value:'0.10'}]});
+  const row=(id,branch,type,date)=>({id,church_branch_id:branch,contributor_type:type,contribution_date:date});
+  h.tables.financial_contributions.push(row('one','a','member','2026-10-01'),row('two','a','member','2026-10-29'),row('visitor','a','visitor','2026-10-20'),row('foreign','b','member','2026-10-20'),row('old','a','member','2026-09-30'));
+  const summary=await h.getContributionContributorSummary({range:{preset:'custom',from:'2026-10-01',to:'2026-10-29'}});
+  assert.deepEqual(JSON.parse(JSON.stringify(summary.averages)),{member:'49999999999950.01',visitor:'0.10',anonymous:null});
+  assert.equal(h.countReads.length,3);assert.ok(h.countReads.every(read=>read.options.head&&read.columns==='id'));
+  await assert.rejects(serverHarness({countError:true}).getContributionContributorSummary(),/could not be loaded/);
+  const empty=await serverHarness({branchIds:[]}).getContributionContributorSummary();assert.equal(empty.averages.member,null);
+});
+
+test('All Time starts at the earliest authorized operational date, using Manila timestamp dates', async () => {
+  const h=serverHarness({selectedBranch:'a'});
+  h.tables.members.splice(0,h.tables.members.length,{id:'old-member',church_branch_id:'a',created_at:'2020-01-01T00:00:00Z',birth_date:'1900-01-01'});
+  h.tables.baptism_records.push({id:'older-foreign',church_branch_id:'b',baptism_date:'1980-01-01'});
+  h.tables.member_migrations.push({id:'movement',from_branch_id:'a',to_branch_id:'b',recorded_at:'2018-12-31T18:00:00Z'},{id:'outside',from_branch_id:'outside',to_branch_id:null,recorded_at:'1940-01-01T00:00:00Z'});
+  assert.equal(await h.getAnalyticsStartDate(),'2019-01-01');
+  assert.equal(await serverHarness({branchIds:[]}).getAnalyticsStartDate(),today);
+  await assert.rejects(h.getAnalyticsStartDate('b'),/branch has changed/);
+  await assert.rejects(serverHarness().getAnalyticsStartDate('outside'),/outside your access/);
 });

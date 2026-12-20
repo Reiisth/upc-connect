@@ -3,7 +3,7 @@ import { AnimatedNumber } from "@/components/ui/animated-number";
 import type { ReactNode } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { AnalyticsOverview, MemberStatusHistory, MostAttendedService, DepartmentMemberCount, ContributorTotals } from "@/lib/analytics/types";
+import type { AnalyticsOverview, MemberStatusHistory, MostAttendedService, DepartmentMemberCount, ContributorTotals, ContributorAverages } from "@/lib/analytics/types";
 import { memberStatusSnapshot } from "@/lib/analytics/member-status-presentation";
 import { formatContributionType, formatPaymentMethod } from "@/app/portal/contributions/types";
 import { formatServiceType } from "@/app/portal/services/types";
@@ -35,7 +35,7 @@ function Section({ id, title, description, current, children }: { id: string; ti
   </section>;
 }
 
-export default function ReportsDashboard({ overview: data, previous = null, serviceTypeNames = {}, migration = null, statusHistory = null, previousStatusHistory = null, mostAttendedService, departmentCounts = null, contributorTotals = null, allBranches, initialTab, migrationRecordsHref }: { overview: AnalyticsOverview; previous?: AnalyticsOverview | null; serviceTypeNames?: Record<string, string>; migration?: MigrationAnalytics | null; statusHistory?: MemberStatusHistory | null; previousStatusHistory?: MemberStatusHistory | null; mostAttendedService?: MostAttendedService | null; departmentCounts?: DepartmentMemberCount[] | null; contributorTotals?: ContributorTotals | null; allBranches?: boolean; initialTab?: string; migrationRecordsHref?: string }) {
+export default function ReportsDashboard({ overview: data, previous = null, serviceTypeNames = {}, migration = null, statusHistory = null, previousStatusHistory = null, mostAttendedService, departmentCounts = null, contributorTotals = null, contributorAverages = null, allBranches, initialTab, migrationRecordsHref }: { overview: AnalyticsOverview; previous?: AnalyticsOverview | null; serviceTypeNames?: Record<string, string>; migration?: MigrationAnalytics | null; statusHistory?: MemberStatusHistory | null; previousStatusHistory?: MemberStatusHistory | null; mostAttendedService?: MostAttendedService | null; departmentCounts?: DepartmentMemberCount[] | null; contributorTotals?: ContributorTotals | null; contributorAverages?: ContributorAverages | null; allBranches?: boolean; initialTab?: string; migrationRecordsHref?: string }) {
   const { membership, attendance, inactivity, followUps, contributions, baptisms, branches } = data;
   const attendanceTypes = attendance.byServiceType.map(({ serviceType }) => serviceType);
   const mostAttendedType = attendance.byServiceType.filter(type => type.completedServices > 0).reduce<(typeof attendance.byServiceType)[number] | null>((best, type) => {
@@ -255,13 +255,16 @@ export default function ReportsDashboard({ overview: data, previous = null, serv
 { id: "contributions", label: "Contributions", content: (
 <Section id="contributions" title="Contributions">
       <Stats comparisons={comparisons} items={[
-        { label: "Total Contributions", value: formatReportMoney(contributions.totalAmount), money: true },
-        { label: "Contributions by Contributor", value: "", breakdown: [
+        { label: "Total Contributions", value: formatReportMoney(contributions.totalAmount), money: true, breakdown: [
           { label: "Member", value: contributorTotals ? formatReportMoney(contributorTotals.member) : "Unavailable" },
           { label: "Visitor", value: contributorTotals ? formatReportMoney(contributorTotals.visitor) : "Unavailable" },
           { label: "Anonymous", value: contributorTotals ? formatReportMoney(contributorTotals.anonymous) : "Unavailable" },
         ] },
-        { label: "Average Contribution", value: formatReportMoney(contributions.averageAmount), money: true },
+        { label: "Average Contribution", value: formatReportMoney(contributions.averageAmount), money: true, breakdown: [
+          { label: "Member", value: formatReportMoney(contributorAverages?.member ?? null) },
+          { label: "Visitor", value: formatReportMoney(contributorAverages?.visitor ?? null) },
+          { label: "Anonymous", value: formatReportMoney(contributorAverages?.anonymous ?? null) },
+        ] },
       ]} />
       <div className={dashboardChartGrid}>
         <ScopedReportChart title="Contribution Trend" appearance="sparkline" compactHeader money kind="line" plotHeight={160}

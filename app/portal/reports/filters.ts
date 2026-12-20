@@ -2,6 +2,7 @@ import { resolveAnalyticsDateRange, validateAnalyticsGrouping } from "@/lib/anal
 import type { AnalyticsGrouping, AnalyticsRangeInput, AnalyticsRequest } from "@/lib/analytics/types";
 
 export const REPORT_PRESETS = [
+  { value: "all_time", label: "All Time" },
   { value: "last_7_days", label: "Last 7 Days" },
   { value: "last_30_days", label: "Last 30 Days" },
   { value: "last_90_days", label: "Last 90 Days" },
@@ -14,7 +15,7 @@ export type ReportFilterValues = { branch: string; preset: Preset; from: string;
 export type ReportSearchParams = Record<string, string | string[] | undefined>;
 
 /** Validate URL inputs before calling the authenticated analytics entry. Scope is checked separately on the server. */
-export function parseReportFilters(params: ReportSearchParams, today: string): {
+export function parseReportFilters(params: ReportSearchParams, today: string, allTimeFrom: string | null = null): {
   values: ReportFilterValues; request: AnalyticsRequest | null; error: string | null;
 } {
   const defaults = resolveAnalyticsDateRange(undefined, today);
@@ -31,7 +32,9 @@ export function parseReportFilters(params: ReportSearchParams, today: string): {
     if (rawPreset !== preset) throw new Error("Choose a valid reporting date preset.");
     validateAnalyticsGrouping(rawGrouping);
     if (preset === "custom" && (!read("from") || !read("to"))) throw new Error("Enter both custom reporting dates.");
-    const range: AnalyticsRangeInput = preset === "custom" ? { preset, from: values.from, to: values.to } : { preset };
+    if (preset === "all_time" && !allTimeFrom) throw new Error("All Time could not be loaded. Choose another date range or refresh.");
+    const range: AnalyticsRangeInput = preset === "all_time" ? { preset: "custom", from: allTimeFrom!, to: today }
+      : preset === "custom" ? { preset, from: values.from, to: values.to } : { preset };
     const resolved = resolveAnalyticsDateRange(range, today);
     values.from = resolved.from; values.to = resolved.to;
     return { values, request: { range, grouping, ...(branch ? { branchId: branch } : {}) }, error: null };

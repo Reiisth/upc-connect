@@ -8,10 +8,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
 import { analyticsToday, validAnalyticsDate, resolveAnalyticsDateRange } from "@/lib/analytics/date-range";
-import { getAnalyticsBranchOptions, getAnalyticsOverviewPair, getMemberStatusHistory, getMostAttendedService, getDepartmentMemberCounts, getContributionContributorTotals } from "@/lib/analytics/server";
+import { getAnalyticsBranchOptions, getAnalyticsOverviewPair, getMemberStatusHistory, getMostAttendedService, getDepartmentMemberCounts, getContributionContributorSummary, getAnalyticsStartDate } from "@/lib/analytics/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMigrationAnalytics, type MigrationAnalytics } from "@/lib/member-migrations/server";
-import type { AnalyticsOverview, MemberStatusHistory, MostAttendedService, DepartmentMemberCount, ContributorTotals } from "@/lib/analytics/types";
+import type { AnalyticsOverview, MemberStatusHistory, MostAttendedService, DepartmentMemberCount, ContributorTotals, ContributorAverages } from "@/lib/analytics/types";
 import { parseReportFilters, reportFilterUrl, type ReportSearchParams } from "./filters";
 import ReportsDashboard from "./ReportsDashboard";
 import ReportsView from "./ReportsView";
@@ -34,12 +34,19 @@ async function DashboardContent({ searchParams }: { searchParams: ReportSearchPa
   // Its request-scoped context is reused by getAnalyticsOverview below.
   const branches = await getAnalyticsBranchOptions();
   const portalBranch = await getPortalBranchId();
-  const parsed = parseReportFilters({...searchParams,branch: portalBranch ?? searchParams.branch}, analyticsToday(new Date()));
+  const effectiveParams: ReportSearchParams = {...searchParams, branch: portalBranch ?? searchParams.branch};
+  let allTimeFrom: string | null = null;
+  if (effectiveParams.range === "all_time" && (!effectiveParams.branch || (typeof effectiveParams.branch === "string" && branches.some(branch => branch.id === effectiveParams.branch)))) {
+    try { allTimeFrom = await getAnalyticsStartDate(typeof effectiveParams.branch === "string" ? effectiveParams.branch : undefined); }
+    catch { /* The filter parser presents an unavailable range instead of inventing a start date. */ }
+  }
+  const parsed = parseReportFilters(effectiveParams, analyticsToday(new Date()), allTimeFrom);
   const initialTab = typeof searchParams.tab === "string" ? searchParams.tab : undefined;
   if (parsed.request?.branchId && !branches.some((branch) => branch.id === parsed.request?.branchId)) redirect("/access-denied");
   const branchOverview = await getDashboardServiceOverview(undefined, parsed.request?.branchId);
   let departmentCounts: DepartmentMemberCount[] | null = null;
   let contributorTotals: ContributorTotals | null = null;
+  let contributorAverages: ContributorAverages | null = null;
   let overview: AnalyticsOverview | null = null;
   let previous: AnalyticsOverview | null = null;
   let migration: MigrationAnalytics | null = null;
@@ -54,17 +61,17 @@ async function DashboardContent({ searchParams }: { searchParams: ReportSearchPa
     const duration = Date.parse(`${range.to}T00:00:00Z`) - start + 86400000;
     const from = new Date(start - duration).toISOString().slice(0, 10);
     const to = new Date(start - 86400000).toISOString().slice(0, 10);
-    const comparison = getAnalyticsOverviewPair(parsed.request, validAnalyticsDate(from) && validAnalyticsDate(to)
+    const comparison = getAnalyticsOverviewPair(parsed.request, parsed.values.preset !== "all_time" && validAnalyticsDate(from) && validAnalyticsDate(to)
       ? { ...parsed.request, range: { preset: "custom", from, to } } : null);
     const [comparisonResult, typesResult, migrationResult, statusResult, previousStatusResult, mostAttendedResult, departmentsResult, contributorsResult] = await Promise.allSettled([
       comparison,
       createAdminClient().from("service_types").select("key,name"),
       getMigrationAnalytics({ ...parsed.request, range: { preset: "custom", from: range.from, to: range.to } }),
       getMemberStatusHistory(parsed.request),
-      validAnalyticsDate(to) ? getMemberStatusHistory({ ...parsed.request, range: { preset: "custom", from: to, to }, grouping: "day" }) : Promise.resolve(null),
+      parsed.values.preset !== "all_time" && validAnalyticsDate(to) ? getMemberStatusHistory({ ...parsed.request, range: { preset: "custom", from: to, to }, grouping: "day" }) : Promise.resolve(null),
       getMostAttendedService(parsed.request),
       getDepartmentMemberCounts(parsed.request),
-      getContributionContributorTotals(parsed.request),
+      getContributionContributorSummary(parsed.request),
     ]);
     const [currentResult, previousResult] = comparisonResult.status === "fulfilled" ? comparisonResult.value : [];
     if (currentResult?.status === "fulfilled") overview = currentResult.value;
@@ -73,7 +80,10 @@ async function DashboardContent({ searchParams }: { searchParams: ReportSearchPa
     if (typesResult.status === "fulfilled") serviceTypeNames = Object.fromEntries((typesResult.value.data ?? []).map(row => [row.key, row.name]));
     if (migrationResult.status === "fulfilled") migration = migrationResult.value;
     if (departmentsResult.status === "fulfilled") departmentCounts = departmentsResult.value;
-    if (contributorsResult.status === "fulfilled") contributorTotals = contributorsResult.value;
+    if (contributorsResult.status === "fulfilled") {
+      contributorTotals = contributorsResult.value.totals;
+      contributorAverages = contributorsResult.value.averages;
+    }
     if (mostAttendedResult.status === "fulfilled") mostAttendedService = mostAttendedResult.value;
     if (statusResult.status === "fulfilled") statusHistory = statusResult.value;
     if (previousStatusResult.status === "fulfilled") previousStatusHistory = previousStatusResult.value;
@@ -96,7 +106,7 @@ async function DashboardContent({ searchParams }: { searchParams: ReportSearchPa
     </div> : !branches.length ? <EmptyState title="No branch access" description="Your account has no accessible branches for reporting." /> :
       overview && <ReportsDashboard initialTab={initialTab}
         migrationRecordsHref={branchOverview.canViewMovementRecords ? `/portal/members/migrations?${new URLSearchParams({ from: overview.range.from, to: overview.range.to, ...(parsed.values.branch && { branch: parsed.values.branch }) })}` : undefined}
-        allBranches={!parsed.values.branch} contributorTotals={contributorTotals} departmentCounts={departmentCounts} overview={overview} previous={previous} serviceTypeNames={serviceTypeNames} migration={migration} mostAttendedService={mostAttendedService} statusHistory={statusHistory} previousStatusHistory={previousStatusHistory} />}
+        allBranches={!parsed.values.branch} contributorTotals={contributorTotals} contributorAverages={contributorAverages} departmentCounts={departmentCounts} overview={overview} previous={previous} serviceTypeNames={serviceTypeNames} migration={migration} mostAttendedService={mostAttendedService} statusHistory={statusHistory} previousStatusHistory={previousStatusHistory} />}
     </ReportsView>
   </PageContainer>;
 }
