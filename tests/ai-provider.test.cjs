@@ -57,6 +57,10 @@ test('official SDK boundary requests structured Interactions output without tool
   assert.equal(call.params.response_format.schema.additionalProperties, false);
   assert.ok(call.params.response_format.schema.required.includes('executiveSummary'));
   assert.ok(call.params.system_instruction.includes('source of truth'));
+  for (const rule of ['are hypothetical because the church did not maintain historical follow-up records',
+    'not attendance-derived requirements', 'based on actual attendance records',
+    'Never use recorded follow-up activity aggregates to justify factual conclusions or operational recommendations',
+    'This does not classify later legitimate records as hypothetical']) assert.ok(call.params.system_instruction.includes(rule), rule);
   assert.ok(call.params.input.includes(input.contributions.totalAmount));
   assert.ok(!call.params.input.includes(config.apiKey));
   assert.equal(call.options.retries.strategy, 'none');

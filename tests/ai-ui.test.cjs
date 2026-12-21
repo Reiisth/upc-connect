@@ -86,6 +86,8 @@ test('structured output shows actual server evidence, exact money, advisory reco
     'Members currently needing follow-up:', 'Overdue latest next follow-ups:', '9,999,999,999,999,999,999,900.01',
     'Unavailable', 'All branches', 'Oct 29, 2026', 'aria-expanded="false"']) assert.ok(markup.includes(text), text);
   assert.ok(markup.includes('<ul') && markup.includes('<li'));
+  assert.ok(markup.includes('are hypothetical, not verified church activities'));
+  assert.ok(markup.includes('Attendance-derived inactivity flags are separate and based on actual attendance records'));
   for (const forbidden of ['followUps.overdueLatestNextFollowUps', 'contributions.totalAmount', 'PRIVATE_MEMBER', 'PRIVATE_EMAIL',
     'PRIVATE_FOLLOW_UP_NOTES', 'PRIVATE_DONOR', '<input']) assert.ok(!markup.includes(forbidden), forbidden);
   result.reportingContext.branchScope.mode = 'one_accessible_branch';
@@ -143,7 +145,9 @@ test('editing/submitting filters discards the AI component and disables generati
   const formElement = findElement(initial, (element) => typeof element.props.onFiltersChange === 'function');
   const form = clientHooks('app/portal/reports/ReportFilters.tsx').render(formElement.props);
   const formHandlers = form.props.range.controls.props;
-  assert.equal(formHandlers.onSubmit, formHandlers.onChange);
+  // Submission also preserves the current tab, so it wraps the change callback.
+  formHandlers.onSubmit({currentTarget:{elements:{namedItem:()=>null}}});
+  assert.equal(findElement(view.render(viewProps), (element) => element.props.filters === filters).props.filtersChanged, true);
   formHandlers.onChange();
   const edited = view.render(viewProps);
   const after = findElement(edited, (element) => element.props.filters === filters);

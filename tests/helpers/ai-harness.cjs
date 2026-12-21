@@ -41,8 +41,8 @@ function validInsight() {
   return { executiveSummary: 'Review the supplied report alongside local operational context.',
     keyFindings: [{ title: 'Current follow-up dates', observation: 'There are 1 overdue latest next follow-ups.',
       evidence: ['followUps.overdueLatestNextFollowUps'], severity: 'attention' }],
-    recommendations: [{ title: 'Review contact capacity', recommendation: 'Consider reviewing capacity for the overdue follow-ups.',
-      rationale: 'The latest explicit contact dates indicate a current review need.', evidence: ['followUps.overdueLatestNextFollowUps'], priority: 'medium' }],
+    recommendations: [{ title: 'Review attendance-derived needs', recommendation: 'Consider reviewing attendance-derived follow-up requirements.',
+      rationale: 'Attendance-derived flags indicate a current review need, independently of recorded contacts.', evidence: ['inactivity.needsFollowUpMembers'], priority: 'medium' }],
     limitations: ['Recommendations are advisory and require human review.'] };
 }
 
@@ -108,7 +108,8 @@ function aiServerHarness({ permissions = ['reports.view'], scopeIds = [id(1), id
   function loadReportsPage() {
     return loadTypeScript('app/portal/reports/page.tsx', { ...serverOnly,
     '@/lib/dashboard-services':{getDashboardServiceOverview:async()=>({branchName:'All branches',branchNames:[],multipleBranches:false,state:'empty',services:[],scheduledTotal:0})},
-      '@/lib/analytics/server': {...analytics,getMostAttendedService:async()=>null,getMemberStatusHistory:async()=>null}, '@/lib/analytics/date-range': { ...dates, analyticsToday: () => today },
+      '@/lib/analytics/server': {...analytics,getMostAttendedService:async()=>null,getMemberStatusHistory:async()=>null,
+        getContributionContributorSummary:async()=>({totals:{member:'0.00',visitor:'0.00',anonymous:'0.00'},averages:{member:null,visitor:null,anonymous:null}})}, '@/lib/analytics/date-range': { ...dates, analyticsToday: () => today },
       '@/lib/member-migrations/server': { getMigrationAnalytics: async () => ({trackingStartedAt:'2026-11-16T00:00:00Z',totals:{events:0,members:0,transfers:0,incoming:0,outgoing:0,departures:0,returns:0,net:0},trend:[],branches:[],flows:[]}) },
       '@/lib/supabase/admin': { createAdminClient: () => admin },
       'next/navigation': navigation,

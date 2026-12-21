@@ -24,6 +24,18 @@ function harness(){
  return{api,rows,calls,setActor:v=>actor=v,setScope:v=>scope=v,deny:()=>denied=true};
 }
 const filters={range:{preset:'custom',from:'2026-10-01',to:'2026-10-29'},grouping:'week'};
+test('research qualification survives saving, reopening and printable export', async()=>{
+ const h=harness(),result=fixture();
+ const qualification=loadTypeScript('lib/ai/follow-up-research-context.ts',serverOnly).FOLLOW_UP_RESEARCH_QUALIFICATION;
+ const key=await h.api.saveReportDocument(result,filters);
+ const stored=await h.api.getReportDocument(key);
+ assert.equal(stored.result.insight.limitations[0],qualification);
+ assert.deepEqual(stored.result.insight,result.insight);
+ const html=loadTypeScript('lib/ai/report-document-html.ts',serverOnly).renderReportDocument(stored.result);
+ assert.match(html,/are hypothetical, not verified church activities/);
+ assert.match(html,/based on actual attendance records/);
+ assert.match(html,/Recorded activity may include hypothetical research activity; provenance is not separated/);
+});
 test('saved reports require owner and every stored branch; list pages contain exactly five rows',async()=>{
  const h=harness();for(let i=0;i<7;i++)await h.api.saveReportDocument(fixture(),filters);
  const first=await h.api.listReportDocuments(1),second=await h.api.listReportDocuments(2);

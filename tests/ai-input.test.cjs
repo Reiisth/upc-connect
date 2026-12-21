@@ -7,6 +7,53 @@ const { buildDecisionSupportInput } = loadTypeScript('lib/ai/input.ts', serverOn
 const { validateDecisionSupportFilters } = loadTypeScript('lib/ai/filters.ts', serverOnly);
 const { validateDecisionSupportResponse } = loadTypeScript('lib/ai/validate-response.ts', serverOnly);
 const { buildDecisionSupportPrompt, DECISION_SUPPORT_SYSTEM_INSTRUCTION, DECISION_SUPPORT_PROMPT_VERSION } = loadTypeScript('lib/ai/prompts/decision-support.ts', serverOnly);
+const { FOLLOW_UP_RESEARCH_QUALIFICATION } = loadTypeScript('lib/ai/follow-up-research-context.ts', serverOnly);
+
+test('research context preserves aggregate values and separates attendance requirements from recorded activity', () => {
+  const source = analyticsFixture();
+  const before = JSON.stringify(source);
+  const input = buildDecisionSupportInput(source, 'all_accessible_branches');
+  const wireBefore = JSON.stringify(input);
+  buildDecisionSupportPrompt(input);
+  const result = validateDecisionSupportResponse(JSON.stringify(validInsight()), input);
+  assert.equal(JSON.stringify(source), before);
+  assert.equal(JSON.stringify(input), wireBefore);
+  assert.deepEqual(input.followUps, source.followUps);
+  assert.deepEqual(input.inactivity, source.inactivity);
+  assert.deepEqual(input.branches[0].inactivity, source.branches[0].inactivity);
+  assert.equal(result.insight.limitations[0], FOLLOW_UP_RESEARCH_QUALIFICATION);
+  assert.match(result.insight.keyFindings[0].observation, /^Recorded activity may include hypothetical research activity/);
+  assert.deepEqual(result.insight.recommendations[0].evidence, ['inactivity.needsFollowUpMembers']);
+});
+
+test('recorded activity cannot justify recommendations, including branch/latest activity; attendance flags can', () => {
+  const input = buildDecisionSupportInput(analyticsFixture(), 'all_accessible_branches');
+  for (const path of ['followUps.total', 'followUps.byMethod.0.count', 'followUps.byOutcome.0.count',
+    'followUps.overdueLatestNextFollowUps', 'followUps.trend.0.value', 'followUps.latestNeedsFollowUpMembers',
+    'branches.0.followUpsInRange', 'branches.0.latestNeedsFollowUpMembers', 'branches.0.overdueLatestNextFollowUps']) {
+    const value = validInsight();
+    value.recommendations[0].evidence = ['inactivity.needsFollowUpMembers', path];
+    assert.throws(() => validateDecisionSupportResponse(JSON.stringify(value), input), error => error.code === 'INVALID_RESPONSE', path);
+  }
+  const value = validInsight();
+  value.keyFindings[0] = { title: 'Attendance-derived needs', observation: 'There are 3 attendance-derived follow-up requirements.', evidence: ['branches.0.inactivity.needsFollowUpMembers'], severity: 'attention' };
+  value.recommendations[0].evidence = ['branches.0.inactivity.needsFollowUpMembers'];
+  const result = validateDecisionSupportResponse(JSON.stringify(value), input);
+  assert.equal(result.insight.keyFindings[0].observation, value.keyFindings[0].observation);
+});
+
+test('server qualification survives model omission, preserves all limitations, and does not classify future records', () => {
+  const input = buildDecisionSupportInput(analyticsFixture(), 'all_accessible_branches');
+  input.reportingContext.asOfDate = '2027-04-01';
+  input.reportingContext.dateRange.from = '2027-03-01';
+  input.reportingContext.dateRange.to = '2027-03-31';
+  const value = validInsight();
+  value.limitations = Array.from({length: 6}, (_, i) => `Context ${i % 2 ? 'is incomplete' : 'requires review'}.`);
+  const result = validateDecisionSupportResponse(JSON.stringify(value), input);
+  assert.deepEqual(Array.from(result.insight.limitations), [FOLLOW_UP_RESEARCH_QUALIFICATION, ...value.limitations]);
+  assert.match(buildDecisionSupportPrompt(input).systemInstruction, /Do not infer that every record, or any future legitimate activity, is hypothetical/);
+  assert.equal(input.followUps.total, 4, 'No record reclassification or aggregate changes');
+});
 
 test('analytics maps to reduced aggregates without recomputing metrics, money, latest follow-ups or inactive branch state', () => {
   const data = analyticsFixture();
@@ -135,7 +182,7 @@ test('invalid structure, extra fields, empty/oversized prose, bad enums, unknown
 });
 
 test('central versioned prompt binds observations and cautious recommendations to supplied evidence and definitions', () => {
-  assert.equal(DECISION_SUPPORT_PROMPT_VERSION, '5');
+  assert.equal(DECISION_SUPPORT_PROMPT_VERSION, '7');
   for (const rule of ['Use ONLY the supplied analytics', 'Do not invent', 'Do not claim causation', 'Every number', 'Preserve decimal money strings exactly',
     'private attributes', 'Do not name individual', 'theological judgments', 'financial promises', 'best or worst', 'mandatory decisions', 'irreversible changes',
     'latestNeedsFollowUpMembers', 'Unknown', 'registration timestamp is missing or invalid', 'First attendance dates are historical reference information', 'Null eligibility', 'undatedRecords', 'NOT verified official membership growth', 'human review']) {
