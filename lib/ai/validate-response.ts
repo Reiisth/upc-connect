@@ -1,6 +1,7 @@
 import "server-only";
 import { DECISION_SUPPORT_MAX_OUTPUT_CHARS } from "./config";
 import { hasUnsupportedJudgment } from "./judgment-safeguards";
+import { dataCheckLimitation } from "./data-checks";
 import { DecisionSupportError } from "./errors";
 import { decisionSupportEvidenceIndex } from "./input";
 import { decisionSupportInsightSchema } from "./schemas";
@@ -81,6 +82,9 @@ export function validateDecisionSupportResponse(raw: unknown, input: DecisionSup
   }
   // Server-owned qualification survives model omissions and is saved/rendered by
   // the existing limitations path. Preserve every provider limitation as well.
-  insight.limitations = [FOLLOW_UP_RESEARCH_QUALIFICATION, ...insight.limitations.filter((item) => item !== FOLLOW_UP_RESEARCH_QUALIFICATION)];
+  // A system-detected inconsistency is always shown, whether or not Gemini mentioned it.
+  const dataCheckNote = dataCheckLimitation(input.dataChecks);
+  insight.limitations = [FOLLOW_UP_RESEARCH_QUALIFICATION, ...(dataCheckNote ? [dataCheckNote] : []),
+    ...insight.limitations.filter((item) => item !== FOLLOW_UP_RESEARCH_QUALIFICATION && item !== dataCheckNote)];
   return { insight, evidence };
 }

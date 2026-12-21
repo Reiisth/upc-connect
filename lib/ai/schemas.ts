@@ -3,6 +3,7 @@ import { z } from "zod";
 import { validAnalyticsDate } from "@/lib/analytics/date-range";
 import { FOLLOW_UP_METHODS, FOLLOW_UP_OUTCOMES } from "@/app/portal/follow-ups/types";
 import { CONTRIBUTION_TYPES } from "@/app/portal/contributions/types";
+import { CONSISTENCY_CHECKS, TREND_METRICS } from "./data-checks";
 
 const date = z.string().refine(validAnalyticsDate);
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -17,6 +18,14 @@ const inactivity = z.strictObject({
   unknownMembers: count, needsFollowUpPercent: percent, averageConsecutiveAbsentWeeks: average, approachingFollowUpThreshold: count,
 });
 const contributionAmounts = z.strictObject({ count, totalAmount: money, averageAmount: money.nullable() });
+const decimalText = z.string().regex(/^\d+(?:\.\d+)?$/).max(40);
+/** System-computed trend directions and consistency checks; values are quoted, never computed, by Gemini. */
+const dataChecks = z.strictObject({
+  trends: z.array(z.strictObject({ metric: z.enum(TREND_METRICS), points: count, firstPeriodStart: date, lastPeriodStart: date,
+    firstValue: decimalText, lastValue: decimalText, direction: z.enum(["increased", "decreased", "unchanged", "insufficient_points"]),
+    changePercent: z.string().regex(/^\d+\.\d{2}$/).max(40).nullable() })).max(10),
+  consistencyIssues: z.array(z.strictObject({ check: z.enum(CONSISTENCY_CHECKS), reportedValue: decimalText, computedValue: decimalText })).max(20),
+});
 const outcomeCounts = z.array(z.strictObject({ outcome: z.enum(FOLLOW_UP_OUTCOMES), count }));
 
 /** Filters only. Unknown keys (including posted analytics, prompts or model settings) are rejected. */
@@ -64,6 +73,7 @@ export const decisionSupportInputSchema = z.strictObject({
     followUpsInRange: count, latestNeedsFollowUpMembers: count, overdueLatestNextFollowUps: count,
     contributionTotal: money, waterBaptismsInRange: count, holyGhostBaptismsInRange: count,
   })),
+  dataChecks,
 });
 
 const text = (max: number) => z.string().trim().min(1).max(max);

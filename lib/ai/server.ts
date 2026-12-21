@@ -11,6 +11,7 @@ import { validateDecisionSupportFilters } from "./filters";
 import { buildDecisionSupportInput } from "./input";
 import { DECISION_SUPPORT_PROMPT_VERSION } from "./prompts/decision-support";
 import { requestGeminiDecisionSupport } from "./provider";
+import { withProviderRetry } from "./retry";
 import { validateDecisionSupportResponse } from "./validate-response";
 import type { DecisionSupportResult } from "./types";
 
@@ -33,7 +34,7 @@ export async function generateDecisionSupportInsights(filters: unknown = {}): Pr
     const analytics = await getAnalyticsOverview(request);
     const input = buildDecisionSupportInput(analytics, request.branchId ? "one_accessible_branch" : "all_accessible_branches");
     fallbackCode = "PROVIDER_UNAVAILABLE";
-    const raw = await requestGeminiDecisionSupport(input, config);
+    const raw = await withProviderRetry(() => requestGeminiDecisionSupport(input, config));
     fallbackCode = "INVALID_RESPONSE";
     const validated = validateDecisionSupportResponse(raw, input);
     const branchLabels = analytics.branches.map((row, index) => ({ label: input.branches[index].label, displayName: row.branch.name }));

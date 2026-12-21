@@ -1,5 +1,6 @@
 import "server-only";
 import { DecisionSupportError } from "./errors";
+import { CONSISTENCY_CHECK_LABELS } from "./data-checks";
 import type { DecisionSupportDisplayEvidence, DecisionSupportEvidence, DecisionSupportInput } from "./types";
 
 type Format = DecisionSupportDisplayEvidence["format"];
@@ -81,6 +82,22 @@ export function labelDecisionSupportEvidence(
     if (branch.inactivity) add(`branches.${i}.inactivity`, inactivity, context);
     else labels.set(`branches.${i}.inactivity`, { label: `${context} · Current attendance follow-up flags`, format: "text" });
   });
+  const trendLabels: Record<string, string> = {
+    "attendance.physicalCheckIns": "Physical check-ins", "attendance.averagePerService": "Average attendance per service",
+    "contributions.totalAmount": "Total contributions", "contributions.count": "Contribution count",
+    "baptisms.total": "Baptisms", "membership.recordsAdded": "Member records added",
+  };
+  input.dataChecks.trends.forEach((item, i) => {
+    const valueFormat: Format = item.metric === "contributions.totalAmount" ? "money" : "text";
+    add(`dataChecks.trends.${i}`, {
+      metric: ["Trend metric", "text"], points: "Periods compared", firstPeriodStart: ["First period starts", "date"],
+      lastPeriodStart: ["Last period starts", "date"], firstValue: ["First period value", valueFormat], lastValue: ["Last period value", valueFormat],
+      direction: ["Direction (system computed)", "text"], changePercent: ["Change from first to last period, % (system computed)", "text"],
+    }, `System trend check · ${trendLabels[item.metric]}`);
+  });
+  input.dataChecks.consistencyIssues.forEach((item, i) => add(`dataChecks.consistencyIssues.${i}`, {
+    check: ["Consistency check", "text"], reportedValue: ["Reported value", "text"], computedValue: ["System-computed value", "text"],
+  }, `System data check · ${CONSISTENCY_CHECK_LABELS[item.check]}`));
   return evidence.map((item) => {
     const descriptor = labels.get(item.path);
     if (!descriptor) throw new DecisionSupportError("INVALID_RESPONSE");

@@ -19,6 +19,8 @@ import DashboardBranchOverview from "./DashboardBranchOverview";
 import { getDashboardServiceOverview } from "@/lib/dashboard-services";
 
 export const metadata = { title: "Dashboard | UPC Connect" };
+// Generate AI Insights may retry the provider (lib/ai/retry.ts); allow up to 60 seconds.
+export const maxDuration = 60;
 
 type PageProps = { searchParams: Promise<ReportSearchParams> };
 export default function ReportsPage(props: PageProps) {

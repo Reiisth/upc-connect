@@ -4,6 +4,7 @@ import type { AnalyticsOverview, AttendanceCounts, InactivityMetrics } from "@/l
 import { DECISION_SUPPORT_MAX_INPUT_BYTES } from "./config";
 import { DecisionSupportError } from "./errors";
 import { decisionSupportInputSchema } from "./schemas";
+import { computeDecisionSupportDataChecks } from "./data-checks";
 import type { DecisionSupportEvidence, DecisionSupportInput, DecisionSupportScopeMode } from "./types";
 
 function attendanceCounts(value: AttendanceCounts) {
@@ -52,7 +53,7 @@ export function buildDecisionSupportInput(data: AnalyticsOverview, mode: Decisio
       overdueLatestNextFollowUps: row.followUps.overdueLatestNextFollowUps,
       contributionTotal: row.contributions.totalAmount, waterBaptismsInRange: row.baptisms.water, holyGhostBaptismsInRange: row.baptisms.holyGhost })),
   };
-  const parsed = decisionSupportInputSchema.safeParse(payload);
+  const parsed = decisionSupportInputSchema.safeParse({ ...payload, dataChecks: computeDecisionSupportDataChecks(payload) });
   if (!parsed.success) throw new DecisionSupportError("ANALYTICS_UNAVAILABLE");
   if (Buffer.byteLength(JSON.stringify(parsed.data), "utf8") > DECISION_SUPPORT_MAX_INPUT_BYTES) throw new DecisionSupportError("PAYLOAD_TOO_LARGE");
   return parsed.data;
