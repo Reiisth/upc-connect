@@ -18,6 +18,7 @@ const shapes = {
   'read-50': { readers: 50, writers: 0 }, 'read-100': { readers: 100, writers: 0 },
   'write-10': { readers: 0, writers: 10 }, 'write-20': { readers: 0, writers: 20 }, 'write-50': { readers: 0, writers: 50 },
   'mixed-100-20': { readers: 100, writers: 20 }, 'mixed-100-50': { readers: 100, writers: 50 }, sustained: { readers: 100, writers: 20 },
+  'timing-20': { readers: 16, writers: 4 },
 };
 const shape = shapes[profile];
 if (!shape) throw new Error('Unknown load profile. Select a documented progressive profile.');
@@ -29,7 +30,7 @@ const reads = [
   { name: 'attendance', path: '/portal/attendance', marker: 'Attendance' },
   { name: 'session', path: '/api/portal/session' },
 ];
-const duration = __ENV.TEST_DURATION || (profile === 'sustained' ? '5m' : '30s');
+const duration = __ENV.TEST_DURATION || (profile === 'sustained' ? '5m' : profile === 'timing-20' ? '30m' : '30s');
 const scenario = (vus, execution) => shape.smoke
   ? { executor: 'per-vu-iterations', vus, iterations: 1, maxDuration: '1m', exec: execution }
   : { executor: 'constant-vus', vus, duration, gracefulStop: '10s', exec: execution };
@@ -110,7 +111,7 @@ export function writeAttendance() {
   const service = slots[Math.floor(index / fixture.memberIds.length)];
   if (!service) exec.test.abort('Isolated write fixture exhausted; provision a larger fresh run.');
   const member = fixture.memberIds[index % fixture.memberIds.length];
-  const response = http.post(`${baseUrl}/portal/attendance/${service}/scan`, JSON.stringify([service, member]), {
+  const response = http.post(`${baseUrl}/portal/services/${service}/attendance`, JSON.stringify([service, member]), {
     headers: { 'Content-Type': 'text/plain;charset=UTF-8', 'Next-Action': fixture.actionId, Accept: 'text/x-component', Origin: baseUrl },
     redirects: 0, timeout: '20s', tags: { operation: 'attendance-write' },
   });
