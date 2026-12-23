@@ -24,12 +24,18 @@ Today's point reflects committed updates visible when queried. Active/Inactive c
 Their tickers compare that snapshot with the day before the selected range
 (the previous period closing count). Unknown historical values remain unavailable;
 only a current-date view may fall back to current stored counts if history fails.
-Other member totals retain their current definitions. These are administrative
-member statuses, separate from attendance-derived follow-up flags. The featured
-Total Members counts currently non-archived registrations through the selected
-inclusive Manila end date. Archived registrations are excluded. This metric uses
-current branch/archive state, rather than reconstructing historical membership;
-status snapshots may still differ after later branch or archive changes.
+These are administrative member statuses, separate from attendance-derived
+follow-up flags. The featured Total Members card uses active plus inactive from
+the same closing snapshot as the status cards and donut. Its growth comparison
+uses the prior period closing snapshot; its sparkline uses historical totals,
+including decreases from departures and transfers. The previous history request
+covers that period for the comparison line and the status tickers' closing point.
+Unknown historical values stay unavailable; only today's totals can fall back to
+current stored active/inactive counts. The sparkline shows the known suffix of
+each period, omitting dates through the last unknown point, with at most 64 points.
+Registration totals and New Members remain registration metrics and are not used
+to reconstruct historical membership. No database migration or data changes are
+needed for this presentation fix.
 
 History is optional in page loading: an unavailable RPC displays a controlled
 message without preventing other dashboard sections from loading. No history is

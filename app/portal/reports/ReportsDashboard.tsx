@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { AnalyticsOverview, MemberStatusHistory, MostAttendedService, DepartmentMemberCount, ContributorTotals, ContributorAverages } from "@/lib/analytics/types";
-import { memberStatusSnapshot } from "@/lib/analytics/member-status-presentation";
+import { memberStatusSnapshot, memberStatusTotal } from "@/lib/analytics/member-status-presentation";
 import { formatContributionType, formatPaymentMethod } from "@/app/portal/contributions/types";
 import { formatServiceType } from "@/app/portal/services/types";
 import { METHOD_LABELS, OUTCOME_LABELS, type FollowUpMethod, type FollowUpOutcome } from "@/app/portal/follow-ups/types";
@@ -44,7 +44,7 @@ export default function ReportsDashboard({ overview: data, previous = null, serv
     return average > bestAverage || (average === bestAverage && best && type.serviceType.localeCompare(best.serviceType) < 0) ? type : best;
   }, null);
   const status = memberStatusSnapshot(data, statusHistory);
-  const statusTotal = status.active !== null && status.inactive !== null ? status.active + status.inactive : null;
+  const statusTotal = memberStatusTotal(status);
   const activePercent = statusTotal !== null && statusTotal > 0 && status.active !== null ? formatReportPercent(status.active / statusTotal * 100) : undefined;
   const priorDate = new Date(Date.parse(`${data.range.from}T00:00:00Z`) - 86400000).toISOString().slice(0,10);
   const priorStatus = previousStatusHistory?.points.find(point => point.asOfDate === priorDate);
@@ -130,7 +130,7 @@ export default function ReportsDashboard({ overview: data, previous = null, serv
   };
   return <div className="min-w-0 space-y-7 tabular-nums">
     <div className={dashboardOverviewGrid} aria-label="Dashboard overview">
-      <MembershipOverviewCard overview={data} previous={previous} departures={migration?.totals.departures ?? null} />
+      <MembershipOverviewCard overview={data} previous={previous} statusHistory={statusHistory} previousStatusHistory={previousStatusHistory} departures={migration?.totals.departures ?? null} />
       <div className={dashboardSecondaryGrid}>
       {[
         { label: "Completed Services", value: count(attendance.completedServices) },

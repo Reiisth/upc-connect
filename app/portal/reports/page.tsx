@@ -70,7 +70,7 @@ async function DashboardContent({ searchParams }: { searchParams: ReportSearchPa
       createAdminClient().from("service_types").select("key,name"),
       getMigrationAnalytics({ ...parsed.request, range: { preset: "custom", from: range.from, to: range.to } }),
       getMemberStatusHistory(parsed.request),
-      parsed.values.preset !== "all_time" && validAnalyticsDate(to) ? getMemberStatusHistory({ ...parsed.request, range: { preset: "custom", from: to, to }, grouping: "day" }) : Promise.resolve(null),
+      parsed.values.preset !== "all_time" && validAnalyticsDate(from) && validAnalyticsDate(to) ? getMemberStatusHistory({ ...parsed.request, range: { preset: "custom", from, to } }) : Promise.resolve(null),
       getMostAttendedService(parsed.request),
       getDepartmentMemberCounts(parsed.request),
       getContributionContributorSummary(parsed.request),

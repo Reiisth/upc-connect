@@ -60,39 +60,71 @@ function stat(html, label) {
   return match[1];
 }
 
-test('featured member card uses cumulative end-date totals for its value, growth and sparkline', () => {
+test('featured member card uses historical closing totals for its value, growth and sparkline', () => {
   let sparkline;
   const MembershipCard = loadTypeScript('app/portal/reports/MembershipOverviewCard.tsx', {
     '@/components/ui/sparkline': { Sparkline: props => { sparkline = props; return React.createElement('svg', { 'aria-label': props.label }); } },
   }).default;
   const overview = overviewFixture(), previous = overviewFixture();
-  previous.membersAtEndDate = 106;
+  previous.range = {preset:'custom',from:'2026-09-01',to:'2026-09-29'};
+  const point = (asOfDate, active, inactive = 0) => ({periodStart:asOfDate, asOfDate, active, inactive});
+  const statusHistory = {trackingStartedAt:'2026-01-01T00:00:00Z', points:[point('2026-10-05',106),point(today,99,9)]};
+  const previousStatusHistory = {trackingStartedAt:statusHistory.trackingStartedAt, points:[point('2026-09-29',100,6)]};
+  overview.membersAtEndDate = 999; // Registration totals must never drive this card.
+  previous.membersAtEndDate = 888;
   previous.membership.recordsAddedInRange = 40; // Period additions are not the growth denominator.
-  const render = () => renderToStaticMarkup(React.createElement(MembershipCard, { overview, previous, departures: 4 }));
+  const render = () => renderToStaticMarkup(React.createElement(MembershipCard, { overview, previous, statusHistory, previousStatusHistory, departures: 4 }));
   let html = render();
   assert.match(html, />108<\/p>/);assert.doesNotMatch(html, />2<\/p>/);
   assert.equal(stat(html,'New Members'),'2');assert.equal(stat(html,'Departures'),'4');
   assert.doesNotMatch(html,/lucide-users-round/);
   assert.match(html, /Membership growth: \+1.9% vs previous period/);
   assert.match(sparkline.label, /2026-09-30 to 2026-10-29, ending at 108/);
-  assert.deepEqual(Array.from(sparkline.values), [106,106,108,108,108,108]);
+  assert.deepEqual(Array.from(sparkline.values), [106,108]);
   assert.equal(sparkline.previousValues.at(-1),106);
   assert.match(html,/As of <time[^>]*>Oct 29, 2026<\/time>/);
   assert.match(html,/Grey comparison/);
-  overview.membersAtEndDate = 54;
+  statusHistory.points = [point('2026-10-05',108),point(today,50,4)];
   overview.membership.recordCreationTrend = [{periodStart:'2026-10-12',value:4}];
   html = render();assert.match(html, />54<\/p>/);assert.match(html, /49.1% vs previous period/);
-  assert.deepEqual(Array.from(sparkline.values), [50,50,50,54,54,54]);
+  assert.deepEqual(Array.from(sparkline.values), [108,54], 'Historical membership can decrease after departures');
   overview.membership.recordsAddedInRange = 0;overview.membership.recordCreationTrend = [];
   html = render();assert.match(html, />54<\/p>/);
-  assert.deepEqual(Array.from(sparkline.values), [54,54,54,54,54,54]);
-  overview.membersAtEndDate = 0;previous.membersAtEndDate = 0;
+  assert.deepEqual(Array.from(sparkline.values), [108,54]);
+  statusHistory.points = [point(today,0)];previousStatusHistory.points = [point('2026-09-29',0)];
   html = render();assert.match(html, /0% vs previous period/);assert.doesNotMatch(html,/NaN|Infinity/);
-  overview.membersAtEndDate = 3;
+  statusHistory.points = [point(today,3)];
   html = render();assert.match(html, /\+3 vs previous period/);assert.doesNotMatch(html,/NaN|Infinity/);
   html = renderToStaticMarkup(React.createElement(MembershipCard,{overview,previous:null}));
   assert.match(html,/No previous comparison/);
   assert.equal(stat(html,'Departures'),'Unavailable');
+});
+
+test('May 31 total excludes a departed member who returned later and stays consistent across branch snapshots', () => {
+  let sparkline;
+  const Card = loadTypeScript('app/portal/reports/MembershipOverviewCard.tsx', {
+    '@/components/ui/sparkline': {Sparkline: props => {sparkline=props;return React.createElement('svg');}},
+  }).default;
+  const overview = overviewFixture();
+  overview.range = {preset:'custom',from:'2026-05-01',to:'2026-05-31'};
+  overview.membersAtEndDate = 739; // Includes a now-active member who returned August 29.
+  const history = {trackingStartedAt:'2022-11-30T16:00:00Z',points:[
+    {periodStart:'2026-05-01',asOfDate:'2026-05-07',active:700,inactive:39},
+    {periodStart:'2026-05-08',asOfDate:'2026-05-31',active:699,inactive:39},
+  ]};
+  const render = () => renderToStaticMarkup(React.createElement(Card,{overview,previous:null,statusHistory:history}));
+  assert.match(render(),/>738<\/p>/);assert.deepEqual(Array.from(sparkline.values),[739,738]);
+  // Current branch assignments differ after later transfers; historical branch totals still reconcile.
+  overview.membersAtEndDate=444;history.points=[{periodStart:'2026-05-01',asOfDate:'2026-05-31',active:365,inactive:13}];
+  assert.match(render(),/>378<\/p>/);
+  overview.membersAtEndDate=295;history.points=[{periodStart:'2026-05-01',asOfDate:'2026-05-31',active:334,inactive:26}];
+  assert.match(render(),/>360<\/p>/);
+  history.points[0].active=null;history.points[0].inactive=null;
+  let html=render();assert.match(html,/>Unavailable<\/p>/);assert.doesNotMatch(html,/>295<\/p>/);
+  html=renderToStaticMarkup(React.createElement(Card,{overview,previous:null}));
+  assert.match(html,/>Unavailable<\/p>/);assert.match(html,/Membership history unavailable/);
+  overview.range={preset:'custom',from:'2026-11-01',to:'2026-11-30'};
+  assert.match(render(),/>Unavailable<\/p>/);
 });
 
 test('analytics overview and section metrics omit the removed card footnotes', () => {
@@ -101,7 +133,7 @@ test('analytics overview and section metrics omit the removed card footnotes', (
   }).default;
   const html = renderToStaticMarkup(React.createElement(Dashboard,{overview:overviewFixture()}));
   for (const text of ['Current non-archived members','In the selected period','Physical attendance at completed services','Recorded in the selected period','Includes Member, Visitor, and Anonymous contributions','Current Member Status','Current archive state']) assert.ok(!html.includes(text),text);
-  assert.match(html,/role="img" aria-label="Total members from/);assert.match(html,/Member Registrations/);
+  assert.match(html,/Membership history unavailable/);assert.match(html,/Member Registrations/);
   assert.equal(stat(html,'Inactive Members'),'9');
 });
 
@@ -426,19 +458,21 @@ test('membership closing snapshots drive tickers and donut; first attendances li
  const overview=overviewFixture();
  const history={trackingStartedAt:'2026-09-01T00:00:00Z',points:[{periodStart:'2026-10-29',asOfDate:'2026-10-29',active:120,inactive:5}]};
  const prior={trackingStartedAt:history.trackingStartedAt,points:[{periodStart:'2026-09-29',asOfDate:'2026-09-29',active:100,inactive:10}]};
- renderToStaticMarkup(React.createElement(Dashboard,{overview,statusHistory:history,previousStatusHistory:prior}));
+ const html=renderToStaticMarkup(React.createElement(Dashboard,{overview,statusHistory:history,previousStatusHistory:prior}));
+ assert.match(html,/>125<\/p>/, 'Featured total must use the same 120 active + 5 inactive closing snapshot');
+ assert.doesNotMatch(html,/>108<\/p>/, 'Current registration population cannot override historical status');
  assert.equal(stat(sections.membership,'Active Members'),'120');assert.equal(stat(sections.membership,'Inactive Members'),'5');
  assert.match(sections.membership,/up 20% vs previous period/);assert.match(sections.membership,/down 50% vs previous period/);
  assert.doesNotMatch(sections.membership,/Recorded First Attendances/);assert.match(sections.attendance,/Recorded First Attendances/);
  const donut=charts.find(chart=>chart.title==='Member Status Distribution');assert.equal(donut.kind,'doughnut');assert.equal(donut.centerValue,'96%');assert.deepEqual(Array.from(donut.series[0].values),[120,5]);assert.equal(donut.appearance,'sparkline');
 });
 
-test('page loads prior closing status in the same branch scope without requiring a whole prior history',async()=>{
+test('page loads prior period status history in the same branch scope for closing comparison and sparkline',async()=>{
  const h=pageHarness({selectedBranch:id(1)});await h.html({range:'custom',from:'2026-10-01',to:'2026-10-29',grouping:'week'});
  assert.equal(h.calls.statuses.length,2);
  assert.equal(h.calls.statuses[0].branchId,id(1));assert.equal(h.calls.statuses[1].branchId,id(1));
- assert.deepEqual(JSON.parse(JSON.stringify(h.calls.statuses[1].range)),{preset:'custom',from:'2026-09-30',to:'2026-09-30'});
- assert.equal(h.calls.statuses[1].grouping,'day');
+ assert.deepEqual(JSON.parse(JSON.stringify(h.calls.statuses[1].range)),{preset:'custom',from:'2026-09-02',to:'2026-09-30'});
+ assert.equal(h.calls.statuses[1].grouping,'week');
 });
 
 test('status snapshots never substitute current members for untracked historical dates',()=>{
