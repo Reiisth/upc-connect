@@ -188,14 +188,28 @@ test('end-date membership includes earlier registrations, honors Manila midnight
     member('inaccessible','outside','2020-01-01T00:00:00Z'),
     member('unknown-date','a',null));
   const report = (from,to,branchId='a') => h.getAnalyticsOverview({branchId,range:{preset:'custom',from,to}});
-  assert.equal((await report('2026-10-01','2026-10-29')).membersAtEndDate,4);
-  assert.equal((await report('2026-10-20','2026-10-29')).membersAtEndDate,4);
-  assert.equal((await report('2026-09-01','2026-09-30')).membersAtEndDate,3);
-  assert.equal((await h.getAnalyticsOverview({range:{preset:'custom',from:'2026-10-01',to:'2026-10-29'}})).membersAtEndDate,5);
+  assert.equal((await report('2026-10-01','2026-10-29')).membersAtEndDate,3);
+  assert.equal((await report('2026-10-20','2026-10-29')).membersAtEndDate,3);
+  assert.equal((await report('2026-09-01','2026-09-30')).membersAtEndDate,2);
+  assert.equal((await h.getAnalyticsOverview({range:{preset:'custom',from:'2026-10-01',to:'2026-10-29'}})).membersAtEndDate,4);
   assert.equal(h.countReads[0].cutoff,'2026-10-29T23:59:59.999999+08:00');
   assert.equal(h.countReads[0].options.head,true);assert.equal(h.countReads[0].options.count,'exact');
   assert.equal((await serverHarness({branchIds:[]}).getAnalyticsOverview()).membersAtEndDate,0);
   await assert.rejects(serverHarness({countError:true}).getAnalyticsOverview(),error=>/Unable to load reporting/.test(error.message)&&!error.message.includes('PRIVATE_COUNT_ERROR'));
+});
+
+test('May 31 membership total excludes archived registrations: 699 active plus 39 inactive', async () => {
+  const h = serverHarness();
+  const member = (id, member_status, is_archived = false, created_at = '2026-05-01T00:00:00Z', church_branch_id = 'a') =>
+    ({id, member_status, is_archived, created_at, church_branch_id});
+  h.tables.members.splice(0, h.tables.members.length,
+    ...Array.from({length:699}, (_, i) => member(`active-${i}`, 'active')),
+    ...Array.from({length:39}, (_, i) => member(`inactive-${i}`, 'inactive')),
+    member('archived', 'active', true),
+    member('next-day', 'active', false, '2026-05-31T16:00:00Z'),
+    member('outside-scope', 'active', false, '2026-05-01T00:00:00Z', 'outside'));
+  const result = await h.getAnalyticsOverview({branchId:'a', range:{preset:'custom', from:'2026-05-01', to:'2026-05-31'}});
+  assert.equal(result.membersAtEndDate, 699 + 39);
 });
 
 test('all accessible branches keep differing thresholds and never expand to foreign branches', async () => {

@@ -202,6 +202,7 @@ async function loadAnalyticsOverview(request: AnalyticsRequest, monitoring: Moni
       admin.rpc("get_reports_analytics", { p_branch_ids: branches.map((branch) => branch.id), p_from: range.from, p_to: range.to, p_grouping: grouping, p_as_of: asOfDate }),
       admin.from("members").select("id", { count: "exact", head: true })
         .in("church_branch_id", branches.map(branch => branch.id))
+        .eq("is_archived", false)
         .lte("created_at", `${range.to}T23:59:59.999999+08:00`),
       admin.from("members").select("id", { count: "exact", head: true })
         .in("church_branch_id", branches.map(branch => branch.id)).eq("is_archived", false).eq("member_status", "inactive"),

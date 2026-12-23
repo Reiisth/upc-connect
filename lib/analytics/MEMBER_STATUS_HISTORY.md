@@ -26,7 +26,10 @@ Their tickers compare that snapshot with the day before the selected range
 only a current-date view may fall back to current stored counts if history fails.
 Other member totals retain their current definitions. These are administrative
 member statuses, separate from attendance-derived follow-up flags. The featured
-Total Members registration-based metric retains its existing definition.
+Total Members counts currently non-archived registrations through the selected
+inclusive Manila end date. Archived registrations are excluded. This metric uses
+current branch/archive state, rather than reconstructing historical membership;
+status snapshots may still differ after later branch or archive changes.
 
 History is optional in page loading: an unavailable RPC displays a controlled
 message without preventing other dashboard sections from loading. No history is
